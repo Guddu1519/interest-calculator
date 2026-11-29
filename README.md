@@ -21,6 +21,12 @@ An offline calculator for overdue invoice interest and debit notes. On Windows, 
 
 Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for example `30-07-2026`.
 
+### Windows SmartScreen warning
+
+The release executable is currently unsigned. Windows may show **Windows protected your PC** because this new download has not built a SmartScreen reputation. This warning is not proof of malware, but you should verify the download source before proceeding. Download only from this repository's release page. For v1.3.1, the SHA-256 of `InterestCalculator.exe` is `AF06DAC8D2890D129723DA8EBB9ADE28212209DBAF38C7D332A4450D49431084`. On Windows, check it with `Get-FileHash .\InterestCalculator.exe -Algorithm SHA256` in PowerShell. After verification, **More info > Run anyway** allows this unsigned release to run if your PC policy permits it. Do not disable SmartScreen system-wide.
+
+If you prefer not to run an unsigned executable, download the source ZIP and open `index.html` in Chrome or Edge, then choose a local data folder. The calculator works without the launcher; automatic folder creation requires the launcher. A future release would need a trusted code-signing certificate and a positive reputation to reduce this warning.
+
 ## Your data
 
 All PDNs, company settings, and the uploaded company logo are saved together in `interest-calculator-data.json` on your PC. The Windows launcher creates its data folder automatically under Documents and runs a local server bound to `127.0.0.1` for the browser. No account, internet connection, or remote server is required. The standalone HTML option uses Chrome or Edge folder permission and lets you choose the folder.

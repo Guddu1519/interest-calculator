@@ -9,7 +9,7 @@ An offline, single-file calculator for overdue invoice interest and debit notes.
 - Calculates simple interest for one bill or multiple invoices with partial payments.
 - Supports invoice GST, interest GST, grace days, FIFO allocation, and Excel ledger paste.
 - Creates debit notes with party and office print copies or a party PDF through the browser print dialog.
-- Saves, searches, edits, reprints, deletes, exports, and restores PDN records locally.
+- Saves, searches, edits, reprints, moves deleted PDNs into Settings, and restores them locally.
 - Lets each business save its own company name, address, GST number, phone numbers, email addresses, and logo in Settings.
 
 ## Get started
@@ -28,11 +28,15 @@ All PDNs, company settings, and the uploaded company logo are saved together in 
 
 When you reopen the app, it may ask you to choose the same folder again. Clearing browser site data may forget the folder permission, but it does not delete the JSON file. The browser may remember only the folder handle, not a copy of your records. Keep the JSON file and the app in a stable location.
 
-On the first connection, the app moves saved PDNs and company settings from an earlier browser-storage version into the JSON file, if it can access them at the same file location. Check the register after connecting. The **Export backup** button saves a second JSON copy containing PDNs, company details, and the logo. **Restore backup** also accepts older PDN-only backups.
+On the first connection, the app moves saved PDNs and company settings from an earlier browser-storage version into the JSON file, if it can access them at the same file location. Check the register after connecting. The **Export backup** button saves a second JSON copy containing active and deleted PDNs, company details, and the logo. **Restore backup** also accepts older PDN-only backups.
 
 Keep personal data files outside the Git repository. The included `.gitignore` excludes the default data file and exported backups if they are placed beside the app.
 
 The repository contains no built-in company identity or company logo. The project mark in `assets/logo.svg` identifies the calculator only; it is separate from the company logo on printed debit notes. User-uploaded logos are resized for storage and printed within the existing logo size limits.
+
+## Deleted PDNs
+
+Select **Delete** on a saved PDN to move it to **Settings > Deleted PDNs**. Deleted notes stay in the local data file and can be restored there. If the original PDN number is free, restoration uses it. If that number has already been assigned to a new note, the restored note receives the next available number. Its original party, invoices, payments, and calculations remain with it.
 
 ## Files
 

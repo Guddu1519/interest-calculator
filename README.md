@@ -43,11 +43,14 @@ Select **Delete** on a saved PDN to move it to **Settings > Deleted PDNs**. Dele
 
 - `index.html` - the complete app; can run on its own after download.
 - `launcher.py` - Windows launcher source using only the Python standard library; automatically creates and serves the Documents data file. The release includes a bundled executable, so Python is not needed for normal use.
+- `assets/icon.ico` - the calculator icon used by the Windows executable.
 - `assets/logo.svg` - project mark used in this README. The app embeds its own copy for offline use.
 - `LICENSE` - MIT license for the project.
 - `interest-calculator-data.json` - created in the Documents folder by the launcher, or in your selected folder for standalone HTML; never included in this repository.
 
 The Settings icon is from [Lucide](https://lucide.dev/) under its ISC license. Its license notice is included in `index.html`.
+
+To build the Windows executable from source: `python -m pip install pyinstaller`, then run `python -m PyInstaller --onefile --console --name InterestCalculator --icon assets/icon.ico --add-data "index.html;." --add-data "assets/logo.svg;assets" launcher.py` from this directory.
 
 ## License
 

@@ -1,5 +1,6 @@
 # Local backups may contain customer information.
 *-backup.json
+interest-calculator-data.json
 *.local.json
 
 # Operating system files.

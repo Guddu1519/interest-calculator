@@ -14,8 +14,8 @@ An offline calculator for overdue invoice interest and debit notes. On Windows, 
 
 ## Get started
 
-1. Download `InterestCalculator.exe` from the latest [release](https://github.com/Guddu1519/interest-calculator/releases) and run it on Windows. Keep its console window open while using the calculator. It opens your browser and automatically creates `Documents\Interest Calculator Data\interest-calculator-data.json` under your Windows user account.
-2. Alternatively, download the repository ZIP and open `index.html` in Chrome or Edge. Select **Choose folder** once to grant the browser access to your chosen PC folder.
+1. For automatic folder creation without the unsigned executable, download the [source ZIP](https://github.com/Guddu1519/interest-calculator/releases), extract it, and double-click `Start Interest Calculator.cmd`. Python 3 must already be installed. Keep its command window open while using the calculator. It opens your browser and automatically creates `Documents\Interest Calculator Data\interest-calculator-data.json` under your Windows user account.
+2. If you do not have Python 3 or do not want to run a script, open `index.html` in Chrome or Edge. Select **Choose folder** once to grant the browser access to your chosen PC folder.
 4. Select the gear at the top right. Enter your company details and logo, then select **Save company settings**. Select **Back** to return to the calculator.
 5. Enter the bill, payment, and buyer details. Select **Save PDN**. Then choose **Print Both Copies**, **Save Party PDF**, or **New**.
 
@@ -23,9 +23,9 @@ Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for
 
 ### Windows SmartScreen warning
 
-The release executable is currently unsigned. Windows may show **Windows protected your PC** because this new download has not built a SmartScreen reputation. This warning is not proof of malware, but you should verify the download source before proceeding. Download only from this repository's release page. For v1.3.1, the SHA-256 of `InterestCalculator.exe` is `AF06DAC8D2890D129723DA8EBB9ADE28212209DBAF38C7D332A4450D49431084`. On Windows, check it with `Get-FileHash .\InterestCalculator.exe -Algorithm SHA256` in PowerShell. After verification, **More info > Run anyway** allows this unsigned release to run if your PC policy permits it. Do not disable SmartScreen system-wide.
+The older release executable is unsigned, so Windows may show **Windows protected your PC**. Use the source ZIP instead if you do not want to proceed past that warning. The Python launcher source is readable in `launcher.py`; `Start Interest Calculator.cmd` runs that file without installing a new executable. Windows security policy may still restrict downloaded scripts, and Python 3 must be installed. Do not disable SmartScreen system-wide.
 
-If you prefer not to run an unsigned executable, download the source ZIP and open `index.html` in Chrome or Edge, then choose a local data folder. The calculator works without the launcher; automatic folder creation requires the launcher. A future release would need a trusted code-signing certificate and a positive reputation to reduce this warning.
+If you prefer a browser-only file, open `index.html` in Chrome or Edge, then choose a local data folder. Automatic folder creation requires the Python launcher. A future compiled release would need a trusted code-signing certificate and a positive reputation to reduce the SmartScreen warning.
 
 ## Your data
 
@@ -48,7 +48,8 @@ Select **Delete** on a saved PDN to move it to **Settings > Deleted PDNs**. Dele
 ## Files
 
 - `index.html` - the complete app; can run on its own after download.
-- `launcher.py` - Windows launcher source using only the Python standard library; automatically creates and serves the Documents data file. The release includes a bundled executable, so Python is not needed for normal use.
+- `launcher.py` - Windows launcher source using only the Python standard library; automatically creates and serves the Documents data file.
+- `Start Interest Calculator.cmd` - starts the Python launcher on Windows when Python 3 is installed.
 - `assets/icon.ico` - the calculator icon used by the Windows executable.
 - `assets/logo.svg` - project mark used in this README. The app embeds its own copy for offline use.
 - `LICENSE` - MIT license for the project.

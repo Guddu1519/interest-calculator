@@ -6,3 +6,8 @@ interest-calculator-data.json
 # Operating system files.
 .DS_Store
 Thumbs.db
+build/
+dist/
+*.spec
+*.exe
+__pycache__/

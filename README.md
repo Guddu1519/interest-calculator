@@ -2,7 +2,7 @@
 
 ![Interest Calculator logo](assets/logo.svg)
 
-An offline, single-file calculator for overdue invoice interest and debit notes. Open `index.html` directly in a current desktop browser; there is no installation, account, server, or build step.
+An offline calculator for overdue invoice interest and debit notes. On Windows, run the downloadable launcher to create its local data folder automatically. The standalone `index.html` remains available for browser-only use.
 
 ## What it does
 
@@ -14,9 +14,8 @@ An offline, single-file calculator for overdue invoice interest and debit notes.
 
 ## Get started
 
-1. Download this repository as a ZIP and extract it to a permanent folder.
-2. Open `index.html` in Chrome or Edge.
-3. Select **Choose folder** and pick a permanent folder on your PC for the data file. The app creates `interest-calculator-data.json` there.
+1. Download `InterestCalculator.exe` from the latest [release](https://github.com/Guddu1519/interest-calculator/releases) and run it on Windows. Keep its console window open while using the calculator. It opens your browser and automatically creates `Documents\Interest Calculator Data\interest-calculator-data.json` under your Windows user account.
+2. Alternatively, download the repository ZIP and open `index.html` in Chrome or Edge. Select **Choose folder** once to grant the browser access to your chosen PC folder.
 4. Select the gear at the top right. Enter your company details and logo, then select **Save company settings**. Select **Back** to return to the calculator.
 5. Enter the bill, payment, and buyer details. Select **Save PDN**. Then choose **Print Both Copies**, **Save Party PDF**, or **New**.
 
@@ -24,11 +23,13 @@ Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for
 
 ## Your data
 
-All PDNs, company settings, and the uploaded company logo are saved together in `interest-calculator-data.json` in the folder you choose on your PC. The app does not upload them to GitHub or a server. Use Chrome or Edge, which can grant a local HTML file permission to read and write a chosen folder.
+All PDNs, company settings, and the uploaded company logo are saved together in `interest-calculator-data.json` on your PC. The Windows launcher creates its data folder automatically under Documents and runs a local server bound to `127.0.0.1` for the browser. No account, internet connection, or remote server is required. The standalone HTML option uses Chrome or Edge folder permission and lets you choose the folder.
 
-When you reopen the app, it may ask you to choose the same folder again. Clearing browser site data may forget the folder permission, but it does not delete the JSON file. The browser may remember only the folder handle, not a copy of your records. Keep the JSON file and the app in a stable location.
+With the standalone HTML option, the browser may ask you to choose the same folder again. Clearing browser site data may forget the folder permission, but it does not delete the JSON file. The launcher reads the same Documents data file each time it starts.
 
 On the first connection, the app moves saved PDNs and company settings from an earlier browser-storage version into the JSON file, if it can access them at the same file location. Check the register after connecting. The **Export backup** button saves a second JSON copy containing active and deleted PDNs, company details, and the logo. **Restore backup** also accepts older PDN-only backups.
+
+To move existing data from a previously opened `index.html` into the launcher, open the old HTML at its original location, select **Settings > Export backup**, then use **Settings > Restore backup** in the launcher. You may also restore an existing `interest-calculator-data.json` from a manually chosen folder. Browser storage at the old `file://` address is separate from the launcher's local address, so this import is needed once.
 
 Keep personal data files outside the Git repository. The included `.gitignore` excludes the default data file and exported backups if they are placed beside the app.
 
@@ -41,9 +42,10 @@ Select **Delete** on a saved PDN to move it to **Settings > Deleted PDNs**. Dele
 ## Files
 
 - `index.html` - the complete app; can run on its own after download.
+- `launcher.py` - Windows launcher source using only the Python standard library; automatically creates and serves the Documents data file. The release includes a bundled executable, so Python is not needed for normal use.
 - `assets/logo.svg` - project mark used in this README. The app embeds its own copy for offline use.
 - `LICENSE` - MIT license for the project.
-- `interest-calculator-data.json` - created in your selected folder when you connect it; never included in this repository.
+- `interest-calculator-data.json` - created in the Documents folder by the launcher, or in your selected folder for standalone HTML; never included in this repository.
 
 The Settings icon is from [Lucide](https://lucide.dev/) under its ISC license. Its license notice is included in `index.html`.
 

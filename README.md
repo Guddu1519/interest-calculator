@@ -23,18 +23,18 @@ Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for
 
 ## Your data
 
-The app runs locally. PDNs and company settings are stored in the browser's local storage, not in this repository or a cloud account. Keep using the same `index.html` location and browser profile to see the same saved data. Use **Settings ? Export backup** regularly for PDN records. The backup file does **not** contain company settings or the logo; those must be entered again on a different computer.
+The app runs locally. PDNs and company settings are stored in the browser's local storage, not in this repository or a cloud account. Keep using the same `index.html` location and browser profile to see the same saved data. Use **Settings > Export backup** regularly for PDN records. The backup file does **not** contain company settings or the logo; those must be entered again on a different computer.
 
 The repository contains no built-in company identity or logo. The project mark in `assets/logo.svg` identifies the calculator only; it is separate from the company logo on printed debit notes. User-uploaded logos are resized for local storage and printed within the existing logo size limits.
 
 ## Files
 
-- `index.html` ? the complete app; can run on its own after download.
-- `assets/logo.svg` ? project mark used in this README. The app embeds its own copy for offline use.
-- `LICENSE` ? MIT license for the project.
+- `index.html` - the complete app; can run on its own after download.
+- `assets/logo.svg` - project mark used in this README. The app embeds its own copy for offline use.
+- `LICENSE` - MIT license for the project.
 
 The Settings icon is from [Lucide](https://lucide.dev/) under its ISC license. Its license notice is included in `index.html`.
 
 ## License
 
-MIT ? see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

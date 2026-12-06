@@ -21,7 +21,7 @@ An offline calculator for overdue invoice interest and debit notes. On Windows, 
 
 The printed buyer block shows **M/S**, **Address**, and, when entered, **City & State**. Text entered in **Remarks** prints as **Note :** followed by that text.
 
-For a single bill, the printed payment table shows two separate counts: **Extra days** is the calendar days from the bill date to that payment; **Int. on days** is the days from the end of the grace period to that payment (zero if paid before the due date). The line above the table shows both counts through the latest payment. The debit note number is bold, and the signature area leaves space between the company name and **Authorised Signatory**.
+For a single bill, the printed note shows one bill-level line when payments fully clear the invoice: **Total days** from bill date to the clearance date, and **Interest days** from the end of the grace period to the clearance date (zero if cleared before the due date). Partial payments are accumulated to find the clearance date; day counts are not repeated for each payment. If the bill is not fully cleared, the note states that instead of claiming a clearance date. The debit note number is bold, and the signature area leaves space between the company name and **Authorised Signatory**.
 
 Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for example `30-07-2026`.
 

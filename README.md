@@ -19,6 +19,8 @@ An offline calculator for overdue invoice interest and debit notes. On Windows, 
 4. Select the gear at the top right. Enter your company details and logo, then select **Save company settings**. Select **Back** to return to the calculator.
 5. Enter the bill, payment, and buyer details. Select **Save PDN**. Then choose **Print Both Copies**, **Save Party PDF**, or **New**.
 
+The printed buyer block shows **M/S**, **Address**, and, when entered, **City & State**. Text entered in **Remarks** prints as **Note :** followed by that text.
+
 Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for example `30-07-2026`.
 
 ### Windows SmartScreen warning

@@ -6,9 +6,9 @@ An offline calculator for overdue invoice interest and debit notes. The Windows 
 
 ## Native Windows app
 
-Download the Windows ZIP from [Releases](https://github.com/Guddu1519/interest-calculator/releases), extract the whole folder, and run `InterestCalculatorNative.exe`. Keep the other extracted files beside the EXE. No Python or browser is needed. The app automatically creates `Documents\\Interest Calculator Data\\interest-calculator-data.json`, and uses the same data format as the browser launcher. The app supports single and multiple bills, partial payments, saved and deleted PDNs, company settings, local backups, native printing, and party PDF export.
+Download the Windows ZIP from [Releases](https://github.com/Guddu1519/interest-calculator/releases), extract it, open the **Interest Calculator** folder, and double-click **Interest Calculator.exe**. Keep the **App** folder beside the launcher; it contains the required runtime files. No Python or browser is needed. The app automatically creates `Documents\\Interest Calculator Data\\interest-calculator-data.json`, and uses the same data format as the browser launcher. The app supports single and multiple bills, partial payments, saved and deleted PDNs, company settings, local backups, native printing, and party PDF export.
 
-The EXE is currently unsigned. Windows SmartScreen may block a downloaded copy; a trusted signing certificate and reputation are required to avoid that warning. The source is in [`native/`](native/). The Windows ZIP is the runnable release; a single EXE alone is not sufficient because WinUI runtime files are included beside it.
+The EXE is currently unsigned. Windows SmartScreen may block a downloaded copy; a trusted signing certificate and reputation are required to avoid that warning. The app source is in [`native/`](native/) and the small launcher source is in [`launcher/`](launcher/). The ZIP groups the runtime files inside **App** to keep the main folder tidy.
 
 ## What it does
 

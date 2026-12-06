@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "InterestCalculatorNative (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "InterestCalculatorNative (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

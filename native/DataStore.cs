@@ -1,0 +1,106 @@
+using System.Text.Json;
+
+namespace InterestCalculatorNative;
+
+public sealed class DataStore
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true
+    };
+
+    public string Folder { get; }
+    public string FilePath => Path.Combine(Folder, "interest-calculator-data.json");
+    public CalculatorData Data { get; private set; }
+
+    public DataStore(string? folder = null)
+    {
+        Folder = folder ?? Environment.GetEnvironmentVariable("INTEREST_CALCULATOR_DATA_DIR")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Interest Calculator Data");
+        Directory.CreateDirectory(Folder);
+        if (!File.Exists(FilePath))
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(new CalculatorData(), Options));
+        Data = Load(FilePath);
+    }
+
+    private static CalculatorData Load(string path)
+    {
+        var result = JsonSerializer.Deserialize<CalculatorData>(File.ReadAllText(path), Options)
+            ?? throw new InvalidDataException("Data file is empty.");
+        if (result.Version != 1 || result.Register is null || result.Company is null || result.Register.Notes is null)
+            throw new InvalidDataException("Data file is not a supported calculator file.");
+        result.Register.Deleted ??= [];
+        return result;
+    }
+
+    public void Save()
+    {
+        var temp = Path.Combine(Folder, $".{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(Data, Options));
+            File.Move(temp, FilePath, true);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
+    }
+
+    public int NextAvailableNumber()
+    {
+        var used = Data.Register.Notes.Select(note => note.Id).ToHashSet();
+        var number = 1;
+        while (used.Contains(number)) number++;
+        return number;
+    }
+
+    public NoteRecord SaveNote(int? existingId, NoteSnapshot snapshot, decimal total)
+    {
+        var id = existingId ?? NextAvailableNumber();
+        if (existingId is not null && !Data.Register.Notes.Any(n => n.Id == id))
+            throw new InvalidOperationException("This PDN has been deleted. Start a new PDN.");
+        var note = new NoteRecord { Id = id, Data = snapshot, Total = total };
+        Data.Register.Notes.RemoveAll(n => n.Id == id);
+        Data.Register.Notes.Add(note);
+        Data.Register.Next = Math.Max(Data.Register.Next, id + 1);
+        Save();
+        return note;
+    }
+
+    public void Delete(int id)
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id) ?? throw new InvalidOperationException("PDN not found.");
+        Data.Register.Notes.Remove(note);
+        Data.Register.Deleted.Add(new DeletedNoteRecord { Id = note.Id, Data = note.Data, Total = note.Total });
+        Save();
+    }
+
+    public NoteRecord Restore(string trashId)
+    {
+        var note = Data.Register.Deleted.FirstOrDefault(n => n.TrashId == trashId)
+            ?? throw new InvalidOperationException("Deleted PDN not found.");
+        var id = Data.Register.Notes.Any(n => n.Id == note.Id) ? NextAvailableNumber() : note.Id;
+        var restored = new NoteRecord { Id = id, Data = note.Data, Total = note.Total };
+        Data.Register.Deleted.Remove(note);
+        Data.Register.Notes.Add(restored);
+        Data.Register.Next = Math.Max(Data.Register.Next, id + 1);
+        Save();
+        return restored;
+    }
+
+    public void ExportBackup(string target) => File.Copy(FilePath, target, true);
+
+    public void RestoreBackup(string source)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(source));
+        if (document.RootElement.TryGetProperty("version", out _)) Data = Load(source);
+        else
+        {
+            var register = JsonSerializer.Deserialize<RegisterData>(document.RootElement.GetRawText(), Options)
+                ?? throw new InvalidDataException("Backup is invalid.");
+            register.Deleted ??= [];
+            Data.Register = register;
+        }
+        Save();
+    }
+}

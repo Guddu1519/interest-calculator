@@ -2,7 +2,13 @@
 
 ![Interest Calculator logo](assets/logo.svg)
 
-An offline calculator for overdue invoice interest and debit notes. On Windows, run the downloadable launcher to create its local data folder automatically. The standalone `index.html` remains available for browser-only use.
+An offline calculator for overdue invoice interest and debit notes. The Windows app is built with C#, .NET 10, WinUI 3, and XAML. It has native controls and no WebView. The standalone `index.html` remains available for browser-only use.
+
+## Native Windows app
+
+Download the Windows ZIP from [Releases](https://github.com/Guddu1519/interest-calculator/releases), extract the whole folder, and run `InterestCalculatorNative.exe`. Keep the other extracted files beside the EXE. No Python or browser is needed. The app automatically creates `Documents\\Interest Calculator Data\\interest-calculator-data.json`, and uses the same data format as the browser launcher. The app supports single and multiple bills, partial payments, saved and deleted PDNs, company settings, local backups, native printing, and party PDF export.
+
+The EXE is currently unsigned. Windows SmartScreen may block a downloaded copy; a trusted signing certificate and reputation are required to avoid that warning. The source is in [`native/`](native/). The Windows ZIP is the runnable release; a single EXE alone is not sufficient because WinUI runtime files are included beside it.
 
 ## What it does
 
@@ -12,12 +18,12 @@ An offline calculator for overdue invoice interest and debit notes. On Windows, 
 - Saves, searches, edits, reprints, moves deleted PDNs into Settings, and restores them locally.
 - Lets each business save its own company name, address, GST number, phone numbers, email addresses, and logo in Settings.
 
-## Get started
+## Browser edition
 
 1. For automatic folder creation without the unsigned executable, download the [source ZIP](https://github.com/Guddu1519/interest-calculator/releases), extract it, and double-click `Start Interest Calculator.cmd`. Python 3 must already be installed. Keep its command window open while using the calculator. It opens your browser and automatically creates `Documents\Interest Calculator Data\interest-calculator-data.json` under your Windows user account.
 2. If you do not have Python 3 or do not want to run a script, open `index.html` in Chrome or Edge. Select **Choose folder** once to grant the browser access to your chosen PC folder.
-4. Select the gear at the top right. Enter your company details and logo, then select **Save company settings**. Select **Back** to return to the calculator.
-5. Enter the bill, payment, and buyer details. Select **Save PDN**. Then choose **Print Both Copies**, **Save Party PDF**, or **New**.
+3. Select the gear at the top right. Enter your company details and logo, then select **Save company settings**. Select **Back** to return to the calculator.
+4. Enter the bill, payment, and buyer details. Select **Save PDN**. Then choose **Print Both Copies**, **Save Party PDF**, or **New**.
 
 The printed buyer block shows **M/S**, **Address**, and, when entered, **City & State**. Text entered in **Remarks** prints as **Note :** followed by that text.
 
@@ -31,7 +37,7 @@ Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for
 
 The older release executable is unsigned, so Windows may show **Windows protected your PC**. Use the source ZIP instead if you do not want to proceed past that warning. The Python launcher source is readable in `launcher.py`; `Start Interest Calculator.cmd` runs that file without installing a new executable. Windows security policy may still restrict downloaded scripts, and Python 3 must be installed. Do not disable SmartScreen system-wide.
 
-If you prefer a browser-only file, open `index.html` in Chrome or Edge, then choose a local data folder. Automatic folder creation requires the Python launcher. A future compiled release would need a trusted code-signing certificate and a positive reputation to reduce the SmartScreen warning.
+If you prefer a browser-only file, open `index.html` in Chrome or Edge, then choose a local data folder. Automatic folder creation in the browser edition requires the Python launcher. The native WinUI app creates its folder automatically. Both unsigned executables may show a SmartScreen warning until they have a trusted code-signing certificate and reputation.
 
 ## Your data
 
@@ -63,7 +69,7 @@ Select **Delete** on a saved PDN to move it to **Settings > Deleted PDNs**. Dele
 
 The Settings icon is from [Lucide](https://lucide.dev/) under its ISC license. Its license notice is included in `index.html`.
 
-To build the Windows executable from source: `python -m pip install pyinstaller`, then run `python -m PyInstaller --onefile --console --name InterestCalculator --icon assets/icon.ico --add-data "index.html;." --add-data "assets/logo.svg;assets" launcher.py` from this directory.
+To build the legacy browser launcher executable from source: `python -m pip install pyinstaller`, then run `python -m PyInstaller --onefile --console --name InterestCalculator --icon assets/icon.ico --add-data "index.html;." --add-data "assets/logo.svg;assets" launcher.py` from this directory. Native app build instructions are in [`native/README.md`](native/README.md).
 
 ## License
 

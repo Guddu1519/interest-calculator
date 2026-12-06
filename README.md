@@ -23,6 +23,8 @@ The printed buyer block shows **M/S**, **Address**, and, when entered, **City & 
 
 For a single bill, the printed note shows one bill-level line when payments fully clear the invoice: **Total days** from bill date to the clearance date, and **Interest days** from the end of the grace period to the clearance date (zero if cleared before the due date). Partial payments are accumulated to find the clearance date; day counts are not repeated for each payment. If the bill is not fully cleared, the note states that instead of claiming a clearance date. The debit note number is bold, and the signature area leaves space between the company name and **Authorised Signatory**.
 
+For multiple bills, the printed **Bill-wise interest details** table has separate **Total days** and **Interest days** columns for each bill. Total days is shown only once that bill is fully cleared under FIFO allocation.
+
 Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for example `30-07-2026`.
 
 ### Windows SmartScreen warning

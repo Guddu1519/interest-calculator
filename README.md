@@ -21,7 +21,7 @@ An offline calculator for overdue invoice interest and debit notes. On Windows, 
 
 The printed buyer block shows **M/S**, **Address**, and, when entered, **City & State**. Text entered in **Remarks** prints as **Note :** followed by that text.
 
-For a single bill, the printed payment table shows **Extra days**, meaning calendar days from the due date to that payment (zero for a payment on or before the due date). The header also shows the days from the due date to the latest payment. The debit note number is bold, and the signature area leaves space between the company name and **Authorised Signatory**.
+For a single bill, the printed payment table shows two separate counts: **Extra days** is the calendar days from the bill date to that payment; **Int. on days** is the days from the end of the grace period to that payment (zero if paid before the due date). The line above the table shows both counts through the latest payment. The debit note number is bold, and the signature area leaves space between the company name and **Authorised Signatory**.
 
 Date fields accept `dd-mm-yyyy`. Dashes are added automatically as you type, for example `30-07-2026`.
 

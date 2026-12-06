@@ -1,0 +1,132 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace InterestCalculatorNative;
+
+public sealed partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        AppWindow.SetIcon("Assets/AppIcon.ico");
+
+        App.PrintService.Register(this);
+        Closed += (_, _) => App.PrintService.Unregister();
+
+        var envOverride = Environment.GetEnvironmentVariable("INTEREST_CALCULATOR_DATA_DIR");
+        if (!string.IsNullOrWhiteSpace(envOverride) || App.Config.SetupCompleted)
+        {
+            StartWorkspace();
+        }
+        else
+        {
+            ShowFirstRunSetup();
+        }
+    }
+
+    private void ShowFirstRunSetup()
+    {
+        NavView.Visibility = Visibility.Collapsed;
+        FirstRunOverlay.Visibility = Visibility.Visible;
+        SetFirstRunFolder(App.Config.DataFolder ?? AppConfig.DefaultDataFolder);
+    }
+
+    private void SetFirstRunFolder(string folder)
+    {
+        FirstRunFolderBox.Text = folder;
+        FirstRunFilePreview.Text = $"Data file: {Path.Combine(folder, "interest-calculator-data.json")}";
+    }
+
+    private async void BrowseFirstRunFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new FolderPicker();
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is not null)
+            {
+                SetFirstRunFolder(folder.Path);
+                FirstRunErrorBar.IsOpen = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            FirstRunErrorBar.Message = ex.Message;
+            FirstRunErrorBar.IsOpen = true;
+        }
+    }
+
+    private void UseDefaultFolder_Click(object sender, RoutedEventArgs e)
+    {
+        SetFirstRunFolder(AppConfig.DefaultDataFolder);
+        FirstRunErrorBar.IsOpen = false;
+    }
+
+    private void ConfirmFirstRun_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var chosen = FirstRunFolderBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(chosen))
+                throw new InvalidOperationException("Please select a valid folder.");
+
+            Directory.CreateDirectory(chosen);
+            App.Config.DataFolder = chosen;
+            App.Config.SetupCompleted = true;
+            App.Config.Save();
+
+            FirstRunOverlay.Visibility = Visibility.Collapsed;
+            NavView.Visibility = Visibility.Visible;
+            StartWorkspace();
+        }
+        catch (Exception ex)
+        {
+            FirstRunErrorBar.Message = "Could not use this folder: " + ex.Message;
+            FirstRunErrorBar.IsOpen = true;
+        }
+    }
+
+    private void StartWorkspace()
+    {
+        App.InitializeStore();
+        NavView.SelectedItem = NavView.MenuItems[0];
+        ContentFrame.Navigate(typeof(CalculatorPage));
+    }
+
+    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (App.Store is null) return;
+
+        if (args.IsSettingsSelected)
+        {
+            ContentFrame.Navigate(typeof(SettingsPage));
+            return;
+        }
+
+        if (args.SelectedItem is NavigationViewItem item)
+        {
+            switch (item.Tag?.ToString())
+            {
+                case "calculator":
+                    ContentFrame.Navigate(typeof(CalculatorPage));
+                    break;
+                case "register":
+                    ContentFrame.Navigate(typeof(RegisterPage));
+                    break;
+            }
+        }
+    }
+
+    public void OpenCalculatorForNote(int? noteId)
+    {
+        NavView.SelectedItem = NavView.MenuItems[0];
+        ContentFrame.Navigate(typeof(CalculatorPage), noteId);
+    }
+}

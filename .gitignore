@@ -1,0 +1,27 @@
+# Local testing & isolated test data (never upload)
+Test/
+
+# Built installer & ZIP artifacts (published via GitHub Releases, not git history)
+release/
+
+# Personal / runtime data files (never upload)
+interest-calculator-data.json
+app-config.json
+*.bak
+
+# .NET / Visual Studio build outputs
+Source/bin/
+Source/obj/
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.log
+*.tmp
+*.pdb
+publish/
+Generated\ Files/
+*_wpftmp.csproj

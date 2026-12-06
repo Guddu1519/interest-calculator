@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="InterestCalculatorNative.CalculatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Top Workspace Toolbar -->
+        <Border Grid.Row="0"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="24,14">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock Text="Interest Calculator" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Background="{StaticResource BrandNavyBrush}" CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
+                        <TextBlock x:Name="ActivePdnBadge" Text="New PDN" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <ComboBox x:Name="ModeBox" Width="170" SelectionChanged="ModeChanged" SelectedIndex="0">
+                        <ComboBoxItem Content="Single Bill"/>
+                        <ComboBoxItem Content="Multiple Bills"/>
+                    </ComboBox>
+                    <Button x:Name="ImportLedgerButton" Content="Import Ledger" Click="OpenLedgerImport_Click" Visibility="Collapsed"/>
+                    <Button Content="New PDN" Click="NewClicked"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main 2-Column Content -->
+        <Grid Grid.Row="1" Padding="24,20" ColumnSpacing="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="460"/>
+                <ColumnDefinition Width="380"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Scrollable Input Column -->
+            <ScrollViewer x:Name="InputScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                <StackPanel Spacing="16" Padding="0,0,0,24">
+
+                    <!-- 01 Bill & Rate Details -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="14">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="01" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="16"/>
+                                <TextBlock Text="Bill &amp; Interest Parameters" Style="{StaticResource SectionHeadingStyle}"/>
+                            </StackPanel>
+                            <Grid ColumnSpacing="14" RowSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBox x:Name="AmountBox" Grid.Row="0" Grid.Column="0" Header="Bill amount incl. GST (₹)" InputScope="Number"/>
+                                <TextBox x:Name="GstBox" Grid.Row="0" Grid.Column="1" Header="GST rate (%)" InputScope="Number" Text="5"/>
+                                <TextBox x:Name="BillDateBox" Grid.Row="0" Grid.Column="2" Header="Bill date" PlaceholderText="dd-mm-yyyy"/>
+
+                                <TextBox x:Name="GraceBox" Grid.Row="1" Grid.Column="0" Header="Grace period (days)" InputScope="Number"/>
+                                <TextBox x:Name="RateBox" Grid.Row="1" Grid.Column="1" Header="Annual interest (%)" InputScope="Number"/>
+                                <TextBox x:Name="AsOfBox" Grid.Row="1" Grid.Column="2" Header="Calculated up to" IsReadOnly="True"/>
+
+                                <ComboBox x:Name="BasisBox" Grid.Row="2" Grid.Column="0" HorizontalAlignment="Stretch" Header="Interest basis" SelectedIndex="0">
+                                    <ComboBoxItem Content="Including invoice GST"/>
+                                    <ComboBoxItem Content="Excluding invoice GST"/>
+                                </ComboBox>
+                                <ComboBox x:Name="TaxBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Header="GST on interest" SelectedIndex="0">
+                                    <ComboBoxItem Content="Apply invoice GST rate"/>
+                                    <ComboBoxItem Content="Do not apply GST"/>
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 02 Sales Invoices (Multi-Bill) -->
+                    <Border x:Name="MultiSection" Style="{StaticResource CardBorderStyle}" Visibility="Collapsed">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="02" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="16"/>
+                                    <TextBlock Text="Sales Invoices" Style="{StaticResource SectionHeadingStyle}"/>
+                                </StackPanel>
+                                <Button Content="+ Add Bill" Click="AddInvoiceClicked" HorizontalAlignment="Right" Style="{StaticResource AccentButtonStyle}"/>
+                            </Grid>
+                            <StackPanel x:Name="InvoiceRows" Spacing="8"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Payments Received -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="02" x:Name="PaymentsStepLabel" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="16"/>
+                                    <TextBlock Text="Payments Received" Style="{StaticResource SectionHeadingStyle}"/>
+                                </StackPanel>
+                                <Button Content="+ Add Payment" Click="AddPaymentClicked" HorizontalAlignment="Right" Style="{StaticResource AccentButtonStyle}"/>
+                            </Grid>
+                            <StackPanel x:Name="PaymentRows" Spacing="8"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Debit Note & Party Details -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="14">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="03" x:Name="PartyStepLabel" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="16"/>
+                                <TextBlock Text="Debit Note &amp; Party Details" Style="{StaticResource SectionHeadingStyle}"/>
+                            </StackPanel>
+                            <Grid ColumnSpacing="14" RowSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBox x:Name="BuyerBox" Grid.Row="0" Grid.Column="0" Header="Buyer / party name"/>
+                                <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Buyer address"/>
+                                <TextBox x:Name="BuyerCityBox" Grid.Row="0" Grid.Column="2" Header="Buyer city &amp; state"/>
+
+                                <TextBox x:Name="BuyerGstBox" Grid.Row="1" Grid.Column="0" Header="Buyer GSTIN"/>
+                                <TextBox x:Name="InvoiceNumberBox" Grid.Row="1" Grid.Column="1" Header="Original invoice number"/>
+                                <TextBox x:Name="NoteNumberBox" Grid.Row="1" Grid.Column="2" Header="Debit note number" IsReadOnly="True"/>
+
+                                <TextBox x:Name="NoteDateBox" Grid.Row="2" Grid.Column="0" Header="Debit note date" PlaceholderText="dd-mm-yyyy"/>
+                                <TextBox x:Name="RemarksBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Header="Remarks"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Interest Breakdown Table -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="04" x:Name="BreakdownStepLabel" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="16"/>
+                                <TextBlock Text="Interest Breakdown" Style="{StaticResource SectionHeadingStyle}"/>
+                            </StackPanel>
+                            <TextBlock Text="Simple interest • Actual elapsed days / 365 • Payments reduce principal first • No compounding"
+                                       Style="{StaticResource CaptionLabelStyle}"/>
+                            <StackPanel x:Name="BreakdownRows" Spacing="6"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Right Sticky Summary Column -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="14" Padding="0,0,0,24">
+
+                    <!-- Hero Total Card -->
+                    <Border CornerRadius="12" Padding="20">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#173B63" Offset="0"/>
+                                <GradientStop Color="#0D2440" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="TOTAL NOW RECEIVABLE" FontSize="11" FontWeight="SemiBold" Foreground="#A9C4E4" CharacterSpacing="60"/>
+                            <TextBlock x:Name="MetricNet" Text="₹0.00" FontSize="32" FontWeight="Bold" Foreground="White"/>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Calculated up to" FontSize="11" Foreground="#A9C4E4"/>
+                                    <TextBlock x:Name="MetricAsOf" Text="—" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Due date" FontSize="11" Foreground="#A9C4E4"/>
+                                    <TextBlock x:Name="MetricDue" Text="—" FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Status / Validation InfoBar -->
+                    <InfoBar x:Name="StatusInfoBar" IsOpen="False" IsClosable="True"/>
+
+                    <!-- Action Buttons -->
+                    <Border Style="{StaticResource CardBorderStyle}" Padding="16">
+                        <StackPanel Spacing="10">
+                            <Button x:Name="SaveButton" Content="Save PDN" Click="SaveClicked" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"/>
+                            <Button x:Name="PrintButton" Content="Print Both Copies" Click="PrintClicked" Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"/>
+                            <Grid x:Name="PostSaveSecondaryRow" ColumnSpacing="8" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="Save Party PDF" Click="PdfClicked" HorizontalAlignment="Stretch"/>
+                                <Button Grid.Column="1" Content="New PDN" Click="NewClicked" HorizontalAlignment="Stretch"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Grouped Financial Breakdown -->
+                    <Border Style="{StaticResource CardBorderStyle}" Padding="18">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Calculation Summary" Style="{StaticResource SectionHeadingStyle}"/>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Total payments" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricPayments" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Outstanding principal" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricPrincipal" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,2"/>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Interest before GST" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricInterest" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="GST on interest" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricInterestGst" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Interest round off" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricInterestRound" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Interest including GST" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="MetricInterestTotal" Grid.Column="1" FontWeight="Bold" Text="—"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,2"/>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Extra payment above bill" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricExtra" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Interest received" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricReceived" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Remaining interest" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricRemaining" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Excess credit" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricCredit" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Net payable round off" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricNetRound" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="InterestCalculatorNative.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="24,14">
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold"/>
+                <TextBlock Text="Storage location, company profile, backups, and appearance" Style="{StaticResource CaptionLabelStyle}"/>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Padding="24,20" Spacing="16">
+
+                <!-- Local Data Folder -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Local Data Folder" Style="{StaticResource SectionHeadingStyle}"/>
+                        <TextBlock x:Name="SettingsDataPath" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Open Data Folder" Click="OpenDataFolderClicked"/>
+                            <Button Content="Change Data Folder..." Click="ChangeDataFolderClicked"/>
+                        </StackPanel>
+                        <InfoBar x:Name="DataFolderStatusBar" IsOpen="False" IsClosable="True"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Appearance -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Appearance" Style="{StaticResource SectionHeadingStyle}"/>
+                        <ComboBox x:Name="ThemeBox" Header="Application theme" Width="220" SelectionChanged="ThemeBox_SelectionChanged">
+                            <ComboBoxItem Content="System Default" Tag="System"/>
+                            <ComboBoxItem Content="Light" Tag="Light"/>
+                            <ComboBoxItem Content="Dark" Tag="Dark"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- Company Profile -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Company Settings" Style="{StaticResource SectionHeadingStyle}"/>
+                        <TextBlock Text="These details appear on printed debit notes and PDFs, and stay only in your local data file." Style="{StaticResource CaptionLabelStyle}"/>
+                        <TextBox x:Name="CompanyNameBox" Header="Company name"/>
+                        <TextBox x:Name="CompanyAddressBox" Header="Company address" AcceptsReturn="True" MinHeight="70"/>
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CompanyGstBox" Grid.Column="0" Header="Company GST number"/>
+                            <TextBox x:Name="CompanyMobileBox" Grid.Column="1" Header="Company mobile number(s)"/>
+                        </Grid>
+                        <TextBox x:Name="CompanyEmailBox" Header="Company email address(es)"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Choose Logo" Click="ChooseLogoClicked"/>
+                            <Button Content="Remove Logo" Click="RemoveLogoClicked"/>
+                        </StackPanel>
+                        <Image x:Name="CompanyLogoPreview" Width="130" Height="56" HorizontalAlignment="Left" Stretch="Uniform"/>
+                        <Button Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"/>
+                        <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Backup & Restore -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Backup &amp; Restore" Style="{StaticResource SectionHeadingStyle}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Content="Export Backup (.json)" Click="ExportBackupClicked"/>
+                            <Button Content="Restore Backup (.json)" Click="RestoreBackupClicked"/>
+                        </StackPanel>
+                        <InfoBar x:Name="BackupStatusBar" IsOpen="False" IsClosable="True"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Deleted PDNs -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Deleted PDNs (Trash)" Style="{StaticResource SectionHeadingStyle}"/>
+                        <StackPanel x:Name="DeletedRows" Spacing="6"/>
+                        <TextBlock x:Name="EmptyTrashText" Text="Trash is empty." Style="{StaticResource CaptionLabelStyle}" Visibility="Collapsed"/>
+                        <InfoBar x:Name="DeletedStatusBar" IsOpen="False" IsClosable="True"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- About & Creator -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="About" Style="{StaticResource SectionHeadingStyle}"/>
+                        <TextBlock Text="Interest Calculator v2.0.0" FontWeight="SemiBold"/>
+                        <TextBlock Text="Created &amp; managed by Garvit Jain" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <HyperlinkButton Content="More projects &amp; links: links.garvitjain.in"
+                                         NavigateUri="https://links.garvitjain.in"
+                                         Padding="0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

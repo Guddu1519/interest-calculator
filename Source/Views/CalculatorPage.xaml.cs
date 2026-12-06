@@ -1,0 +1,510 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace InterestCalculatorNative;
+
+public sealed partial class CalculatorPage : Page
+{
+    private sealed record PaymentEditors(TextBox Date, TextBox Amount, Grid Container);
+    private sealed record BillEditors(TextBox Number, TextBox Date, TextBox Amount, Grid Container);
+
+    private readonly List<PaymentEditors> _payments = [];
+    private readonly List<BillEditors> _bills = [];
+    private CalculationResult? _calculation;
+    private int? _activeId;
+    private bool _loading;
+    private bool _formattingDate;
+
+    private DataStore Store => App.Store ?? throw new InvalidOperationException("DataStore is not initialized.");
+
+    public CalculatorPage()
+    {
+        InitializeComponent();
+
+        NoteDateBox.Text = Format.Date(DateOnly.FromDateTime(DateTime.Now));
+        foreach (var box in new[]
+        {
+            AmountBox, GstBox, BillDateBox, GraceBox, RateBox,
+            BuyerBox, BuyerAddressBox, BuyerCityBox, BuyerGstBox,
+            InvoiceNumberBox, NoteDateBox, RemarksBox
+        })
+        {
+            box.TextChanged += (_, _) => Recalculate();
+        }
+
+        BillDateBox.TextChanged += FormatDateInput;
+        NoteDateBox.TextChanged += FormatDateInput;
+        BasisBox.SelectionChanged += (_, _) => Recalculate();
+        TaxBox.SelectionChanged += (_, _) => Recalculate();
+
+        AddPayment();
+        UpdateNoteNumber();
+        Recalculate();
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is int noteId)
+        {
+            LoadNote(noteId);
+        }
+        else
+        {
+            UpdateNoteNumber();
+        }
+    }
+
+    private void UpdateNoteNumber()
+    {
+        var number = $"PDN/{_activeId ?? Store.NextAvailableNumber()}";
+        NoteNumberBox.Text = number;
+        ActivePdnBadge.Text = _activeId is null ? $"New · {number}" : $"Editing {number}";
+    }
+
+    private void AddPayment(string date = "", string amount = "")
+    {
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var dateBox = new TextBox { Header = "Payment date", PlaceholderText = "dd-mm-yyyy", Text = date };
+        var amountBox = new TextBox { Header = "Amount received (₹)", Text = amount, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Number) } } };
+        var remove = new Button
+        {
+            Content = new SymbolIcon(Symbol.Delete),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Padding = new Thickness(10, 7, 10, 7)
+        };
+        ToolTipService.SetToolTip(remove, "Remove payment");
+
+        Grid.SetColumn(dateBox, 0);
+        Grid.SetColumn(amountBox, 1);
+        Grid.SetColumn(remove, 2);
+        grid.Children.Add(dateBox);
+        grid.Children.Add(amountBox);
+        grid.Children.Add(remove);
+
+        var row = new PaymentEditors(dateBox, amountBox, grid);
+        remove.Click += (_, _) => { _payments.Remove(row); PaymentRows.Children.Remove(grid); Recalculate(); };
+        dateBox.TextChanged += FormatDateInput;
+        dateBox.TextChanged += (_, _) => Recalculate();
+        amountBox.TextChanged += (_, _) => Recalculate();
+
+        _payments.Add(row);
+        PaymentRows.Children.Add(grid);
+    }
+
+    private void AddBill(string number = "", string date = "", string amount = "")
+    {
+        var grid = new Grid { ColumnSpacing = 10 };
+        for (var i = 0; i < 3; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var numberBox = new TextBox { Header = "Bill number", Text = number };
+        var dateBox = new TextBox { Header = "Bill date", PlaceholderText = "dd-mm-yyyy", Text = date };
+        var amountBox = new TextBox { Header = "Amount incl. GST (₹)", Text = amount };
+        var remove = new Button
+        {
+            Content = new SymbolIcon(Symbol.Delete),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Padding = new Thickness(10, 7, 10, 7)
+        };
+        ToolTipService.SetToolTip(remove, "Remove bill");
+
+        Grid.SetColumn(numberBox, 0);
+        Grid.SetColumn(dateBox, 1);
+        Grid.SetColumn(amountBox, 2);
+        Grid.SetColumn(remove, 3);
+        grid.Children.Add(numberBox);
+        grid.Children.Add(dateBox);
+        grid.Children.Add(amountBox);
+        grid.Children.Add(remove);
+
+        var row = new BillEditors(numberBox, dateBox, amountBox, grid);
+        remove.Click += (_, _) => { _bills.Remove(row); InvoiceRows.Children.Remove(grid); Recalculate(); };
+        numberBox.TextChanged += (_, _) => Recalculate();
+        dateBox.TextChanged += FormatDateInput;
+        dateBox.TextChanged += (_, _) => Recalculate();
+        amountBox.TextChanged += (_, _) => Recalculate();
+
+        _bills.Add(row);
+        InvoiceRows.Children.Add(grid);
+    }
+
+    private void FormatDateInput(object sender, TextChangedEventArgs e)
+    {
+        if (_loading || _formattingDate || sender is not TextBox box) return;
+        var digits = new string(box.Text.Where(char.IsDigit).Take(8).ToArray());
+        var text = digits.Length <= 2 ? digits : digits[..2] + "-" + digits[2..Math.Min(4, digits.Length)];
+        if (digits.Length >= 2 && digits.Length <= 4) text += "-";
+        if (digits.Length > 4) text += "-" + digits[4..];
+        if (box.Text == text) return;
+        _formattingDate = true;
+        box.Text = text;
+        box.SelectionStart = text.Length;
+        _formattingDate = false;
+    }
+
+    private CalculationInput ReadInput()
+    {
+        var multi = ModeBox.SelectedIndex == 1;
+        var payments = _payments
+            .Where(p => !string.IsNullOrWhiteSpace(p.Date.Text) || !string.IsNullOrWhiteSpace(p.Amount.Text))
+            .Select(p => new PaymentInput(Format.ParseDate(p.Date.Text), Format.ParseMoney(p.Amount.Text, "payment amount")))
+            .ToList();
+
+        var bills = multi
+            ? _bills.Select(b => new BillInput(b.Number.Text.Trim(), Format.ParseDate(b.Date.Text), Format.ParseMoney(b.Amount.Text, "bill amount"))).ToList()
+            : [];
+
+        return new CalculationInput
+        {
+            MultipleBills = multi,
+            Gross = multi ? bills.Sum(b => b.Amount) : Format.ParseMoney(AmountBox.Text, "bill amount"),
+            GstPercent = Format.ParseMoney(GstBox.Text, "GST rate"),
+            BillDate = multi ? bills.MinBy(b => b.Date)?.Date ?? default : Format.ParseDate(BillDateBox.Text),
+            GraceDays = int.TryParse(GraceBox.Text, out var grace) ? grace : throw new ArgumentException("Enter grace days as a whole number."),
+            AnnualRatePercent = Format.ParseMoney(RateBox.Text, "annual interest rate"),
+            ExcludeInvoiceGst = BasisBox.SelectedIndex == 1,
+            ApplyInterestGst = TaxBox.SelectedIndex == 0,
+            Bills = bills,
+            Payments = payments
+        };
+    }
+
+    private void Recalculate()
+    {
+        if (_loading || PaymentRows is null || ModeBox is null) return;
+        try
+        {
+            var input = ReadInput();
+            _calculation = InterestEngine.Calculate(input);
+            StatusInfoBar.IsOpen = false;
+
+            AsOfBox.Text = Format.Date(_calculation.CalculatedUpTo);
+            MetricAsOf.Text = Format.Date(_calculation.CalculatedUpTo);
+            MetricDue.Text = input.MultipleBills ? "See each bill" : Format.Date(_calculation.DueDate);
+            MetricPayments.Text = Format.Money(_calculation.TotalPayments);
+            MetricPrincipal.Text = Format.Money(_calculation.PrincipalDue);
+            MetricInterest.Text = Format.Money(_calculation.InterestBeforeGst);
+            MetricInterestGst.Text = Format.Money(_calculation.GstOnInterest);
+            MetricInterestRound.Text = Format.Money(_calculation.InterestRoundOff);
+            MetricInterestTotal.Text = Format.Money(_calculation.InterestIncludingGst);
+            MetricExtra.Text = Format.Money(_calculation.ExtraPayment);
+            MetricReceived.Text = Format.Money(_calculation.InterestReceived);
+            MetricRemaining.Text = Format.Money(_calculation.InterestDue);
+            MetricCredit.Text = Format.Money(_calculation.ExcessCredit);
+            MetricNetRound.Text = Format.Money(_calculation.NetRoundOff);
+            MetricNet.Text = Format.Money(_calculation.NetPayable);
+
+            RenderBreakdown(_calculation.Rows);
+        }
+        catch (Exception error)
+        {
+            _calculation = null;
+            AsOfBox.Text = "";
+            MetricAsOf.Text = "—";
+            MetricDue.Text = "—";
+            MetricNet.Text = "₹0.00";
+            BreakdownRows.Children.Clear();
+            ShowStatus(error.Message, InfoBarSeverity.Warning);
+        }
+    }
+
+    private void RenderBreakdown(List<BreakdownRow> rows)
+    {
+        BreakdownRows.Children.Clear();
+        foreach (var row in rows)
+        {
+            var border = new Border
+            {
+                Style = (Style)Application.Current.Resources["SubtleCardStyle"],
+                Padding = new Thickness(12, 8, 12, 8)
+            };
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var prefix = row.Bill.Length > 0 ? $"[{row.Bill}]  " : "";
+            var period = new TextBlock
+            {
+                Text = $"{prefix}{Format.Date(row.From)} → {Format.Date(row.To)}  ({row.Days} days)",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var flow = new TextBlock
+            {
+                Text = $"{Format.Money(row.Opening)} − {Format.Money(row.Payment)} → {Format.Money(row.Closing)}",
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+            };
+            var interest = new TextBlock
+            {
+                Text = $"Int: {Format.Money(row.Interest)}",
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            Grid.SetColumn(period, 0);
+            Grid.SetColumn(flow, 1);
+            Grid.SetColumn(interest, 2);
+            grid.Children.Add(period);
+            grid.Children.Add(flow);
+            grid.Children.Add(interest);
+            border.Child = grid;
+            BreakdownRows.Children.Add(border);
+        }
+    }
+
+    private void ShowStatus(string message, InfoBarSeverity severity)
+    {
+        StatusInfoBar.Message = message;
+        StatusInfoBar.Severity = severity;
+        StatusInfoBar.IsOpen = true;
+    }
+
+    private NoteSnapshot Snapshot()
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["mode"] = ModeBox.SelectedIndex == 1 ? "multi" : "single",
+            ["amount"] = AmountBox.Text,
+            ["gst"] = GstBox.Text,
+            ["bill"] = BillDateBox.Text,
+            ["grace"] = GraceBox.Text,
+            ["rate"] = RateBox.Text,
+            ["basis"] = BasisBox.SelectedIndex == 1 ? "net" : "gross",
+            ["tax"] = TaxBox.SelectedIndex == 0 ? "yes" : "no",
+            ["buyer"] = BuyerBox.Text,
+            ["buyerAddress"] = BuyerAddressBox.Text,
+            ["buyerCityState"] = BuyerCityBox.Text,
+            ["buyerGST"] = BuyerGstBox.Text,
+            ["invoice"] = InvoiceNumberBox.Text,
+            ["noteNo"] = NoteNumberBox.Text,
+            ["noteDate"] = NoteDateBox.Text,
+            ["remarks"] = RemarksBox.Text
+        };
+        return new NoteSnapshot
+        {
+            Fields = fields,
+            Bills = _bills.Select(b => new List<string> { b.Number.Text, b.Date.Text, b.Amount.Text }).ToList(),
+            Payments = _payments.Select(p => new List<string> { p.Date.Text, p.Amount.Text }).ToList()
+        };
+    }
+
+    private void RestoreSnapshot(NoteSnapshot snapshot)
+    {
+        _loading = true;
+        var f = snapshot.Fields;
+        ModeBox.SelectedIndex = f.GetValueOrDefault("mode") == "multi" ? 1 : 0;
+        AmountBox.Text = f.GetValueOrDefault("amount", "");
+        GstBox.Text = f.GetValueOrDefault("gst", "5");
+        BillDateBox.Text = f.GetValueOrDefault("bill", "");
+        GraceBox.Text = f.GetValueOrDefault("grace", "");
+        RateBox.Text = f.GetValueOrDefault("rate", "");
+        BasisBox.SelectedIndex = f.GetValueOrDefault("basis") == "net" ? 1 : 0;
+        TaxBox.SelectedIndex = f.GetValueOrDefault("tax") == "no" ? 1 : 0;
+        BuyerBox.Text = f.GetValueOrDefault("buyer", "");
+        BuyerAddressBox.Text = f.GetValueOrDefault("buyerAddress", "");
+        BuyerCityBox.Text = f.GetValueOrDefault("buyerCityState", "");
+        BuyerGstBox.Text = f.GetValueOrDefault("buyerGST", "");
+        InvoiceNumberBox.Text = f.GetValueOrDefault("invoice", "");
+        NoteDateBox.Text = f.GetValueOrDefault("noteDate", "");
+        RemarksBox.Text = f.GetValueOrDefault("remarks", "");
+
+        PaymentRows.Children.Clear();
+        _payments.Clear();
+        InvoiceRows.Children.Clear();
+        _bills.Clear();
+
+        foreach (var bill in snapshot.Bills)
+            AddBill(bill.ElementAtOrDefault(0) ?? "", bill.ElementAtOrDefault(1) ?? "", bill.ElementAtOrDefault(2) ?? "");
+        foreach (var payment in snapshot.Payments)
+            AddPayment(payment.ElementAtOrDefault(0) ?? "", payment.ElementAtOrDefault(1) ?? "");
+        if (_payments.Count == 0)
+            AddPayment();
+
+        ApplyModeVisibility();
+        _loading = false;
+        Recalculate();
+    }
+
+    private void ApplyModeVisibility()
+    {
+        var isMulti = ModeBox.SelectedIndex == 1;
+        MultiSection.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
+        ImportLedgerButton.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
+        AmountBox.Visibility = BillDateBox.Visibility = InvoiceNumberBox.Visibility = isMulti ? Visibility.Collapsed : Visibility.Visible;
+        PaymentsStepLabel.Text = isMulti ? "03" : "02";
+        PartyStepLabel.Text = isMulti ? "04" : "03";
+        BreakdownStepLabel.Text = isMulti ? "05" : "04";
+    }
+
+    public void LoadNote(int id)
+    {
+        var note = Store.Data.Register.Notes.FirstOrDefault(n => n.Id == id);
+        if (note is null) return;
+        _activeId = id;
+        RestoreSnapshot(note.Data);
+        UpdateNoteNumber();
+        SaveButton.Visibility = Visibility.Visible;
+        PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
+        ShowStatus($"Loaded {note.Number} for editing.", InfoBarSeverity.Informational);
+    }
+
+    private void NewNote()
+    {
+        _activeId = null;
+        RestoreSnapshot(new NoteSnapshot
+        {
+            Fields = new Dictionary<string, string>
+            {
+                ["gst"] = "5",
+                ["noteDate"] = Format.Date(DateOnly.FromDateTime(DateTime.Now))
+            }
+        });
+        UpdateNoteNumber();
+        SaveButton.Visibility = Visibility.Visible;
+        PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
+        StatusInfoBar.IsOpen = false;
+        InputScroll.ChangeView(null, 0, null);
+    }
+
+    private void SaveClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Recalculate();
+            if (_calculation is null)
+                throw new InvalidOperationException("Complete valid bill and payment details first.");
+            if (string.IsNullOrWhiteSpace(BuyerBox.Text) || string.IsNullOrWhiteSpace(NoteDateBox.Text) ||
+                (ModeBox.SelectedIndex == 0 && string.IsNullOrWhiteSpace(InvoiceNumberBox.Text)))
+                throw new InvalidOperationException("Complete buyer name, debit note date, and invoice reference.");
+
+            Format.ParseDate(NoteDateBox.Text);
+            var note = Store.SaveNote(_activeId, Snapshot(), _calculation.NetPayable);
+            _activeId = note.Id;
+            UpdateNoteNumber();
+            SaveButton.Visibility = Visibility.Collapsed;
+            PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
+            ShowStatus($"PDN/{note.Id} saved.", InfoBarSeverity.Success);
+        }
+        catch (Exception error)
+        {
+            ShowStatus("Not saved: " + error.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private async void PrintClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Recalculate();
+            if (_calculation is null || _activeId is null)
+                throw new InvalidOperationException("Save a valid PDN before printing.");
+            await App.PrintService.PrintAsync(App.MainAppWindow, Snapshot(), _calculation, Store.Data.Company);
+        }
+        catch (Exception error)
+        {
+            ShowStatus("Could not print: " + error.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private async void PdfClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Recalculate();
+            if (_calculation is null || _activeId is null)
+                throw new InvalidOperationException("Save a valid PDN before exporting PDF.");
+
+            var picker = new FileSavePicker { SuggestedFileName = $"{BuyerBox.Text.Trim()} - PDN {_activeId}" };
+            picker.FileTypeChoices.Add("PDF document", [".pdf"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+
+            PdfRenderer.Create(file.Path, Snapshot(), _calculation, Store.Data.Company, true);
+            ShowStatus("Party PDF saved.", InfoBarSeverity.Success);
+        }
+        catch (Exception error)
+        {
+            ShowStatus("Could not save PDF: " + error.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private async void OpenLedgerImport_Click(object sender, RoutedEventArgs e)
+    {
+        var inputBox = new TextBox
+        {
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 180,
+            PlaceholderText = "Paste tab-separated rows from Excel: Date, SL/BB, Description, Debit, Credit, Balance"
+        };
+
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Rows: Date, SL/BB, Description, Debit, Credit, Balance (optional). This will replace current invoice & payment rows.",
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12
+        });
+        panel.Children.Add(inputBox);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Import Ledger from Excel",
+            Content = panel,
+            PrimaryButtonText = "Import",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        try
+        {
+            var parsed = LedgerParser.Parse(inputBox.Text);
+            _loading = true;
+            InvoiceRows.Children.Clear();
+            _bills.Clear();
+            PaymentRows.Children.Clear();
+            _payments.Clear();
+
+            foreach (var bill in parsed.Bills)
+                AddBill(bill.Number, Format.Date(bill.Date), bill.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            foreach (var payment in parsed.Payments)
+                AddPayment(Format.Date(payment.Date), payment.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            _loading = false;
+            Recalculate();
+            ShowStatus($"Imported {parsed.Bills.Count} bills and {parsed.Payments.Count} payments.", InfoBarSeverity.Success);
+        }
+        catch (Exception error)
+        {
+            _loading = false;
+            ShowStatus("Import failed: " + error.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private void ModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (MultiSection is null) return;
+        ApplyModeVisibility();
+        if (ModeBox.SelectedIndex == 1 && _bills.Count == 0)
+            AddBill();
+        Recalculate();
+    }
+
+    private void AddPaymentClicked(object sender, RoutedEventArgs e) => AddPayment();
+    private void AddInvoiceClicked(object sender, RoutedEventArgs e) => AddBill();
+    private void NewClicked(object sender, RoutedEventArgs e) => NewNote();
+}

@@ -1,0 +1,189 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace InterestCalculatorNative;
+
+public sealed partial class RegisterPage : Page
+{
+    private DataStore Store => App.Store ?? throw new InvalidOperationException("DataStore is not initialized.");
+
+    public RegisterPage()
+    {
+        InitializeComponent();
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        var allNotes = Store.Data.Register.Notes;
+        TotalCountText.Text = allNotes.Count.ToString();
+        TotalValueText.Text = Format.Money(allNotes.Sum(n => n.Total));
+        RegisterSubtitle.Text = $"Data file: {Store.FilePath}";
+
+        var query = SearchBox.Text?.Trim() ?? "";
+        var filtered = allNotes
+            .OrderByDescending(n => n.Id)
+            .Where(n => $"{n.Number} {n.Buyer} {n.Date}".Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        RegisterRows.Children.Clear();
+        EmptyStateText.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var note in filtered)
+        {
+            var rowBorder = new Border
+            {
+                Style = (Style)Application.Current.Resources["SubtleCardStyle"],
+                Padding = new Thickness(12, 10, 12, 10)
+            };
+
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var dateText = new TextBlock { Text = note.Date, VerticalAlignment = VerticalAlignment.Center };
+            var buyerText = new TextBlock { Text = note.Buyer, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var totalText = new TextBlock { Text = Format.Money(note.Total), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["AccentButtonStyle"], Padding = new Thickness(12, 5, 12, 5) };
+            var printBtn = new Button { Content = "Print", Padding = new Thickness(10, 5, 10, 5) };
+            var pdfBtn = new Button { Content = "Party PDF", Padding = new Thickness(10, 5, 10, 5) };
+            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Padding = new Thickness(8, 5, 8, 5) };
+            ToolTipService.SetToolTip(delBtn, "Move to Trash");
+
+            openBtn.Click += (_, _) => App.MainAppWindow.OpenCalculatorForNote(note.Id);
+            printBtn.Click += async (_, _) => await ReprintNoteAsync(note);
+            pdfBtn.Click += async (_, _) => await ExportNotePdfAsync(note);
+            delBtn.Click += (_, _) => DeleteNote(note.Id);
+
+            actions.Children.Add(openBtn);
+            actions.Children.Add(printBtn);
+            actions.Children.Add(pdfBtn);
+            actions.Children.Add(delBtn);
+
+            Grid.SetColumn(numText, 0);
+            Grid.SetColumn(dateText, 1);
+            Grid.SetColumn(buyerText, 2);
+            Grid.SetColumn(totalText, 3);
+            Grid.SetColumn(actions, 4);
+
+            grid.Children.Add(numText);
+            grid.Children.Add(dateText);
+            grid.Children.Add(buyerText);
+            grid.Children.Add(totalText);
+            grid.Children.Add(actions);
+
+            rowBorder.Child = grid;
+            RegisterRows.Children.Add(rowBorder);
+        }
+    }
+
+    private static CalculationResult ComputeResultForNote(NoteRecord note)
+    {
+        var f = note.Data.Fields;
+        var multi = f.GetValueOrDefault("mode") == "multi";
+        var payments = note.Data.Payments
+            .Where(p => p.Count >= 2 && (!string.IsNullOrWhiteSpace(p[0]) || !string.IsNullOrWhiteSpace(p[1])))
+            .Select(p => new PaymentInput(Format.ParseDate(p[0]), Format.ParseMoney(p[1], "payment amount")))
+            .ToList();
+        var bills = multi
+            ? note.Data.Bills.Select(b => new BillInput(b.ElementAtOrDefault(0)?.Trim() ?? "", Format.ParseDate(b.ElementAtOrDefault(1)), Format.ParseMoney(b.ElementAtOrDefault(2), "bill amount"))).ToList()
+            : [];
+
+        var input = new CalculationInput
+        {
+            MultipleBills = multi,
+            Gross = multi ? bills.Sum(b => b.Amount) : Format.ParseMoney(f.GetValueOrDefault("amount"), "bill amount"),
+            GstPercent = Format.ParseMoney(f.GetValueOrDefault("gst", "5"), "GST rate"),
+            BillDate = multi ? bills.MinBy(b => b.Date)?.Date ?? default : Format.ParseDate(f.GetValueOrDefault("bill")),
+            GraceDays = int.TryParse(f.GetValueOrDefault("grace"), out var grace) ? grace : 0,
+            AnnualRatePercent = Format.ParseMoney(f.GetValueOrDefault("rate"), "annual interest rate"),
+            ExcludeInvoiceGst = f.GetValueOrDefault("basis") == "net",
+            ApplyInterestGst = f.GetValueOrDefault("tax", "yes") != "no",
+            Bills = bills,
+            Payments = payments
+        };
+
+        return InterestEngine.Calculate(input);
+    }
+
+    private static NoteSnapshot EnsureNoteNo(NoteRecord note)
+    {
+        var fields = new Dictionary<string, string>(note.Data.Fields);
+        fields["noteNo"] = note.Number;
+        return new NoteSnapshot { Fields = fields, Bills = note.Data.Bills, Payments = note.Data.Payments };
+    }
+
+    private async Task ReprintNoteAsync(NoteRecord note)
+    {
+        try
+        {
+            var result = ComputeResultForNote(note);
+            await App.PrintService.PrintAsync(App.MainAppWindow, EnsureNoteNo(note), result, Store.Data.Company);
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = "Could not print: " + ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+    }
+
+    private async Task ExportNotePdfAsync(NoteRecord note)
+    {
+        try
+        {
+            var result = ComputeResultForNote(note);
+            var picker = new FileSavePicker { SuggestedFileName = $"{note.Buyer.Trim()} - PDN {note.Id}" };
+            picker.FileTypeChoices.Add("PDF document", [".pdf"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+
+            PdfRenderer.Create(file.Path, EnsureNoteNo(note), result, Store.Data.Company, true);
+            RegisterStatusBar.Message = $"Saved Party PDF for {note.Number}.";
+            RegisterStatusBar.Severity = InfoBarSeverity.Success;
+            RegisterStatusBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = "Could not save PDF: " + ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+    }
+
+    private void DeleteNote(int id)
+    {
+        try
+        {
+            Store.Delete(id);
+            Refresh();
+            RegisterStatusBar.Message = $"Moved PDN/{id} to Trash (recoverable in Settings).";
+            RegisterStatusBar.Severity = InfoBarSeverity.Informational;
+            RegisterStatusBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => Refresh();
+    private void NewNote_Click(object sender, RoutedEventArgs e) => App.MainAppWindow.OpenCalculatorForNote(null);
+}

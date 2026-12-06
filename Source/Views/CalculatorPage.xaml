@@ -30,11 +30,13 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <TextBlock Text="Mode:" VerticalAlignment="Center" FontWeight="SemiBold"/>
                     <ComboBox x:Name="ModeBox" Width="170" SelectionChanged="ModeChanged" SelectedIndex="0">
                         <ComboBoxItem Content="Single Bill"/>
                         <ComboBoxItem Content="Multiple Bills"/>
                     </ComboBox>
                     <Button x:Name="ImportLedgerButton" Content="Import Ledger" Click="OpenLedgerImport_Click" Visibility="Collapsed"/>
+                    <Button Content="Clear All" Click="ClearAllClicked"/>
                     <Button Content="New PDN" Click="NewClicked"/>
                 </StackPanel>
             </Grid>

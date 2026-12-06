@@ -32,13 +32,13 @@
         </Border>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel MaxWidth="1160" HorizontalAlignment="Stretch" Padding="24,20" Spacing="16">
+            <StackPanel HorizontalAlignment="Stretch" Padding="24,20" Spacing="16">
 
                 <!-- Summary & Search -->
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="190"/>
                         <ColumnDefinition Width="220"/>
-                        <ColumnDefinition Width="260"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
@@ -72,16 +72,17 @@
                     <StackPanel Spacing="8">
                         <Grid Padding="12,4" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100"/>
-                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="105"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="140"/>
-                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="270"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="PDN #" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}"/>
                             <TextBlock Grid.Column="1" Text="DATE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}"/>
                             <TextBlock Grid.Column="2" Text="BUYER / PARTY" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}"/>
-                            <TextBlock Grid.Column="3" Text="NET PAYABLE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}"/>
+                            <TextBlock Grid.Column="3" Text="NET PAYABLE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right"/>
+                            <TextBlock Grid.Column="4" Text="ACTIONS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right"/>
                         </Grid>
 
                         <StackPanel x:Name="RegisterRows" Spacing="6"/>

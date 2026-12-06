@@ -37,6 +37,10 @@ public sealed partial class CalculatorPage : Page
 
         BillDateBox.TextChanged += FormatDateInput;
         NoteDateBox.TextChanged += FormatDateInput;
+        AmountBox.BeforeTextChanging += FilterDecimalInput;
+        GstBox.BeforeTextChanging += FilterDecimalInput;
+        RateBox.BeforeTextChanging += FilterDecimalInput;
+        GraceBox.BeforeTextChanging += FilterIntegerInput;
         BasisBox.SelectionChanged += (_, _) => Recalculate();
         TaxBox.SelectionChanged += (_, _) => Recalculate();
 
@@ -92,6 +96,7 @@ public sealed partial class CalculatorPage : Page
         var row = new PaymentEditors(dateBox, amountBox, grid);
         remove.Click += (_, _) => { _payments.Remove(row); PaymentRows.Children.Remove(grid); Recalculate(); };
         dateBox.TextChanged += FormatDateInput;
+        amountBox.BeforeTextChanging += FilterDecimalInput;
         dateBox.TextChanged += (_, _) => Recalculate();
         amountBox.TextChanged += (_, _) => Recalculate();
 
@@ -130,11 +135,31 @@ public sealed partial class CalculatorPage : Page
         remove.Click += (_, _) => { _bills.Remove(row); InvoiceRows.Children.Remove(grid); Recalculate(); };
         numberBox.TextChanged += (_, _) => Recalculate();
         dateBox.TextChanged += FormatDateInput;
+        amountBox.BeforeTextChanging += FilterDecimalInput;
         dateBox.TextChanged += (_, _) => Recalculate();
         amountBox.TextChanged += (_, _) => Recalculate();
 
         _bills.Add(row);
         InvoiceRows.Children.Add(grid);
+    }
+
+    private void FilterIntegerInput(TextBox sender, TextBoxBeforeTextChangingEventArgs args)
+    {
+        if (_loading) return;
+        args.Cancel = args.NewText.Any(c => !char.IsDigit(c));
+    }
+
+    private void FilterDecimalInput(TextBox sender, TextBoxBeforeTextChangingEventArgs args)
+    {
+        if (_loading) return;
+        var seenDot = false;
+        foreach (var c in args.NewText)
+        {
+            if (char.IsDigit(c)) continue;
+            if (c == '.' && !seenDot) { seenDot = true; continue; }
+            args.Cancel = true;
+            return;
+        }
     }
 
     private void FormatDateInput(object sender, TextChangedEventArgs e)
@@ -341,6 +366,38 @@ public sealed partial class CalculatorPage : Page
         MultiSection.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
         ImportLedgerButton.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
         AmountBox.Visibility = BillDateBox.Visibility = InvoiceNumberBox.Visibility = isMulti ? Visibility.Collapsed : Visibility.Visible;
+
+        if (isMulti)
+        {
+            // Compact 3x2 grid for 01 Bill & Interest Parameters without empty gaps
+            Grid.SetRow(GstBox, 0); Grid.SetColumn(GstBox, 0);
+            Grid.SetRow(GraceBox, 0); Grid.SetColumn(GraceBox, 1);
+            Grid.SetRow(RateBox, 0); Grid.SetColumn(RateBox, 2);
+            Grid.SetRow(BasisBox, 1); Grid.SetColumn(BasisBox, 0);
+            Grid.SetRow(TaxBox, 1); Grid.SetColumn(TaxBox, 1);
+            Grid.SetRow(AsOfBox, 1); Grid.SetColumn(AsOfBox, 2);
+
+            // Compact grid for Debit Note & Party Details without InvoiceNumberBox gap
+            Grid.SetRow(NoteNumberBox, 1); Grid.SetColumn(NoteNumberBox, 1);
+            Grid.SetRow(NoteDateBox, 1); Grid.SetColumn(NoteDateBox, 2);
+            Grid.SetRow(RemarksBox, 2); Grid.SetColumn(RemarksBox, 0); Grid.SetColumnSpan(RemarksBox, 3);
+        }
+        else
+        {
+            Grid.SetRow(AmountBox, 0); Grid.SetColumn(AmountBox, 0);
+            Grid.SetRow(GstBox, 0); Grid.SetColumn(GstBox, 1);
+            Grid.SetRow(BillDateBox, 0); Grid.SetColumn(BillDateBox, 2);
+            Grid.SetRow(GraceBox, 1); Grid.SetColumn(GraceBox, 0);
+            Grid.SetRow(RateBox, 1); Grid.SetColumn(RateBox, 1);
+            Grid.SetRow(AsOfBox, 1); Grid.SetColumn(AsOfBox, 2);
+            Grid.SetRow(BasisBox, 2); Grid.SetColumn(BasisBox, 0);
+            Grid.SetRow(TaxBox, 2); Grid.SetColumn(TaxBox, 1);
+
+            Grid.SetRow(NoteNumberBox, 1); Grid.SetColumn(NoteNumberBox, 2);
+            Grid.SetRow(NoteDateBox, 2); Grid.SetColumn(NoteDateBox, 0);
+            Grid.SetRow(RemarksBox, 2); Grid.SetColumn(RemarksBox, 1); Grid.SetColumnSpan(RemarksBox, 2);
+        }
+
         PaymentsStepLabel.Text = isMulti ? "03" : "02";
         PartyStepLabel.Text = isMulti ? "04" : "03";
         BreakdownStepLabel.Text = isMulti ? "05" : "04";
@@ -507,4 +564,22 @@ public sealed partial class CalculatorPage : Page
     private void AddPaymentClicked(object sender, RoutedEventArgs e) => AddPayment();
     private void AddInvoiceClicked(object sender, RoutedEventArgs e) => AddBill();
     private void NewClicked(object sender, RoutedEventArgs e) => NewNote();
+
+    private async void ClearAllClicked(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = "Clear everything?",
+            Content = "This will clear all fields, bills, and payments currently entered. Any saved PDNs in your register will not be affected.",
+            PrimaryButtonText = "Clear All",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            NewNote();
+        }
+    }
 }

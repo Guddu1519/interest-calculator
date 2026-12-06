@@ -26,7 +26,7 @@ public sealed partial class RegisterPage : Page
         var allNotes = Store.Data.Register.Notes;
         TotalCountText.Text = allNotes.Count.ToString();
         TotalValueText.Text = Format.Money(allNotes.Sum(n => n.Total));
-        RegisterSubtitle.Text = $"Data file: {Store.FilePath}";
+        RegisterSubtitle.Text = "View, edit, print, or export saved debit notes";
 
         var query = SearchBox.Text?.Trim() ?? "";
         var filtered = allNotes
@@ -46,19 +46,19 @@ public sealed partial class RegisterPage : Page
             };
 
             var grid = new Grid { ColumnSpacing = 12 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(85) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
 
             var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var dateText = new TextBlock { Text = note.Date, VerticalAlignment = VerticalAlignment.Center };
             var buyerText = new TextBlock { Text = note.Buyer, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            var totalText = new TextBlock { Text = Format.Money(note.Total), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var totalText = new TextBlock { Text = Format.Money(note.Total), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
 
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["AccentButtonStyle"], Padding = new Thickness(12, 5, 12, 5) };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
+            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["AccentButtonStyle"], Padding = new Thickness(10, 5, 10, 5) };
             var printBtn = new Button { Content = "Print", Padding = new Thickness(10, 5, 10, 5) };
             var pdfBtn = new Button { Content = "Party PDF", Padding = new Thickness(10, 5, 10, 5) };
             var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Padding = new Thickness(8, 5, 8, 5) };

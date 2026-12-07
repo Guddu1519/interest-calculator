@@ -6,15 +6,16 @@ namespace InterestCalculatorNative;
 public static class PdfRenderer
 {
     private const double Left = 28, Right = 567, PageBottom = 814;
-    private static readonly XFont Normal = new("Arial", 8.8, XFontStyleEx.Regular);
-    private static readonly XFont Small = new("Arial", 7.8, XFontStyleEx.Regular);
-    private static readonly XFont Bold = new("Arial", 8.8, XFontStyleEx.Bold);
-    private static readonly XFont SmallBold = new("Arial", 7.8, XFontStyleEx.Bold);
-    private static readonly XFont Heading = new("Arial", 16.5, XFontStyleEx.Bold);
-    private static readonly XFont Section = new("Arial", 11, XFontStyleEx.Bold);
-    private static readonly XFont NetFont = new("Arial", 13.5, XFontStyleEx.Bold);
-    private static readonly XPen Rule = new(XColor.FromArgb(36, 55, 76), 1.3);
-    private static readonly XPen LightRule = new(XColor.FromArgb(208, 213, 219), 0.7);
+    private static readonly XFont Normal = new("Arial", 9.8, XFontStyleEx.Regular);
+    private static readonly XFont Small = new("Arial", 8.5, XFontStyleEx.Regular);
+    private static readonly XFont Bold = new("Arial", 9.8, XFontStyleEx.Bold);
+    private static readonly XFont SmallBold = new("Arial", 8.5, XFontStyleEx.Bold);
+    private static readonly XFont Heading = new("Arial", 19, XFontStyleEx.Bold);
+    private static readonly XFont Section = new("Arial", 12, XFontStyleEx.Bold);
+    private static readonly XFont SubHeading = new("Arial", 11.5, XFontStyleEx.Bold);
+    private static readonly XFont NetFont = new("Arial", 16, XFontStyleEx.Bold);
+    private static readonly XPen Rule = new(XColor.FromArgb(36, 55, 76), 1.4);
+    private static readonly XPen LightRule = new(XColor.FromArgb(208, 213, 219), 0.75);
     private static readonly XBrush Ink = new XSolidBrush(XColor.FromArgb(23, 37, 54));
     private static readonly XBrush Muted = new XSolidBrush(XColor.FromArgb(67, 84, 106));
     private static readonly XBrush TableHeadBg = new XSolidBrush(XColor.FromArgb(237, 240, 243));
@@ -49,13 +50,13 @@ public static class PdfRenderer
             catch { }
         }
 
-        g.DrawString(company.Name, Heading, Ink, new XRect(Left + 92, y, Right - Left - 184, 22), XStringFormats.TopCenter);
-        DrawCentered(g, company.Address.Replace('\n', ' '), y + 22, 8.3);
+        g.DrawString(company.Name, Heading, Ink, new XRect(Left + 92, y, Right - Left - 184, 24), XStringFormats.TopCenter);
+        DrawCentered(g, company.Address.Replace('\n', ' '), y + 23, 8.8);
         var contactLine = string.Join(" | ", new[] { company.Gst.Length > 0 ? "GSTIN: " + company.Gst : "", company.Mobile }.Where(v => v.Length > 0));
-        DrawCentered(g, contactLine, y + 34, 8.3);
-        DrawCentered(g, company.Email, y + 46, 8.3);
+        DrawCentered(g, contactLine, y + 35, 8.8);
+        DrawCentered(g, company.Email, y + 47, 8.8);
 
-        y += 62;
+        y += 63;
         g.DrawLine(Rule, Left, y, Right, y);
         y += 8;
         g.DrawString(title, Section, Ink, new XRect(Left, y, Right - Left, 16), XStringFormats.TopCenter);
@@ -66,43 +67,51 @@ public static class PdfRenderer
     {
         var payments = note.Payments.Where(p => p.Count >= 2 && p[0].Length > 0).ToList();
         var isMulti = F(note.Fields, "mode") == "multi";
+        var multiFitsOnePage = isMulti && (result.Bills.Count + payments.Count <= 14);
+        var totalPages = 1;
+        if ((!isMulti && payments.Count > 16) || (isMulti && !multiFitsOnePage))
+        {
+            var remB = isMulti ? Math.Max(0, result.Bills.Count - 10) : 0;
+            var remP = isMulti ? payments.Count : Math.Max(0, payments.Count - 16);
+            totalPages += (int)Math.Ceiling(remB / 18.0) + (int)Math.Ceiling(remP / 22.0);
+            if (isMulti && remB == 0 && remP > 0) totalPages = Math.Max(2, totalPages);
+        }
 
         var page = pdf.AddPage();
         page.Size = PdfSharp.PageSize.A4;
         using var g = XGraphics.FromPdfPage(page);
 
-        var totalPages = 1;
-        DrawHeader(g, company, $"{copy} — 1/{totalPages}", "INTEREST DEBIT NOTE", 24, out var y);
+        DrawHeader(g, company, $"{copy} — 1/{totalPages}", "INTEREST DEBIT NOTE", 22, out var y);
 
         var f = note.Fields;
         var leftY = y;
         var rightY = y;
-        var leftW = 248d;
+        var leftW = 250d;
         var rightX = 304d;
 
-        leftY = DrawWrapped(g, "M/S : " + F(f, "buyer"), Left, leftY, leftW, Bold, 12);
-        leftY = DrawWrapped(g, "Address : " + F(f, "buyerAddress"), Left, leftY, leftW, Normal, 12);
-        if (F(f, "buyerCityState").Length > 0) leftY = DrawWrapped(g, "City & State : " + F(f, "buyerCityState"), Left, leftY, leftW, Normal, 12);
-        if (F(f, "buyerGST").Length > 0) leftY = DrawWrapped(g, "GSTIN: " + F(f, "buyerGST"), Left, leftY, leftW, Normal, 12);
-        if (!isMulti) leftY = DrawWrapped(g, $"Invoice: {F(f, "invoice")} | {F(f, "bill")}", Left, leftY, leftW, Normal, 12);
+        leftY = DrawWrapped(g, "M/S : " + F(f, "buyer"), Left, leftY, leftW, Bold, 13);
+        leftY = DrawWrapped(g, "Address : " + F(f, "buyerAddress"), Left, leftY, leftW, Normal, 13);
+        if (F(f, "buyerCityState").Length > 0) leftY = DrawWrapped(g, "City & State : " + F(f, "buyerCityState"), Left, leftY, leftW, Normal, 13);
+        if (F(f, "buyerGST").Length > 0) leftY = DrawWrapped(g, "GSTIN: " + F(f, "buyerGST"), Left, leftY, leftW, Normal, 13);
+        if (!isMulti) leftY = DrawWrapped(g, $"Invoice: {F(f, "invoice")} | {F(f, "bill")}", Left, leftY, leftW, Normal, 13);
 
-        g.DrawString("Debit Note No.: " + F(f, "noteNo"), Bold, Ink, rightX, rightY); rightY += 12;
-        g.DrawString("Debit Note Date: " + F(f, "noteDate"), Normal, Ink, rightX, rightY); rightY += 12;
+        g.DrawString("Debit Note No.: " + F(f, "noteNo"), Bold, Ink, rightX, rightY + 10); rightY += 13;
+        g.DrawString("Debit Note Date: " + F(f, "noteDate"), Normal, Ink, rightX, rightY + 10); rightY += 13;
         if (!isMulti)
         {
-            g.DrawString($"Due: {Format.Date(result.DueDate)} | Grace: {result.GraceDays} days | Rate: {result.AnnualRatePercent:0.####}% P.A.", Normal, Ink, rightX, rightY);
-            rightY += 12;
-            g.DrawString($"Calculated up to: {Format.Date(result.CalculatedUpTo)} | Basis: {(F(f, "basis") == "net" ? "Excl. GST" : "Incl. GST")}", Normal, Ink, rightX, rightY);
-            rightY += 12;
+            DrawGraceRateLine(g, rightX, rightY + 10, $"Due: {Format.Date(result.DueDate)} | ", result.GraceDays, result.AnnualRatePercent);
+            rightY += 13;
+            g.DrawString($"Calculated up to: {Format.Date(result.CalculatedUpTo)} | Basis: {(F(f, "basis") == "net" ? "Excl. GST" : "Incl. GST")}", Normal, Ink, rightX, rightY + 10);
+            rightY += 13;
         }
         else
         {
-            g.DrawString($"Calculated up to: {Format.Date(result.CalculatedUpTo)}", Normal, Ink, rightX, rightY); rightY += 12;
-            g.DrawString($"Grace: {result.GraceDays} days | Rate: {result.AnnualRatePercent:0.####}% P.A.", Normal, Ink, rightX, rightY); rightY += 12;
+            g.DrawString($"Calculated up to: {Format.Date(result.CalculatedUpTo)}", Normal, Ink, rightX, rightY + 10); rightY += 13;
+            DrawGraceRateLine(g, rightX, rightY + 10, "", result.GraceDays, result.AnnualRatePercent); rightY += 13;
         }
 
         var colBottom = Math.Max(leftY, rightY);
-        g.DrawLine(LightRule, rightX - 10, y - 2, rightX - 10, colBottom);
+        g.DrawLine(LightRule, rightX - 10, y, rightX - 10, colBottom);
         y = colBottom + 6;
 
         if (!isMulti)
@@ -110,8 +119,8 @@ public static class PdfRenderer
             var clearance = result.ClearedOn is null
                 ? $"Bill not fully cleared as of {Format.Date(result.CalculatedUpTo)}."
                 : $"Cleared on: {Format.Date(result.ClearedOn.Value)} | Total days: {result.TotalDays} | Interest days: {result.InterestDays}";
-            g.DrawString(clearance, Bold, Ink, Left, y);
-            y += 14;
+            g.DrawString(clearance, Bold, Ink, Left, y + 10);
+            y += 16;
         }
 
         g.DrawLine(LightRule, Left, y, Right, y);
@@ -123,34 +132,29 @@ public static class PdfRenderer
 
         if (!isMulti)
         {
-            g.DrawRectangle(TableHeadBg, Left, leftTableY, 248, 15);
-            g.DrawString("PAYMENT DATE", SmallBold, Ink, Left + 4, leftTableY + 11);
-            g.DrawString("AMOUNT RECEIVED", SmallBold, Ink, new XRect(Left, leftTableY + 3, 244, 12), XStringFormats.TopRight);
-            leftTableY += 16;
+            g.DrawRectangle(TableHeadBg, Left, leftTableY, 248, 16);
+            g.DrawString("PAYMENT DATE", SmallBold, Ink, Left + 4, leftTableY + 12);
+            g.DrawString("AMOUNT RECEIVED", SmallBold, Ink, new XRect(Left, leftTableY + 4, 244, 12), XStringFormats.TopRight);
+            leftTableY += 17;
 
             foreach (var p in payments.Take(16))
             {
-                g.DrawString(p[0], Normal, Ink, Left + 4, leftTableY + 10);
+                g.DrawString(p[0], Normal, Ink, Left + 4, leftTableY + 11);
                 if (decimal.TryParse(p[1], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var amt))
-                    g.DrawString(Format.Money(amt), Normal, Ink, new XRect(Left, leftTableY + 2, 244, 12), XStringFormats.TopRight);
-                leftTableY += 14;
+                    g.DrawString(Format.Money(amt), Normal, Ink, new XRect(Left, leftTableY + 3, 244, 12), XStringFormats.TopRight);
+                leftTableY += 15;
                 g.DrawLine(LightRule, Left, leftTableY, Left + 248, leftTableY);
             }
-            if (payments.Count > 16)
-            {
-                g.DrawString($"(+{payments.Count - 16} more on continuation page)", Small, Muted, Left + 4, leftTableY + 10);
-                leftTableY += 14;
-            }
 
-            DrawTableRow(g, Left, 248, ref leftTableY, "Total payments (all)", result.TotalPayments, false);
+            DrawTableRow(g, Left, 248, ref leftTableY, "Total payments (all)", result.TotalPayments, result.PrincipalDue == 0, result.PrincipalDue == 0);
             DrawTableRow(g, Left, 248, ref leftTableY, "Invoice amount", result.Gross, false);
             if (result.PrincipalDue > 0)
-                DrawTableRow(g, Left, 248, ref leftTableY, "Principal outstanding", result.PrincipalDue, true);
+                DrawTableRow(g, Left, 248, ref leftTableY, "Principal outstanding", result.PrincipalDue, true, true);
         }
         else
         {
             DrawTableRow(g, Left, 248, ref leftTableY, "Total invoices", result.Gross, false);
-            DrawTableRow(g, Left, 248, ref leftTableY, "Total payments", result.TotalPayments, false);
+            DrawTableRow(g, Left, 248, ref leftTableY, "Total payments", result.TotalPayments, result.PrincipalDue == 0 && result.ExcessCredit == 0, result.PrincipalDue == 0 && result.ExcessCredit == 0);
             if (result.PrincipalDue > 0) DrawTableRow(g, Left, 248, ref leftTableY, "Principal due", result.PrincipalDue, false);
             if (result.ExcessCredit > 0) DrawTableRow(g, Left, 248, ref leftTableY, "Excess credit", result.ExcessCredit, false);
         }
@@ -163,27 +167,28 @@ public static class PdfRenderer
         DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest including GST", result.InterestIncludingGst, false);
         if (result.InterestReceived > 0)
             DrawTableRow(g, rightX, rightW, ref rightTableY, "Less interest received", result.InterestReceived, false);
-        DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest due", result.InterestDue, true);
+        DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest due", result.InterestDue, true, result.NetRoundOff == 0);
         if (!isMulti && result.ExcessCredit > 0)
             DrawTableRow(g, rightX, rightW, ref rightTableY, "Excess credit", result.ExcessCredit, false);
         if (result.NetRoundOff != 0)
-            DrawTableRow(g, rightX, rightW, ref rightTableY, "Net round off", result.NetRoundOff, true);
+            DrawTableRow(g, rightX, rightW, ref rightTableY, "Net round off", result.NetRoundOff, true, true);
 
-        y = Math.Max(leftTableY, rightTableY) + 10;
+        y = Math.Max(leftTableY, rightTableY) + 12;
 
         var printedBills = 0;
         if (isMulti && result.Bills.Count > 0)
         {
-            g.DrawString("Bill-wise interest details", Bold, Ink, Left, y);
-            y += 13;
+            g.DrawString("Bill-wise interest details", SubHeading, Ink, Left, y + 10);
+            y += 16;
             var headers = new[] { "BILL", "DATE", "DUE DATE", "TOTAL DAYS", "INT. DAYS", "AMOUNT", "PRINCIPAL DUE", "INTEREST" };
             var xs = new[] { Left, 88d, 148, 210, 268, 328, 412, 502 };
-            g.DrawRectangle(TableHeadBg, Left, y, Right - Left, 14);
+            g.DrawRectangle(TableHeadBg, Left, y, Right - Left, 16);
             for (var i = 0; i < headers.Length; i++)
-                g.DrawString(headers[i], new XFont("Arial", 6.8, XFontStyleEx.Bold), Ink, xs[i] + 2, y + 10);
-            y += 15;
+                g.DrawString(headers[i], new XFont("Arial", 7.2, XFontStyleEx.Bold), Ink, xs[i] + 2, y + 11);
+            y += 17;
 
-            foreach (var bill in result.Bills)
+            var billLimit = multiFitsOnePage ? result.Bills.Count : 10;
+            foreach (var bill in result.Bills.Take(billLimit))
             {
                 if (y > 600) break;
                 var values = new[]
@@ -193,60 +198,134 @@ public static class PdfRenderer
                     Format.Money(bill.Amount), Format.Money(bill.PrincipalDue), Format.Money(bill.Interest)
                 };
                 for (var i = 0; i < values.Length; i++)
-                    g.DrawString(values[i], Small, Ink, xs[i] + 2, y + 10);
-                y += 13;
+                    g.DrawString(values[i], Small, Ink, xs[i] + 2, y + 11);
+                y += 15;
                 g.DrawLine(LightRule, Left, y, Right, y);
                 printedBills++;
             }
 
             if (printedBills == result.Bills.Count)
             {
-                g.DrawString("Total", SmallBold, Ink, xs[0] + 2, y + 10);
-                g.DrawString(Format.Money(result.Gross), SmallBold, Ink, xs[5] + 2, y + 10);
-                g.DrawString(Format.Money(result.PrincipalDue), SmallBold, Ink, xs[6] + 2, y + 10);
-                g.DrawString(Format.Money(result.InterestBeforeGst), SmallBold, Ink, xs[7] + 2, y + 10);
-                y += 16;
+                g.DrawString("Total", SmallBold, Ink, xs[0] + 2, y + 11);
+                g.DrawString(Format.Money(result.Gross), SmallBold, Ink, xs[5] + 2, y + 11);
+                g.DrawString(Format.Money(result.PrincipalDue), SmallBold, Ink, xs[6] + 2, y + 11);
+                g.DrawString(Format.Money(result.InterestBeforeGst), SmallBold, Ink, xs[7] + 2, y + 11);
+                y += 15;
+                g.DrawLine(Rule, Left, y, Right, y);
+                y += 6;
             }
         }
 
-        // Net Payable Box with Rupees in Words (after tables, matching v1.3.7)
-        g.DrawRectangle(Rule, NetBg, Left, y, Right - Left, 36);
-        g.DrawString("Net amount payable: " + Format.Money(result.NetPayable), NetFont, Ink, Left + 8, y + 17);
-        g.DrawString(NumberToWords.Rupees(result.NetPayable), Small, Ink, Left + 8, y + 30);
-        y += 46;
+        if (isMulti && multiFitsOnePage && payments.Count > 0)
+        {
+            g.DrawString("Payment history", SubHeading, Ink, Left, y + 10);
+            y += 16;
+            g.DrawRectangle(TableHeadBg, Left, y, Right - Left, 16);
+            g.DrawString("PAYMENT DATE", SmallBold, Ink, Left + 4, y + 11);
+            g.DrawString("AMOUNT RECEIVED", SmallBold, Ink, new XRect(Left, y + 4, Right - Left - 4, 12), XStringFormats.TopRight);
+            y += 17;
+
+            foreach (var p in payments)
+            {
+                g.DrawString(p[0], Normal, Ink, Left + 4, y + 11);
+                if (decimal.TryParse(p[1], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var amt))
+                    g.DrawString(Format.Money(amt), Normal, Ink, new XRect(Left, y + 3, Right - Left - 4, 12), XStringFormats.TopRight);
+                y += 15;
+                g.DrawLine(LightRule, Left, y, Right, y);
+            }
+            DrawTableRow(g, Left, Right - Left, ref y, "Total received", result.TotalPayments, true, true);
+            y += 10;
+        }
+
+        // Net Payable Box with Rupees in Words
+        g.DrawRectangle(Rule, NetBg, Left, y, Right - Left, 38);
+        g.DrawString("Net amount payable: " + Format.Money(result.NetPayable), NetFont, Ink, Left + 8, y + 18);
+        g.DrawString(NumberToWords.Rupees(result.NetPayable), SmallBold, Ink, Left + 8, y + 32);
+        y += 48;
 
         if (F(f, "remarks").Length > 0)
-            y = DrawWrapped(g, "Note : " + F(f, "remarks"), Left, y, Right - Left, Normal, 12) + 4;
+            y = DrawWrapped(g, "Note : " + F(f, "remarks"), Left, y, Right - Left, Normal, 13) + 4;
 
         if (isMulti)
         {
             y = DrawWrapped(g,
                 "Being interest charged on delayed payment of the above-mentioned sales invoices after allowing the agreed credit period. Kindly remit the outstanding amount and update your books of accounts accordingly.",
-                Left, y, Right - Left, Small, 11) + 6;
+                Left, y, Right - Left, Normal, 12.5) + 6;
         }
 
-        var signatureY = Math.Max(720, y + 14);
+        if (company.BankAccounts is { Count: > 0 })
+        {
+            var boxH = 14 + company.BankAccounts.Take(3).Count() * 14;
+            g.DrawRectangle(LightRule, Left, y, Right - Left, boxH);
+            g.DrawString("BANK DETAILS FOR PAYMENT", SmallBold, Muted, Left + 6, y + 11);
+            var by = y + 23;
+            foreach (var b in company.BankAccounts.Take(3))
+            {
+                var textX = Left + 6;
+                if (IndianBanks.HasLogo(b.BankName))
+                {
+                    try
+                    {
+                        using var ms = new MemoryStream(IndianBanks.CreateLogoPngBytes(b.BankName, 32));
+                        using var img = XImage.FromStream(ms);
+                        g.DrawImage(img, Left + 6, by - 9, 10, 10);
+                        textX = Left + 20;
+                    }
+                    catch { }
+                }
+                g.DrawString($"{b.BankName}  |  A/C: {b.AccountNumber}  |  IFSC: {b.IfscCode}", SmallBold, Ink, textX, by);
+                by += 14;
+            }
+            y += boxH + 8;
+        }
+
+        var signatureY = Math.Max(720, y + 12);
         if (signatureY > PageBottom - 62) signatureY = PageBottom - 62;
-        g.DrawString("Receiver's signature", Normal, Ink, Left, signatureY + 42);
-        g.DrawString("For " + company.Name, Bold, Ink, new XRect(355, signatureY, Right - 355, 12), XStringFormats.TopRight);
-        g.DrawString("Authorised Signatory", Normal, Ink, new XRect(355, signatureY + 42, Right - 355, 12), XStringFormats.TopRight);
+        g.DrawString("Receiver's signature", Small, Ink, Left, signatureY + 42);
+        g.DrawString("For " + company.Name, SmallBold, Ink, new XRect(355, signatureY, Right - 355, 12), XStringFormats.TopRight);
+        g.DrawString("Authorised Signatory", Small, Ink, new XRect(355, signatureY + 42, Right - 355, 12), XStringFormats.TopRight);
         g.DrawLine(LightRule, Left, 792, Right, 792);
         g.DrawString("This is a computer-generated document.", Small, Muted, new XRect(Left, 796, Right - Left, 12), XStringFormats.TopCenter);
 
-        if ((!isMulti && payments.Count > 16) || printedBills < result.Bills.Count || (isMulti && payments.Count > 0))
-            DrawContinuationPages(pdf, company, copy, isMulti ? payments : payments.Skip(16).ToList(), result.Bills.Skip(printedBills).ToList(), result);
+        var remPayments = isMulti ? (multiFitsOnePage ? [] : payments) : payments.Skip(16).ToList();
+        var remBills = result.Bills.Skip(printedBills).ToList();
+        if (remPayments.Count > 0 || remBills.Count > 0)
+            DrawContinuationPages(pdf, company, copy, totalPages, remPayments, remBills, result);
     }
 
-    private static void DrawTableRow(XGraphics g, double x, double width, ref double y, string label, decimal value, bool bold)
+    private static void DrawGraceRateLine(XGraphics g, double x, double y, string prefix, int graceDays, decimal ratePercent)
+    {
+        var curX = x;
+        if (prefix.Length > 0)
+        {
+            g.DrawString(prefix, Normal, Ink, curX, y);
+            curX += g.MeasureString(prefix, Normal).Width;
+        }
+        const string graceLabel = "Grace Days:";
+        g.DrawString(graceLabel, Bold, Ink, curX, y);
+        curX += g.MeasureString(graceLabel, Bold).Width;
+
+        var mid = $" {graceDays} days | ";
+        g.DrawString(mid, Normal, Ink, curX, y);
+        curX += g.MeasureString(mid, Normal).Width;
+
+        const string rateLabel = "Rate:";
+        g.DrawString(rateLabel, Bold, Ink, curX, y);
+        curX += g.MeasureString(rateLabel, Bold).Width;
+
+        g.DrawString($" {ratePercent:0.####}% P.A.", Normal, Ink, curX, y);
+    }
+
+    private static void DrawTableRow(XGraphics g, double x, double width, ref double y, string label, decimal value, bool bold, bool thickBottom = false)
     {
         var font = bold ? Bold : Normal;
-        g.DrawString(label, font, Ink, x + 4, y + 10);
-        g.DrawString(Format.Money(value), font, Ink, new XRect(x, y + 2, width - 4, 12), XStringFormats.TopRight);
-        y += 14;
-        g.DrawLine(LightRule, x, y, x + width, y);
+        g.DrawString(label, font, Ink, x + 4, y + 11);
+        g.DrawString(Format.Money(value), font, Ink, new XRect(x, y + 3, width - 4, 12), XStringFormats.TopRight);
+        y += 15;
+        g.DrawLine(thickBottom ? Rule : LightRule, x, y, x + width, y);
     }
 
-    private static void DrawContinuationPages(PdfDocument pdf, CompanyData company, string copy, List<List<string>> payments, List<BillResult> bills, CalculationResult result)
+    private static void DrawContinuationPages(PdfDocument pdf, CompanyData company, string copy, int totalPages, List<List<string>> payments, List<BillResult> bills, CalculationResult result)
     {
         var paymentIndex = 0;
         var billIndex = 0;
@@ -256,18 +335,18 @@ public static class PdfRenderer
             var page = pdf.AddPage();
             page.Size = PdfSharp.PageSize.A4;
             using var g = XGraphics.FromPdfPage(page);
-            DrawHeader(g, company, $"{copy} — Page {pageNumber++}", "INTEREST DEBIT NOTE — CONTINUATION", 24, out var y);
+            DrawHeader(g, company, $"{copy} — {pageNumber++}/{totalPages}", "INTEREST DEBIT NOTE — CONTINUATION", 22, out var y);
 
             if (billIndex < bills.Count)
             {
-                g.DrawString("Bill-wise interest details (continued)", Bold, Ink, Left, y);
-                y += 14;
+                g.DrawString("Bill-wise interest details (continued)", SubHeading, Ink, Left, y + 10);
+                y += 16;
                 var headers = new[] { "BILL", "DATE", "DUE DATE", "TOTAL DAYS", "INT. DAYS", "AMOUNT", "PRINCIPAL DUE", "INTEREST" };
                 var xs = new[] { Left, 88d, 148, 210, 268, 328, 412, 502 };
-                g.DrawRectangle(TableHeadBg, Left, y, Right - Left, 14);
+                g.DrawRectangle(TableHeadBg, Left, y, Right - Left, 16);
                 for (var i = 0; i < headers.Length; i++)
-                    g.DrawString(headers[i], new XFont("Arial", 6.8, XFontStyleEx.Bold), Ink, xs[i] + 2, y + 10);
-                y += 15;
+                    g.DrawString(headers[i], new XFont("Arial", 7.2, XFontStyleEx.Bold), Ink, xs[i] + 2, y + 11);
+                y += 17;
                 while (billIndex < bills.Count && y < 740)
                 {
                     var bill = bills[billIndex++];
@@ -278,8 +357,8 @@ public static class PdfRenderer
                         Format.Money(bill.Amount), Format.Money(bill.PrincipalDue), Format.Money(bill.Interest)
                     };
                     for (var i = 0; i < values.Length; i++)
-                        g.DrawString(values[i], Small, Ink, xs[i] + 2, y + 10);
-                    y += 13;
+                        g.DrawString(values[i], Small, Ink, xs[i] + 2, y + 11);
+                    y += 15;
                     g.DrawLine(LightRule, Left, y, Right, y);
                 }
                 y += 14;
@@ -287,23 +366,23 @@ public static class PdfRenderer
 
             if (paymentIndex < payments.Count && y < 710)
             {
-                g.DrawString("Payment history", Bold, Ink, Left, y);
-                y += 14;
-                g.DrawRectangle(TableHeadBg, Left, y, 260, 14);
-                g.DrawString("PAYMENT DATE", SmallBold, Ink, Left + 4, y + 10);
-                g.DrawString("AMOUNT RECEIVED", SmallBold, Ink, new XRect(Left, y + 2, 256, 12), XStringFormats.TopRight);
-                y += 15;
+                g.DrawString("Payment history", SubHeading, Ink, Left, y + 10);
+                y += 16;
+                g.DrawRectangle(TableHeadBg, Left, y, Right - Left, 16);
+                g.DrawString("PAYMENT DATE", SmallBold, Ink, Left + 4, y + 11);
+                g.DrawString("AMOUNT RECEIVED", SmallBold, Ink, new XRect(Left, y + 4, Right - Left - 4, 12), XStringFormats.TopRight);
+                y += 17;
                 while (paymentIndex < payments.Count && y < 740)
                 {
                     var p = payments[paymentIndex++];
-                    g.DrawString(p[0], Normal, Ink, Left + 4, y + 10);
+                    g.DrawString(p[0], Normal, Ink, Left + 4, y + 11);
                     if (decimal.TryParse(p[1], System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var amt))
-                        g.DrawString(Format.Money(amt), Normal, Ink, new XRect(Left, y + 2, 256, 12), XStringFormats.TopRight);
-                    y += 14;
-                    g.DrawLine(LightRule, Left, y, Left + 260, y);
+                        g.DrawString(Format.Money(amt), Normal, Ink, new XRect(Left, y + 3, Right - Left - 4, 12), XStringFormats.TopRight);
+                    y += 15;
+                    g.DrawLine(LightRule, Left, y, Right, y);
                 }
                 if (paymentIndex == payments.Count)
-                    DrawTableRow(g, Left, 260, ref y, "Total received", result.TotalPayments, true);
+                    DrawTableRow(g, Left, Right - Left, ref y, "Total received", result.TotalPayments, true, true);
             }
 
             g.DrawLine(LightRule, Left, 792, Right, 792);

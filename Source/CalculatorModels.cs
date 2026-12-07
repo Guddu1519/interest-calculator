@@ -6,8 +6,18 @@ namespace InterestCalculatorNative;
 public sealed class CalculatorData
 {
     public int Version { get; set; } = 1;
+    public string ActiveCompanyId { get; set; } = "";
+    public List<CompanyProfile> Companies { get; set; } = [];
     public RegisterData Register { get; set; } = new();
     public CompanyData Company { get; set; } = new();
+}
+
+public sealed class CompanyProfile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public CompanyData Company { get; set; } = new();
+    public RegisterData Register { get; set; } = new();
+    [JsonIgnore] public string DisplayName => string.IsNullOrWhiteSpace(Company.Name) ? "Untitled Company" : Company.Name;
 }
 
 public sealed class RegisterData
@@ -25,6 +35,14 @@ public sealed class CompanyData
     public string Mobile { get; set; } = "";
     public string Email { get; set; } = "";
     public string Logo { get; set; } = "";
+    public List<BankAccountData> BankAccounts { get; set; } = [];
+}
+
+public sealed class BankAccountData
+{
+    public string BankName { get; set; } = "";
+    public string AccountNumber { get; set; } = "";
+    public string IfscCode { get; set; } = "";
 }
 
 public sealed class NoteSnapshot

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>InterestCalculator</AssemblyName>
-    <Version>2.0.2</Version>
+    <Version>2.0.4</Version>
     <Product>Interest Calculator</Product>
     <Authors>Garvit Jain</Authors>
     <Company></Company>
@@ -38,6 +38,7 @@
 
   <ItemGroup>
     <Content Include="Assets\AppIcon.ico" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\BankLogos\*.png" CopyToPublishDirectory="PreserveNewest" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 

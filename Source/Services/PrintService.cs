@@ -290,13 +290,24 @@ public sealed class PrintService
         rightStack.Children.Add(PrintText("Debit Note Date: " + F("noteDate"), fs));
         if (!isMulti)
         {
-            rightStack.Children.Add(PrintText($"Due: {Format.Date(result.DueDate)} | Grace: {result.GraceDays} days | Rate: {result.AnnualRatePercent:0.####}% P.A.", fs));
+            var graceRateTb = PrintText("", fs);
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"Due: {Format.Date(result.DueDate)} | " });
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Grace Days:", FontWeight = new Windows.UI.Text.FontWeight { Weight = 700 } });
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $" {result.GraceDays} days | " });
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Rate:", FontWeight = new Windows.UI.Text.FontWeight { Weight = 700 } });
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $" {result.AnnualRatePercent:0.####}% P.A." });
+            rightStack.Children.Add(graceRateTb);
             rightStack.Children.Add(PrintText($"Calculated up to: {Format.Date(result.CalculatedUpTo)} | Basis: {(F("basis") == "net" ? "Excl. GST" : "Incl. GST")}", fs));
         }
         else
         {
             rightStack.Children.Add(PrintText($"Calculated up to: {Format.Date(result.CalculatedUpTo)}", fs));
-            rightStack.Children.Add(PrintText($"Grace: {result.GraceDays} days | Rate: {result.AnnualRatePercent:0.####}% P.A.", fs));
+            var graceRateTb = PrintText("", fs);
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Grace Days:", FontWeight = new Windows.UI.Text.FontWeight { Weight = 700 } });
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $" {result.GraceDays} days | " });
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Rate:", FontWeight = new Windows.UI.Text.FontWeight { Weight = 700 } });
+            graceRateTb.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $" {result.AnnualRatePercent:0.####}% P.A." });
+            rightStack.Children.Add(graceRateTb);
         }
         rightInfo.Child = rightStack;
 
@@ -417,6 +428,37 @@ public sealed class PrintService
             body.Children.Add(PrintText(
                 "Being interest charged on delayed payment of the above-mentioned sales invoices after allowing the agreed credit period. Kindly remit the outstanding amount and update your books of accounts accordingly.",
                 13));
+        }
+
+        if (company.BankAccounts is { Count: > 0 })
+        {
+            var bankSection = new Border
+            {
+                BorderBrush = LightRuleBrush,
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, compact ? 3 : 5, 8, compact ? 3 : 5)
+            };
+            var bankStack = new StackPanel { Spacing = compact ? 2 : 3 };
+            bankStack.Children.Add(PrintText("BANK DETAILS FOR PAYMENT", compact ? 7.5 : 10, true, MutedBrush));
+            foreach (var b in company.BankAccounts.Take(3))
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                if (IndianBanks.HasLogo(b.BankName))
+                {
+                    row.Children.Add(new Image
+                    {
+                        Source = IndianBanks.CreateLogoBitmapImage(b.BankName, 24),
+                        Width = compact ? 13 : 16,
+                        Height = compact ? 13 : 16,
+                        Stretch = Stretch.Uniform,
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
+                }
+                row.Children.Add(PrintText($"{b.BankName}  |  A/C: {b.AccountNumber}  |  IFSC: {b.IfscCode}", compact ? 7.8 : 11.5, true));
+                bankStack.Children.Add(row);
+            }
+            bankSection.Child = bankStack;
+            body.Children.Add(bankSection);
         }
 
         Grid.SetRow(body, 1);

@@ -15,6 +15,7 @@ public sealed partial class CalculatorPage : Page
     private readonly List<BillEditors> _bills = [];
     private CalculationResult? _calculation;
     private int? _activeId;
+    private string _loadedCompanyId = "";
     private bool _loading;
     private bool _formattingDate;
 
@@ -52,6 +53,13 @@ public sealed partial class CalculatorPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        if (!string.IsNullOrEmpty(_loadedCompanyId) && _loadedCompanyId != Store.ActiveProfile.Id)
+        {
+            _loadedCompanyId = Store.ActiveProfile.Id;
+            NewNote();
+        }
+        _loadedCompanyId = Store.ActiveProfile.Id;
+
         if (e.Parameter is int noteId)
         {
             LoadNote(noteId);
@@ -67,6 +75,8 @@ public sealed partial class CalculatorPage : Page
         var number = $"PDN/{_activeId ?? Store.NextAvailableNumber()}";
         NoteNumberBox.Text = number;
         ActivePdnBadge.Text = _activeId is null ? $"New · {number}" : $"Editing {number}";
+        ActiveCompanyLabel.Text = string.IsNullOrWhiteSpace(Store.Data.Company.Name) ? "" : $"•  {Store.Data.Company.Name}";
+        CancelEditButton.Visibility = _activeId is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void AddPayment(string date = "", string amount = "")
@@ -564,6 +574,12 @@ public sealed partial class CalculatorPage : Page
     private void AddPaymentClicked(object sender, RoutedEventArgs e) => AddPayment();
     private void AddInvoiceClicked(object sender, RoutedEventArgs e) => AddBill();
     private void NewClicked(object sender, RoutedEventArgs e) => NewNote();
+
+    private void CancelEditClicked(object sender, RoutedEventArgs e)
+    {
+        NewNote();
+        App.MainAppWindow.OpenRegister();
+    }
 
     private async void ClearAllClicked(object sender, RoutedEventArgs e)
     {

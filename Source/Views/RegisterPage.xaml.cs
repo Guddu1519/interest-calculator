@@ -26,7 +26,7 @@ public sealed partial class RegisterPage : Page
         var allNotes = Store.Data.Register.Notes;
         TotalCountText.Text = allNotes.Count.ToString();
         TotalValueText.Text = Format.Money(allNotes.Sum(n => n.Total));
-        RegisterSubtitle.Text = "View, edit, print, or export saved debit notes";
+        RegisterSubtitle.Text = $"Active company: {Store.ActiveProfile.DisplayName} — View, edit, print, or export saved debit notes";
 
         var query = SearchBox.Text?.Trim() ?? "";
         var filtered = allNotes

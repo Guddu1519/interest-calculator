@@ -22,7 +22,7 @@
         </Border>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel MaxWidth="920" HorizontalAlignment="Stretch" Padding="24,20" Spacing="16">
+            <StackPanel HorizontalAlignment="Stretch" Padding="24,20" Spacing="16">
 
                 <!-- Local Data Folder -->
                 <Border Style="{StaticResource CardBorderStyle}">
@@ -52,8 +52,26 @@
                 <!-- Company Profile -->
                 <Border Style="{StaticResource CardBorderStyle}">
                     <StackPanel Spacing="12">
-                        <TextBlock Text="Company Settings" Style="{StaticResource SectionHeadingStyle}"/>
-                        <TextBlock Text="These details appear on printed debit notes and PDFs, and stay only in your local data file." Style="{StaticResource CaptionLabelStyle}"/>
+                        <TextBlock Text="Company Settings &amp; Profiles" Style="{StaticResource SectionHeadingStyle}"/>
+                        <TextBlock Text="Each company has its own separate debit note register, trash, logo, and print details." Style="{StaticResource CaptionLabelStyle}"/>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ActiveCompanyBox"
+                                      Grid.Column="0"
+                                      Header="Active company"
+                                      HorizontalAlignment="Stretch"
+                                      SelectionChanged="ActiveCompanyBox_SelectionChanged"/>
+                            <Button Grid.Column="1" Content="+ Add Company" VerticalAlignment="Bottom" Style="{StaticResource AccentButtonStyle}" Click="AddCompanyClicked"/>
+                            <Button x:Name="DeleteCompanyButton" Grid.Column="2" Content="Delete Company" VerticalAlignment="Bottom" Click="DeleteCompanyClicked"/>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4"/>
+
                         <TextBox x:Name="CompanyNameBox" Header="Company name"/>
                         <TextBox x:Name="CompanyAddressBox" Header="Company address" AcceptsReturn="True" MinHeight="70"/>
                         <Grid ColumnSpacing="14">
@@ -70,6 +88,18 @@
                             <Button Content="Remove Logo" Click="RemoveLogoClicked"/>
                         </StackPanel>
                         <Image x:Name="CompanyLogoPreview" Width="130" Height="56" HorizontalAlignment="Left" Stretch="Uniform"/>
+
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,4"/>
+
+                        <Grid>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Bank Accounts (up to 3)" FontWeight="SemiBold"/>
+                                <TextBlock Text="Select any Indian bank and enter Account Number &amp; IFSC Code to show on debit notes." Style="{StaticResource CaptionLabelStyle}"/>
+                            </StackPanel>
+                            <Button x:Name="AddBankButton" Content="+ Add Bank Account" Click="AddBankAccountClicked" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <StackPanel x:Name="BankAccountRows" Spacing="8"/>
+
                         <Button Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"/>
                         <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True"/>
                     </StackPanel>

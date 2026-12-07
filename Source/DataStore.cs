@@ -14,6 +14,7 @@ public sealed class DataStore
     public string Folder { get; private set; }
     public string FilePath => Path.Combine(Folder, "interest-calculator-data.json");
     public CalculatorData Data { get; private set; }
+    public CompanyProfile ActiveProfile { get; private set; } = new();
 
     public DataStore(string? folder = null)
     {
@@ -22,6 +23,7 @@ public sealed class DataStore
         if (!File.Exists(FilePath))
             File.WriteAllText(FilePath, JsonSerializer.Serialize(new CalculatorData(), Options));
         Data = Load(FilePath);
+        SyncActiveProfile();
     }
 
     private static CalculatorData Load(string path)
@@ -31,7 +33,81 @@ public sealed class DataStore
         if (result.Version != 1 || result.Register is null || result.Company is null || result.Register.Notes is null)
             throw new InvalidDataException("Data file is not a supported calculator file.");
         result.Register.Deleted ??= [];
+        result.Companies ??= [];
         return result;
+    }
+
+    private void SyncActiveProfile()
+    {
+        if (Data.Companies.Count == 0)
+        {
+            Data.Companies.Add(new CompanyProfile
+            {
+                Id = "default",
+                Company = Data.Company,
+                Register = Data.Register
+            });
+            Data.ActiveCompanyId = "default";
+        }
+
+        foreach (var profile in Data.Companies)
+        {
+            profile.Company ??= new CompanyData();
+            profile.Company.BankAccounts ??= [];
+            profile.Register ??= new RegisterData();
+            profile.Register.Notes ??= [];
+            profile.Register.Deleted ??= [];
+        }
+
+        var active = Data.Companies.FirstOrDefault(c => c.Id == Data.ActiveCompanyId) ?? Data.Companies[0];
+        Data.ActiveCompanyId = active.Id;
+        Data.Company = active.Company;
+        Data.Register = active.Register;
+        ActiveProfile = active;
+    }
+
+    public void SwitchCompany(string companyId)
+    {
+        if (Data.Companies.All(c => c.Id != companyId))
+            throw new InvalidOperationException("Selected company was not found.");
+        Data.ActiveCompanyId = companyId;
+        SyncActiveProfile();
+        Save();
+    }
+
+    public CompanyProfile AddCompany(string name)
+    {
+        var profile = new CompanyProfile
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Company = new CompanyData { Name = name.Trim() },
+            Register = new RegisterData()
+        };
+        Data.Companies.Add(profile);
+        Data.ActiveCompanyId = profile.Id;
+        SyncActiveProfile();
+        Save();
+        return profile;
+    }
+
+    public void UpdateActiveCompany(CompanyData company)
+    {
+        ActiveProfile.Company = company;
+        Data.Company = company;
+        Save();
+    }
+
+    public void DeleteCompany(string companyId)
+    {
+        if (Data.Companies.Count <= 1)
+            throw new InvalidOperationException("At least one company profile must remain.");
+        var target = Data.Companies.FirstOrDefault(c => c.Id == companyId)
+            ?? throw new InvalidOperationException("Company not found.");
+        Data.Companies.Remove(target);
+        if (Data.ActiveCompanyId == companyId)
+            Data.ActiveCompanyId = Data.Companies[0].Id;
+        SyncActiveProfile();
+        Save();
     }
 
     public void Save()
@@ -74,6 +150,7 @@ public sealed class DataStore
 
         Folder = normalizedNew;
         Data = Load(FilePath);
+        SyncActiveProfile();
 
         var config = AppConfig.Load();
         config.DataFolder = normalizedNew;
@@ -138,8 +215,10 @@ public sealed class DataStore
             var register = JsonSerializer.Deserialize<RegisterData>(document.RootElement.GetRawText(), Options)
                 ?? throw new InvalidDataException("Backup is invalid.");
             register.Deleted ??= [];
+            ActiveProfile.Register = register;
             Data.Register = register;
         }
+        SyncActiveProfile();
         Save();
     }
 }

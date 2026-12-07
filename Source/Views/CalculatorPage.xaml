@@ -27,6 +27,7 @@
                     <Border Background="{StaticResource BrandNavyBrush}" CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
                         <TextBlock x:Name="ActivePdnBadge" Text="New PDN" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                     </Border>
+                    <TextBlock x:Name="ActiveCompanyLabel" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -36,6 +37,7 @@
                         <ComboBoxItem Content="Multiple Bills"/>
                     </ComboBox>
                     <Button x:Name="ImportLedgerButton" Content="Import Ledger" Click="OpenLedgerImport_Click" Visibility="Collapsed"/>
+                    <Button x:Name="CancelEditButton" Content="Cancel Edit" Click="CancelEditClicked" Visibility="Collapsed"/>
                     <Button Content="Clear All" Click="ClearAllClicked"/>
                     <Button Content="New PDN" Click="NewClicked"/>
                 </StackPanel>

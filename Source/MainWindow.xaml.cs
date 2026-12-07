@@ -15,6 +15,9 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon("Assets/AppIcon.ico");
 
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+            presenter.Maximize();
+
         App.PrintService.Register(this);
         Closed += (_, _) => App.PrintService.Unregister();
 
@@ -128,5 +131,11 @@ public sealed partial class MainWindow : Window
     {
         NavView.SelectedItem = NavView.MenuItems[0];
         ContentFrame.Navigate(typeof(CalculatorPage), noteId);
+    }
+
+    public void OpenRegister()
+    {
+        NavView.SelectedItem = NavView.MenuItems[1];
+        ContentFrame.Navigate(typeof(RegisterPage));
     }
 }

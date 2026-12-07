@@ -147,7 +147,7 @@ public sealed class PrintService
                     Width = pageW,
                     Height = pageH,
                     Background = WhiteBrush,
-                    Padding = new Thickness(28, 20, 28, 20),
+                    Padding = new Thickness(38, 30, 38, 30),
                     Child = BuildCopyContent($"{copy} — 1/{totalPages}", firstPayments, compact: false, bills: firstBills, isTotalBills: remBills.Count == 0, showMultiPaymentsOnPage1: multiFitsOnePage)
                 };
                 _printPages.Add(page1);
@@ -205,8 +205,8 @@ public sealed class PrintService
     private FrameworkElement BuildHeader(string copyLabel, string title, bool compact)
     {
         var company = _activeCompany!;
-        var stack = new StackPanel { Spacing = compact ? 2 : 4 };
-        stack.Children.Add(PrintText(copyLabel, compact ? 7.5 : 8.5, true, MutedBrush, TextAlignment.Right));
+        var stack = new StackPanel { Spacing = compact ? 2 : 5 };
+        stack.Children.Add(PrintText(copyLabel, compact ? 8 : 11, true, MutedBrush, TextAlignment.Right));
 
         var headerGrid = new Grid();
         var logo = LoadLogoBitmap(company.Logo);
@@ -215,8 +215,8 @@ public sealed class PrintService
             headerGrid.Children.Add(new Image
             {
                 Source = logo,
-                MaxWidth = compact ? 75 : 95,
-                MaxHeight = compact ? 42 : 54,
+                MaxWidth = compact ? 80 : 113,
+                MaxHeight = compact ? 46 : 72,
                 Stretch = Stretch.Uniform,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top
@@ -225,22 +225,24 @@ public sealed class PrintService
 
         var center = new StackPanel
         {
-            Spacing = 1,
-            Margin = logo is not null ? new Thickness(compact ? 82 : 102, 0, compact ? 82 : 102, 0) : new Thickness(0)
+            Spacing = compact ? 1 : 2,
+            Margin = logo is not null ? new Thickness(compact ? 88 : 122, 0, compact ? 88 : 122, 0) : new Thickness(0)
         };
-        center.Children.Add(PrintText(company.Name, compact ? 14 : 17, true, InkBrush, TextAlignment.Center));
+        center.Children.Add(PrintText(company.Name, compact ? 15 : 26.5, true, InkBrush, TextAlignment.Center));
         if (!string.IsNullOrWhiteSpace(company.Address))
-            center.Children.Add(PrintText(company.Address.Replace('\n', ' '), compact ? 7.5 : 8.5, false, InkBrush, TextAlignment.Center));
+            center.Children.Add(PrintText(company.Address.Replace('\n', ' '), compact ? 8 : 12, false, InkBrush, TextAlignment.Center));
         var contacts = string.Join(" | ", new[] { company.Gst.Length > 0 ? "GSTIN: " + company.Gst : "", company.Mobile }.Where(v => v.Length > 0));
         if (contacts.Length > 0)
-            center.Children.Add(PrintText(contacts, compact ? 7.5 : 8.5, false, InkBrush, TextAlignment.Center));
+            center.Children.Add(PrintText(contacts, compact ? 8 : 12, false, InkBrush, TextAlignment.Center));
         if (!string.IsNullOrWhiteSpace(company.Email))
-            center.Children.Add(PrintText(company.Email, compact ? 7.5 : 8.5, false, InkBrush, TextAlignment.Center));
+            center.Children.Add(PrintText(company.Email, compact ? 8 : 12, false, InkBrush, TextAlignment.Center));
 
         headerGrid.Children.Add(center);
         stack.Children.Add(headerGrid);
-        stack.Children.Add(new Border { Height = 1.5, Background = RuleBrush, Margin = new Thickness(0, 2, 0, 2) });
-        stack.Children.Add(PrintText(title, compact ? 10.5 : 12.5, true, InkBrush, TextAlignment.Center));
+        stack.Children.Add(new Border { Height = 2, Background = RuleBrush, Margin = new Thickness(0, 3, 0, 3) });
+        var titleBlock = PrintText(title, compact ? 11 : 16, true, InkBrush, TextAlignment.Center);
+        titleBlock.CharacterSpacing = 110;
+        stack.Children.Add(titleBlock);
         return stack;
     }
 
@@ -252,7 +254,7 @@ public sealed class PrintService
         var f = note.Fields;
         string F(string key) => f.GetValueOrDefault(key, "").Trim();
         var isMulti = F("mode") == "multi";
-        var fs = compact ? 8.2 : 9.5;
+        var fs = compact ? 8.5 : 13.5;
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -263,7 +265,7 @@ public sealed class PrintService
         Grid.SetRow(header, 0);
         root.Children.Add(header);
 
-        var body = new StackPanel { Spacing = compact ? 4 : 7, Margin = new Thickness(0, compact ? 3 : 6, 0, 0) };
+        var body = new StackPanel { Spacing = compact ? 4 : 10, Margin = new Thickness(0, compact ? 4 : 10, 0, 0) };
 
         // Two-column party + note details
         var infoGrid = new Grid { ColumnSpacing = 12 };
@@ -324,41 +326,43 @@ public sealed class PrintService
         tablesGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var leftTable = new StackPanel { Spacing = 0 };
+        var rowPad = compact ? 1.5 : 4.5;
+        var tableFs = compact ? 8.5 : 13.0;
         if (!isMulti)
         {
-            leftTable.Children.Add(TableHeader("PAYMENT DATE", "AMOUNT RECEIVED", fs));
+            leftTable.Children.Add(TableHeader("PAYMENT DATE", "AMOUNT RECEIVED", tableFs, rowPad));
             foreach (var p in payments)
             {
                 var amtText = decimal.TryParse(p.Amount, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var amt)
                     ? Format.Money(amt) : p.Amount;
-                leftTable.Children.Add(TableRow(p.Date, amtText, fs));
+                leftTable.Children.Add(TableRow(p.Date, amtText, tableFs, pad: rowPad));
             }
-            leftTable.Children.Add(TableRow("Total payments (all)", Format.Money(result.TotalPayments), fs));
-            leftTable.Children.Add(TableRow("Invoice amount", Format.Money(result.Gross), fs));
+            leftTable.Children.Add(TableRow("Total payments (all)", Format.Money(result.TotalPayments), tableFs, bold: result.PrincipalDue == 0, pad: rowPad, thickBottom: result.PrincipalDue == 0));
+            leftTable.Children.Add(TableRow("Invoice amount", Format.Money(result.Gross), tableFs, pad: rowPad));
             if (result.PrincipalDue > 0)
-                leftTable.Children.Add(TableRow("Principal outstanding", Format.Money(result.PrincipalDue), fs, bold: true));
+                leftTable.Children.Add(TableRow("Principal outstanding", Format.Money(result.PrincipalDue), tableFs, bold: true, pad: rowPad, thickBottom: true));
         }
         else
         {
-            leftTable.Children.Add(TableRow("Total invoices", Format.Money(result.Gross), fs));
-            leftTable.Children.Add(TableRow("Total payments", Format.Money(result.TotalPayments), fs));
-            if (result.PrincipalDue > 0) leftTable.Children.Add(TableRow("Principal due", Format.Money(result.PrincipalDue), fs));
-            if (result.ExcessCredit > 0) leftTable.Children.Add(TableRow("Excess credit", Format.Money(result.ExcessCredit), fs));
+            leftTable.Children.Add(TableRow("Total invoices", Format.Money(result.Gross), tableFs, pad: rowPad));
+            leftTable.Children.Add(TableRow("Total payments", Format.Money(result.TotalPayments), tableFs, bold: result.PrincipalDue == 0 && result.ExcessCredit == 0, pad: rowPad, thickBottom: result.PrincipalDue == 0 && result.ExcessCredit == 0));
+            if (result.PrincipalDue > 0) leftTable.Children.Add(TableRow("Principal due", Format.Money(result.PrincipalDue), tableFs, pad: rowPad));
+            if (result.ExcessCredit > 0) leftTable.Children.Add(TableRow("Excess credit", Format.Money(result.ExcessCredit), tableFs, pad: rowPad));
         }
 
         var rightTable = new StackPanel { Spacing = 0 };
         var gstRateLabel = F("tax") == "no" ? "0" : result.GstPercent.ToString("0.####");
-        rightTable.Children.Add(TableRow("Interest before GST", Format.Money(result.InterestBeforeGst), fs));
-        rightTable.Children.Add(TableRow($"GST ({gstRateLabel}%)", Format.Money(result.GstOnInterest), fs));
-        rightTable.Children.Add(TableRow("Round off (interest)", Format.Money(result.InterestRoundOff), fs));
-        rightTable.Children.Add(TableRow("Interest including GST", Format.Money(result.InterestIncludingGst), fs));
+        rightTable.Children.Add(TableRow("Interest before GST", Format.Money(result.InterestBeforeGst), tableFs, pad: rowPad));
+        rightTable.Children.Add(TableRow($"GST @ {gstRateLabel}%", Format.Money(result.GstOnInterest), tableFs, pad: rowPad));
+        rightTable.Children.Add(TableRow("Interest round off", Format.Money(result.InterestRoundOff), tableFs, pad: rowPad));
+        rightTable.Children.Add(TableRow("Interest including GST", Format.Money(result.InterestIncludingGst), tableFs, pad: rowPad));
         if (result.InterestReceived > 0)
-            rightTable.Children.Add(TableRow("Less: Interest received", Format.Money(result.InterestReceived), fs));
-        rightTable.Children.Add(TableRow("Balance interest payable", Format.Money(result.InterestDue), fs, bold: true));
+            rightTable.Children.Add(TableRow("Less interest received", Format.Money(result.InterestReceived), tableFs, pad: rowPad));
+        rightTable.Children.Add(TableRow("Interest due", Format.Money(result.InterestDue), tableFs, bold: true, pad: rowPad, thickBottom: result.NetRoundOff == 0));
         if (!isMulti && result.ExcessCredit > 0)
-            rightTable.Children.Add(TableRow("Excess credit", Format.Money(result.ExcessCredit), fs));
+            rightTable.Children.Add(TableRow("Excess credit", Format.Money(result.ExcessCredit), tableFs, pad: rowPad));
         if (result.NetRoundOff != 0)
-            rightTable.Children.Add(TableRow("Net payable round off", Format.Money(result.NetRoundOff), fs));
+            rightTable.Children.Add(TableRow("Net round off", Format.Money(result.NetRoundOff), tableFs, bold: true, pad: rowPad, thickBottom: true));
 
         Grid.SetColumn(leftTable, 0);
         Grid.SetColumn(rightTable, 1);
@@ -368,22 +372,26 @@ public sealed class PrintService
 
         if (bills is { Count: > 0 })
         {
-            body.Children.Add(PrintText("Bill-wise interest details", 9.5, true));
+            var bt = PrintText("Bill-wise interest details", 15.5, true);
+            bt.Margin = new Thickness(0, 4, 0, 0);
+            body.Children.Add(bt);
             body.Children.Add(BuildBillsTable(bills, isTotalBills ? result : null));
         }
 
         if (isMulti && showMultiPaymentsOnPage1 && payments.Count > 0)
         {
-            body.Children.Add(PrintText("Payment history", 9.5, true));
+            var pt = PrintText("Payment history", 15.5, true);
+            pt.Margin = new Thickness(0, 4, 0, 0);
+            body.Children.Add(pt);
             var pTable = new StackPanel { Spacing = 0 };
-            pTable.Children.Add(TableHeader("PAYMENT DATE", "AMOUNT RECEIVED", 8.5));
+            pTable.Children.Add(TableHeader("PAYMENT DATE", "AMOUNT RECEIVED", 12.5, 4.5));
             foreach (var p in payments)
             {
                 var amtText = decimal.TryParse(p.Amount, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var amt)
                     ? Format.Money(amt) : p.Amount;
-                pTable.Children.Add(TableRow(p.Date, amtText, 8.5));
+                pTable.Children.Add(TableRow(p.Date, amtText, 12.5, pad: 4.5));
             }
-            pTable.Children.Add(TableRow("Total received", Format.Money(result.TotalPayments), 8.5, bold: true));
+            pTable.Children.Add(TableRow("Total received", Format.Money(result.TotalPayments), 12.5, bold: true, pad: 4.5, thickTop: true));
             body.Children.Add(pTable);
         }
 
@@ -391,41 +399,41 @@ public sealed class PrintService
         var netBox = new Border
         {
             BorderBrush = RuleBrush,
-            BorderThickness = new Thickness(1.3),
+            BorderThickness = new Thickness(1.6),
             Background = NetBgBrush,
-            Padding = new Thickness(8, compact ? 4 : 6, 8, compact ? 4 : 6)
+            Padding = new Thickness(12, compact ? 5 : 9, 12, compact ? 5 : 9)
         };
-        var netStack = new StackPanel { Spacing = 1 };
-        netStack.Children.Add(PrintText("Net amount payable: " + Format.Money(result.NetPayable), compact ? 11 : 13.5, true));
-        netStack.Children.Add(PrintText(NumberToWords.Rupees(result.NetPayable), compact ? 7.5 : 8.5));
+        var netStack = new StackPanel { Spacing = 2 };
+        netStack.Children.Add(PrintText("Net amount payable: " + Format.Money(result.NetPayable), compact ? 12 : 22, true));
+        netStack.Children.Add(PrintText(NumberToWords.Rupees(result.NetPayable), compact ? 8 : 12, true));
         netBox.Child = netStack;
         body.Children.Add(netBox);
 
         if (F("remarks").Length > 0)
-            body.Children.Add(PrintText("Note : " + F("remarks"), compact ? 8 : 9));
+            body.Children.Add(PrintText("Note : " + F("remarks"), compact ? 8.5 : 13));
 
         if (isMulti)
         {
             body.Children.Add(PrintText(
                 "Being interest charged on delayed payment of the above-mentioned sales invoices after allowing the agreed credit period. Kindly remit the outstanding amount and update your books of accounts accordingly.",
-                8.2));
+                13));
         }
 
         Grid.SetRow(body, 1);
         root.Children.Add(body);
 
         // Footer: signature + computer-generated line
-        var footer = new StackPanel { Spacing = 3, Margin = new Thickness(0, compact ? 4 : 8, 0, 0) };
+        var footer = new StackPanel { Spacing = 4, Margin = new Thickness(0, compact ? 4 : 12, 0, 0) };
         var sigGrid = new Grid();
         sigGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         sigGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var recv = PrintText("Receiver's signature", compact ? 8 : 9);
+        var recv = PrintText("Receiver's signature", compact ? 8 : 12);
         recv.VerticalAlignment = VerticalAlignment.Bottom;
 
-        var auth = new StackPanel { Spacing = compact ? 16 : 24, HorizontalAlignment = HorizontalAlignment.Right };
-        auth.Children.Add(PrintText("For " + company.Name, compact ? 8 : 9, true, align: TextAlignment.Right));
-        auth.Children.Add(PrintText("Authorised Signatory", compact ? 8 : 9, align: TextAlignment.Right));
+        var auth = new StackPanel { Spacing = compact ? 18 : 34, HorizontalAlignment = HorizontalAlignment.Right };
+        auth.Children.Add(PrintText("For " + company.Name, compact ? 8 : 12, true, align: TextAlignment.Right));
+        auth.Children.Add(PrintText("Authorised Signatory", compact ? 8 : 12, align: TextAlignment.Right));
 
         Grid.SetColumn(recv, 0);
         Grid.SetColumn(auth, 1);
@@ -437,8 +445,8 @@ public sealed class PrintService
         {
             BorderBrush = LightRuleBrush,
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(0, 2, 0, 0),
-            Child = PrintText("This is a computer-generated document.", 7.5, false, MutedBrush, TextAlignment.Center)
+            Padding = new Thickness(0, 4, 0, 0),
+            Child = PrintText("This is a computer-generated document.", compact ? 7.5 : 10.5, false, MutedBrush, TextAlignment.Center)
         });
 
         Grid.SetRow(footer, 2);
@@ -460,7 +468,7 @@ public sealed class PrintService
             for (var i = 0; i < 8; i++)
             {
                 var align = i >= 3 ? TextAlignment.Right : TextAlignment.Left;
-                var tb = PrintText(cells[i], header ? 7.2 : 7.8, header || bold, align: align);
+                var tb = PrintText(cells[i], header ? 11.5 : 12.5, header || bold, align: align);
                 Grid.SetColumn(tb, i);
                 g.Children.Add(tb);
             }
@@ -470,7 +478,7 @@ public sealed class PrintService
         table.Children.Add(new Border
         {
             Background = TableHeadBrush,
-            Padding = new Thickness(4, 2, 4, 2),
+            Padding = new Thickness(5, 4, 5, 4),
             Child = MakeRow(["BILL", "DATE", "DUE DATE", "TOTAL DAYS", "INT. DAYS", "AMOUNT", "PRINCIPAL DUE", "INTEREST"], true, true)
         });
 
@@ -480,7 +488,7 @@ public sealed class PrintService
             {
                 BorderBrush = LightRuleBrush,
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(4, 1.5, 4, 1.5),
+                Padding = new Thickness(5, 4.5, 5, 4.5),
                 Child = MakeRow([
                     b.Number, Format.Date(b.Date), Format.Date(b.Due),
                     b.TotalDays?.ToString() ?? "—", b.InterestDays.ToString(),
@@ -494,8 +502,8 @@ public sealed class PrintService
             table.Children.Add(new Border
             {
                 BorderBrush = RuleBrush,
-                BorderThickness = new Thickness(0, 1, 0, 1),
-                Padding = new Thickness(4, 2, 4, 2),
+                BorderThickness = new Thickness(0, 1.2, 0, 1.2),
+                Padding = new Thickness(5, 5, 5, 5),
                 Child = MakeRow([
                     "Total", "", "", "", "",
                     Format.Money(totals.Gross), Format.Money(totals.PrincipalDue), Format.Money(totals.InterestBeforeGst)
@@ -557,14 +565,14 @@ public sealed class PrintService
         return outer;
     }
 
-    private static UIElement TableHeader(string left, string right, double fontSize)
+    private static UIElement TableHeader(string left, string right, double fontSize, double pad = 3)
     {
-        var border = new Border { Background = TableHeadBrush, Padding = new Thickness(4, 2, 4, 2) };
+        var border = new Border { Background = TableHeadBrush, Padding = new Thickness(5, pad, 5, pad) };
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var l = PrintText(left, fontSize - 0.8, true);
-        var r = PrintText(right, fontSize - 0.8, true, align: TextAlignment.Right);
+        var l = PrintText(left, fontSize - 1, true);
+        var r = PrintText(right, fontSize - 1, true, align: TextAlignment.Right);
         Grid.SetColumn(l, 0);
         Grid.SetColumn(r, 1);
         g.Children.Add(l);
@@ -573,13 +581,13 @@ public sealed class PrintService
         return border;
     }
 
-    private static UIElement TableRow(string left, string right, double fontSize, bool bold = false)
+    private static UIElement TableRow(string left, string right, double fontSize, bool bold = false, double pad = 3, bool thickBottom = false, bool thickTop = false)
     {
         var border = new Border
         {
-            BorderBrush = LightRuleBrush,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(4, 1.5, 4, 1.5)
+            BorderBrush = (thickBottom || thickTop) ? RuleBrush : LightRuleBrush,
+            BorderThickness = new Thickness(0, thickTop ? 1.2 : 0, 0, thickBottom ? 1.2 : 1),
+            Padding = new Thickness(5, pad, 5, pad)
         };
         var g = new Grid();
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

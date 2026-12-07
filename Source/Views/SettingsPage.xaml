@@ -101,7 +101,7 @@
                 <Border Style="{StaticResource CardBorderStyle}">
                     <StackPanel Spacing="8">
                         <TextBlock Text="About" Style="{StaticResource SectionHeadingStyle}"/>
-                        <TextBlock Text="Interest Calculator v2.0.0" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="AboutVersionText" Text="Interest Calculator" FontWeight="SemiBold"/>
                         <TextBlock Text="Created &amp; managed by Garvit Jain" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                         <HyperlinkButton Content="More projects &amp; links: links.garvitjain.in"
                                          NavigateUri="https://links.garvitjain.in"

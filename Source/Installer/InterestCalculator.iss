@@ -1,5 +1,7 @@
 #define MyAppName "Interest Calculator"
-#define MyAppVersion "2.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "2.0.2"
+#endif
 #define MyAppExeName "InterestCalculator.exe"
 #ifndef PublishDir
   #define PublishDir "..\bin\Release\net10.0-windows10.0.26100.0\win-x64\publish"
@@ -25,6 +27,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 OutputDir={#OutputDir}
 OutputBaseFilename=InterestCalculator-Setup
 SetupIconFile=..\Assets\AppIcon.ico
+WizardSmallImageFile=..\Assets\Square44x44Logo.scale-200.png
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2/normal
 SolidCompression=yes

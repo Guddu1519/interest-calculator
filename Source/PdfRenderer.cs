@@ -158,16 +158,16 @@ public static class PdfRenderer
         var rightW = Right - rightX;
         var gstRateLabel = F(f, "tax") == "no" ? "0" : result.GstPercent.ToString("0.####");
         DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest before GST", result.InterestBeforeGst, false);
-        DrawTableRow(g, rightX, rightW, ref rightTableY, $"GST ({gstRateLabel}%)", result.GstOnInterest, false);
-        DrawTableRow(g, rightX, rightW, ref rightTableY, "Round off (interest)", result.InterestRoundOff, false);
+        DrawTableRow(g, rightX, rightW, ref rightTableY, $"GST @ {gstRateLabel}%", result.GstOnInterest, false);
+        DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest round off", result.InterestRoundOff, false);
         DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest including GST", result.InterestIncludingGst, false);
         if (result.InterestReceived > 0)
-            DrawTableRow(g, rightX, rightW, ref rightTableY, "Less: Interest received", result.InterestReceived, false);
-        DrawTableRow(g, rightX, rightW, ref rightTableY, "Balance interest payable", result.InterestDue, false);
+            DrawTableRow(g, rightX, rightW, ref rightTableY, "Less interest received", result.InterestReceived, false);
+        DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest due", result.InterestDue, true);
         if (!isMulti && result.ExcessCredit > 0)
             DrawTableRow(g, rightX, rightW, ref rightTableY, "Excess credit", result.ExcessCredit, false);
         if (result.NetRoundOff != 0)
-            DrawTableRow(g, rightX, rightW, ref rightTableY, "Net payable round off", result.NetRoundOff, false);
+            DrawTableRow(g, rightX, rightW, ref rightTableY, "Net round off", result.NetRoundOff, true);
 
         y = Math.Max(leftTableY, rightTableY) + 10;
 

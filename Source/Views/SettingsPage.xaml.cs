@@ -26,6 +26,8 @@ public sealed partial class SettingsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        var ver = typeof(App).Assembly.GetName().Version;
+        AboutVersionText.Text = ver is not null ? $"Interest Calculator v{ver.Major}.{ver.Minor}.{ver.Build}" : "Interest Calculator";
         SettingsDataPath.Text = Store.FilePath;
         LoadThemeSelection();
         ShowCompany();

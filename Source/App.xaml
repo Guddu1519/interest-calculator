@@ -15,20 +15,29 @@
             <SolidColorBrush x:Key="BrandNavyBrush" Color="{StaticResource BrandNavyColor}"/>
             <SolidColorBrush x:Key="BrandNavyDarkBrush" Color="{StaticResource BrandNavyDarkColor}"/>
 
+            <!-- Concentric Radius System:
+                 Outer Card: Radius 12, Border 1, Padding 18 -> Inner SubtleCard: max(12/2, 12-1-18) = 6 -->
             <Style x:Key="CardBorderStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}"/>
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="CornerRadius" Value="10"/>
-                <Setter Property="Padding" Value="20"/>
+                <Setter Property="CornerRadius" Value="12"/>
+                <Setter Property="Padding" Value="18"/>
             </Style>
 
             <Style x:Key="SubtleCardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}"/>
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}"/>
                 <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="CornerRadius" Value="8"/>
-                <Setter Property="Padding" Value="14"/>
+                <Setter Property="CornerRadius" Value="6"/>
+                <Setter Property="Padding" Value="12"/>
+            </Style>
+
+            <!-- Fitts's Law: generous primary target height -->
+            <Style x:Key="PrimaryActionButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="MinHeight" Value="42"/>
+                <Setter Property="CornerRadius" Value="6"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
             </Style>
 
             <Style x:Key="SectionHeadingStyle" TargetType="TextBlock">

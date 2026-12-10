@@ -100,7 +100,7 @@
                         </Grid>
                         <StackPanel x:Name="BankAccountRows" Spacing="8"/>
 
-                        <Button Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"/>
+                        <Button x:Name="SaveCompanyButton" Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource PrimaryActionButtonStyle}" HorizontalAlignment="Left"/>
                         <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True"/>
                     </StackPanel>
                 </Border>

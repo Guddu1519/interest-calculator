@@ -28,13 +28,14 @@
         <NavigationView x:Name="NavView"
                         Grid.Row="1"
                         IsBackButtonVisible="Collapsed"
+                        IsPaneToggleButtonVisible="False"
                         IsSettingsVisible="True"
                         PaneDisplayMode="LeftCompact"
-                        OpenPaneLength="210"
+                        CompactPaneLength="48"
                         SelectionChanged="NavView_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Calculator" Tag="calculator" Icon="Calculator"/>
-                <NavigationViewItem Content="Register" Tag="register" Icon="Library"/>
+                <NavigationViewItem Content="Calculator" Tag="calculator" Icon="Calculator" ToolTipService.ToolTip="Calculator"/>
+                <NavigationViewItem Content="Register" Tag="register" Icon="Library" ToolTipService.ToolTip="Register"/>
             </NavigationView.MenuItems>
             <Frame x:Name="ContentFrame"/>
         </NavigationView>

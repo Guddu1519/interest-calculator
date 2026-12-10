@@ -138,4 +138,17 @@ public sealed partial class MainWindow : Window
         NavView.SelectedItem = NavView.MenuItems[1];
         ContentFrame.Navigate(typeof(RegisterPage));
     }
+
+    public async Task<ContentDialogResult> ShowModalDialogAsync(ContentDialog dialog)
+    {
+        UiMotion.SetBackgroundStageDimmed(NavView, true);
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            UiMotion.SetBackgroundStageDimmed(NavView, false);
+        }
+    }
 }

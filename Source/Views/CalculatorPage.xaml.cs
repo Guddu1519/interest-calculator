@@ -75,7 +75,9 @@ public sealed partial class CalculatorPage : Page
         var number = $"PDN/{_activeId ?? Store.NextAvailableNumber()}";
         NoteNumberBox.Text = number;
         ActivePdnBadge.Text = _activeId is null ? $"New · {number}" : $"Editing {number}";
-        ActiveCompanyLabel.Text = string.IsNullOrWhiteSpace(Store.Data.Company.Name) ? "" : $"•  {Store.Data.Company.Name}";
+        var companyName = Store.Data.Company.Name?.Trim() ?? "";
+        ActiveCompanyLabel.Text = companyName;
+        ActiveCompanyBadge.Visibility = companyName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         CancelEditButton.Visibility = _activeId is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -213,9 +215,48 @@ public sealed partial class CalculatorPage : Page
         };
     }
 
+    private bool HasMinimumInputsForLiveCalculation()
+    {
+        var hasPayment = _payments.Any(p => !string.IsNullOrWhiteSpace(p.Date.Text) && !string.IsNullOrWhiteSpace(p.Amount.Text));
+        if (!hasPayment || string.IsNullOrWhiteSpace(GraceBox.Text) || string.IsNullOrWhiteSpace(RateBox.Text))
+            return false;
+
+        if (ModeBox.SelectedIndex == 1)
+            return _bills.Any(b => !string.IsNullOrWhiteSpace(b.Number.Text) && !string.IsNullOrWhiteSpace(b.Date.Text) && !string.IsNullOrWhiteSpace(b.Amount.Text));
+
+        return !string.IsNullOrWhiteSpace(AmountBox.Text) && !string.IsNullOrWhiteSpace(BillDateBox.Text);
+    }
+
+    private void ResetSummaryMetrics()
+    {
+        _calculation = null;
+        AsOfBox.Text = "";
+        MetricAsOf.Text = "—";
+        MetricDue.Text = "—";
+        MetricPayments.Text = "—";
+        MetricPrincipal.Text = "—";
+        MetricInterest.Text = "—";
+        MetricInterestGst.Text = "—";
+        MetricInterestRound.Text = "—";
+        MetricInterestTotal.Text = "—";
+        MetricExtra.Text = "—";
+        MetricReceived.Text = "—";
+        MetricRemaining.Text = "—";
+        MetricCredit.Text = "—";
+        MetricNetRound.Text = "—";
+        MetricNet.Text = "₹0.00";
+        BreakdownRows.Children.Clear();
+    }
+
     private void Recalculate()
     {
         if (_loading || PaymentRows is null || ModeBox is null) return;
+        if (!HasMinimumInputsForLiveCalculation())
+        {
+            ResetSummaryMetrics();
+            StatusInfoBar.IsOpen = false;
+            return;
+        }
         try
         {
             var input = ReadInput();
@@ -242,12 +283,7 @@ public sealed partial class CalculatorPage : Page
         }
         catch (Exception error)
         {
-            _calculation = null;
-            AsOfBox.Text = "";
-            MetricAsOf.Text = "—";
-            MetricDue.Text = "—";
-            MetricNet.Text = "₹0.00";
-            BreakdownRows.Children.Clear();
+            ResetSummaryMetrics();
             ShowStatus(error.Message, InfoBarSeverity.Warning);
         }
     }
@@ -299,9 +335,12 @@ public sealed partial class CalculatorPage : Page
 
     private void ShowStatus(string message, InfoBarSeverity severity)
     {
+        var wasOpen = StatusInfoBar.IsOpen;
         StatusInfoBar.Message = message;
         StatusInfoBar.Severity = severity;
         StatusInfoBar.IsOpen = true;
+        if (!wasOpen)
+            UiMotion.RevealWithMask(StatusInfoBar);
     }
 
     private NoteSnapshot Snapshot()
@@ -443,7 +482,7 @@ public sealed partial class CalculatorPage : Page
         InputScroll.ChangeView(null, 0, null);
     }
 
-    private void SaveClicked(object sender, RoutedEventArgs e)
+    private async void SaveClicked(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -458,9 +497,10 @@ public sealed partial class CalculatorPage : Page
             var note = Store.SaveNote(_activeId, Snapshot(), _calculation.NetPayable);
             _activeId = note.Id;
             UpdateNoteNumber();
+            ShowStatus($"PDN/{note.Id} saved.", InfoBarSeverity.Success);
+            await UiMotion.PulseConfirmAsync(SaveButton, $"PDN/{note.Id} Saved");
             SaveButton.Visibility = Visibility.Collapsed;
             PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
-            ShowStatus($"PDN/{note.Id} saved.", InfoBarSeverity.Success);
         }
         catch (Exception error)
         {
@@ -535,7 +575,7 @@ public sealed partial class CalculatorPage : Page
             XamlRoot = XamlRoot
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
         try
         {
@@ -593,7 +633,7 @@ public sealed partial class CalculatorPage : Page
             XamlRoot = XamlRoot
         };
 
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) == ContentDialogResult.Primary)
         {
             NewNote();
         }

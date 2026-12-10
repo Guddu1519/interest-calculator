@@ -76,7 +76,7 @@ public sealed partial class SettingsPage : Page
             XamlRoot = XamlRoot
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
         var name = string.IsNullOrWhiteSpace(nameBox.Text) ? "New Company" : nameBox.Text.Trim();
         var created = Store.AddCompany(name);
@@ -101,7 +101,7 @@ public sealed partial class SettingsPage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
         try
         {
@@ -168,7 +168,7 @@ public sealed partial class SettingsPage : Page
                 XamlRoot = XamlRoot
             };
 
-            var choice = await dialog.ShowAsync();
+            var choice = await App.MainAppWindow.ShowModalDialogAsync(dialog);
             if (choice == ContentDialogResult.None) return;
 
             Store.ChangeFolder(folder.Path, copyExistingData: choice == ContentDialogResult.Primary);
@@ -383,7 +383,7 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void SaveCompanyClicked(object sender, RoutedEventArgs e)
+    private async void SaveCompanyClicked(object sender, RoutedEventArgs e)
     {
         try
         {
@@ -417,12 +417,15 @@ public sealed partial class SettingsPage : Page
             CompanyStatusBar.Message = "Company settings saved on this PC.";
             CompanyStatusBar.Severity = InfoBarSeverity.Success;
             CompanyStatusBar.IsOpen = true;
+            UiMotion.RevealWithMask(CompanyStatusBar);
+            await UiMotion.PulseConfirmAsync(SaveCompanyButton, "Saved");
         }
         catch (Exception error)
         {
             CompanyStatusBar.Message = error.Message;
             CompanyStatusBar.Severity = InfoBarSeverity.Error;
             CompanyStatusBar.IsOpen = true;
+            UiMotion.RevealWithMask(CompanyStatusBar);
         }
     }
 
@@ -512,7 +515,7 @@ public sealed partial class SettingsPage : Page
                 CloseButtonText = "Cancel",
                 XamlRoot = XamlRoot
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
             Store.RestoreBackup(file.Path);
             RefreshCompanyList();

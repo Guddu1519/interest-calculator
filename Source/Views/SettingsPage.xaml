@@ -187,7 +187,6 @@
                                     <Button x:Name="InstallUpdateButton" Content="Download &amp; Install" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="36" Click="InstallUpdateClicked" Visibility="Collapsed"/>
                                 </StackPanel>
                             </Grid>
-                            <HyperlinkButton x:Name="LatestExeLink" Content="Open Latest GitHub Release" Padding="0" Visibility="Collapsed"/>
                             <InfoBar x:Name="UpdateStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>

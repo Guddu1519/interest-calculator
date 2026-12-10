@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
@@ -646,8 +647,8 @@ public sealed partial class SettingsPage : Page
     }
 
     private static readonly HttpClient UpdateHttp = CreateUpdateClient();
-    private string? _pendingExeUrl;
-    private string? _pendingExeName;
+    private string? _pendingAssetUrl;
+    private string? _pendingAssetName;
     private string? _pendingTag;
 
     private static HttpClient CreateUpdateClient()
@@ -669,14 +670,12 @@ public sealed partial class SettingsPage : Page
 
     private async void CheckUpdatesClicked(object sender, RoutedEventArgs e)
     {
-        const string fallbackReleaseUrl = "https://github.com/Guddu1519/interest-calculator/releases/latest";
         CheckUpdatesButton.IsEnabled = false;
         CheckUpdatesButton.Content = "Checking GitHub...";
         InstallUpdateButton.Visibility = Visibility.Collapsed;
-        LatestExeLink.Visibility = Visibility.Collapsed;
         UpdateStatusBar.IsOpen = false;
-        _pendingExeUrl = null;
-        _pendingExeName = null;
+        _pendingAssetUrl = null;
+        _pendingAssetName = null;
         _pendingTag = null;
 
         try
@@ -688,10 +687,11 @@ public sealed partial class SettingsPage : Page
             var tag = root.TryGetProperty("tag_name", out var tagEl) ? tagEl.GetString() ?? "latest" : "latest";
             var releaseName = root.TryGetProperty("name", out var nameEl) ? nameEl.GetString() : null;
             var displayName = string.IsNullOrWhiteSpace(releaseName) ? tag : releaseName;
-            var pageUrl = root.TryGetProperty("html_url", out var htmlEl) ? htmlEl.GetString() ?? fallbackReleaseUrl : fallbackReleaseUrl;
 
             string? exeUrl = null;
             string? exeName = null;
+            string? zipUrl = null;
+            string? zipName = null;
 
             if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
             {
@@ -701,11 +701,15 @@ public sealed partial class SettingsPage : Page
                     var url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
                     if (string.IsNullOrWhiteSpace(url)) continue;
 
-                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    if (exeUrl is null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {
                         exeUrl = url;
                         exeName = name;
-                        break;
+                    }
+                    else if (zipUrl is null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        zipUrl = url;
+                        zipName = name;
                     }
                 }
             }
@@ -727,36 +731,29 @@ public sealed partial class SettingsPage : Page
                 return;
             }
 
-            _pendingExeUrl = exeUrl;
-            _pendingExeName = exeName ?? $"InterestCalculator-{tag}.exe";
+            var assetUrl = exeUrl ?? zipUrl;
+            var assetName = exeName ?? zipName;
+            _pendingAssetUrl = assetUrl;
+            _pendingAssetName = assetName ?? $"InterestCalculator-{tag}.zip";
             _pendingTag = tag;
 
-            if (!string.IsNullOrWhiteSpace(exeUrl))
+            if (!string.IsNullOrWhiteSpace(assetUrl))
             {
                 InstallUpdateButton.Content = $"Download & Install {tag}";
                 InstallUpdateButton.Visibility = Visibility.Visible;
-                LatestExeLink.NavigateUri = new Uri(exeUrl);
-                LatestExeLink.Content = $"Direct EXE link: {exeName} ({tag})";
-                LatestExeLink.Visibility = Visibility.Visible;
+                UpdateStatusBar.Message = $"Update available: {displayName} ({tag}). Click 'Download & Install' to update automatically.";
+                UpdateStatusBar.Severity = InfoBarSeverity.Informational;
             }
             else
             {
-                LatestExeLink.NavigateUri = new Uri(pageUrl);
-                LatestExeLink.Content = $"Open release {displayName}";
-                LatestExeLink.Visibility = Visibility.Visible;
+                UpdateStatusBar.Message = $"Update {displayName} ({tag}) found, but no installer package was attached to the release.";
+                UpdateStatusBar.Severity = InfoBarSeverity.Warning;
             }
-
-            UpdateStatusBar.Message = $"Update available: {displayName} ({tag}). Click 'Download & Install' to update automatically.";
-            UpdateStatusBar.Severity = InfoBarSeverity.Informational;
             UpdateStatusBar.IsOpen = true;
         }
         catch
         {
-            LatestExeLink.NavigateUri = new Uri(fallbackReleaseUrl);
-            LatestExeLink.Content = "Open Latest GitHub Release";
-            LatestExeLink.Visibility = Visibility.Visible;
-
-            UpdateStatusBar.Message = "Could not check GitHub updates right now. Use the Releases link below.";
+            UpdateStatusBar.Message = "Could not check GitHub updates right now. Please check your internet connection.";
             UpdateStatusBar.Severity = InfoBarSeverity.Warning;
             UpdateStatusBar.IsOpen = true;
         }
@@ -769,27 +766,45 @@ public sealed partial class SettingsPage : Page
 
     private async void InstallUpdateClicked(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(_pendingExeUrl)) return;
+        if (string.IsNullOrWhiteSpace(_pendingAssetUrl)) return;
 
         CheckUpdatesButton.IsEnabled = false;
         InstallUpdateButton.IsEnabled = false;
-        InstallUpdateButton.Content = "Downloading EXE...";
-        UpdateStatusBar.Message = $"Downloading {_pendingExeName} ({_pendingTag})...";
+        InstallUpdateButton.Content = "Downloading...";
+        UpdateStatusBar.Message = $"Downloading {_pendingAssetName} ({_pendingTag})...";
         UpdateStatusBar.Severity = InfoBarSeverity.Informational;
         UpdateStatusBar.IsOpen = true;
 
         try
         {
-            var tempExe = Path.Combine(Path.GetTempPath(), $"InterestCalculator_Update_{Guid.NewGuid():N}.exe");
-            await using (var remote = await UpdateHttp.GetStreamAsync(_pendingExeUrl))
-            await using (var local = File.Create(tempExe))
+            var isZip = _pendingAssetName?.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) == true;
+            var downloadPath = Path.Combine(Path.GetTempPath(), $"InterestCalculator_Update_{Guid.NewGuid():N}" + (isZip ? ".zip" : ".exe"));
+            await using (var remote = await UpdateHttp.GetStreamAsync(_pendingAssetUrl))
+            await using (var local = File.Create(downloadPath))
             {
                 await remote.CopyToAsync(local);
             }
 
+            string installerExePath;
+            string? extractDir = null;
+            if (isZip)
+            {
+                InstallUpdateButton.Content = "Extracting...";
+                extractDir = Path.Combine(Path.GetTempPath(), $"InterestCalculator_Extract_{Guid.NewGuid():N}");
+                ZipFile.ExtractToDirectory(downloadPath, extractDir, overwriteFiles: true);
+                File.Delete(downloadPath);
+                installerExePath = Directory.GetFiles(extractDir, "*.exe", SearchOption.AllDirectories).FirstOrDefault()
+                    ?? throw new InvalidOperationException("No installer .exe found inside update archive.");
+            }
+            else
+            {
+                installerExePath = downloadPath;
+            }
+
             InstallUpdateButton.Content = "Installing...";
             var currentPid = Environment.ProcessId;
-            var escapedExe = tempExe.Replace("'", "''");
+            var escapedExe = installerExePath.Replace("'", "''");
+            var cleanupTarget = (extractDir ?? installerExePath).Replace("'", "''");
             var script = string.Join("\n", new[]
             {
                 $"$pidToWait = {currentPid}",
@@ -797,7 +812,7 @@ public sealed partial class SettingsPage : Page
                 "try {",
                 $"    Start-Process -FilePath '{escapedExe}' -ArgumentList '/SP-','/SILENT','/CLOSEAPPLICATIONS','/RESTARTAPPLICATIONS' -Wait",
                 "} finally {",
-                $"    Remove-Item -LiteralPath '{escapedExe}' -Force -ErrorAction SilentlyContinue",
+                $"    Remove-Item -LiteralPath '{cleanupTarget}' -Recurse -Force -ErrorAction SilentlyContinue",
                 "}"
             });
             var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>InterestCalculator</AssemblyName>
-    <Version>2.0.7</Version>
+    <Version>2.0.8</Version>
     <Product>Interest Calculator</Product>
     <Authors>Garvit Jain</Authors>
     <Company></Company>

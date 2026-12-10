@@ -13,6 +13,7 @@ public sealed partial class RegisterPage : Page
     public RegisterPage()
     {
         InitializeComponent();
+        UiMotion.BindInfoBars(RegisterStatusBar);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -37,12 +38,15 @@ public sealed partial class RegisterPage : Page
         RegisterRows.Children.Clear();
         EmptyStateText.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        foreach (var note in filtered)
+        for (var i = 0; i < filtered.Count; i++)
         {
+            var note = filtered[i];
+            var isLast = i == filtered.Count - 1;
             var rowBorder = new Border
             {
-                Style = (Style)Application.Current.Resources["SubtleCardStyle"],
-                Padding = new Thickness(12, 10, 12, 10)
+                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppSeparatorBrush"],
+                BorderThickness = new Thickness(0, 0, 0, isLast ? 0 : 1),
+                Padding = new Thickness(18, 12, 18, 12)
             };
 
             var grid = new Grid { ColumnSpacing = 12 };
@@ -50,19 +54,21 @@ public sealed partial class RegisterPage : Page
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
 
             var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            var dateText = new TextBlock { Text = note.Date, VerticalAlignment = VerticalAlignment.Center };
-            var buyerText = new TextBlock { Text = note.Buyer, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var dateText = new TextBlock { Text = note.Date, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
+            var buyerText = new TextBlock { Text = note.Buyer, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             var totalText = new TextBlock { Text = Format.Money(note.Total), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
 
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
-            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["AccentButtonStyle"], Padding = new Thickness(10, 5, 10, 5) };
-            var printBtn = new Button { Content = "Print", Padding = new Thickness(10, 5, 10, 5) };
-            var pdfBtn = new Button { Content = "Party PDF", Padding = new Thickness(10, 5, 10, 5) };
-            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Padding = new Thickness(8, 5, 8, 5) };
+            var pillStyle = (Style)Application.Current.Resources["ApplePillButtonStyle"];
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["ApplePrimaryPillButtonStyle"], MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
+            var printBtn = new Button { Content = "Print", Style = pillStyle, MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
+            var pdfBtn = new Button { Content = "Party PDF", Style = pillStyle, MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
+            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Style = pillStyle, MinHeight = 32, Padding = new Thickness(9, 5, 9, 5) };
             ToolTipService.SetToolTip(delBtn, "Move to Trash");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delBtn, $"Delete {note.Number}");
 
             openBtn.Click += (_, _) => App.MainAppWindow.OpenCalculatorForNote(note.Id);
             printBtn.Click += async (_, _) => await ReprintNoteAsync(note);

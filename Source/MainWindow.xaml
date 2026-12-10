@@ -79,7 +79,7 @@
                         <TextBlock x:Name="FirstRunFilePreview" Style="{StaticResource CaptionLabelStyle}" TextWrapping="Wrap"/>
                     </StackPanel>
 
-                    <InfoBar x:Name="FirstRunErrorBar" Severity="Error" IsOpen="False" IsClosable="True"/>
+                    <InfoBar x:Name="FirstRunErrorBar" Severity="Error" IsOpen="False" IsClosable="True" Visibility="Collapsed"/>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
                         <Button Content="Use Default" Click="UseDefaultFolder_Click"/>

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Net.Http;
+using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -16,7 +18,6 @@ public sealed partial class SettingsPage : Page
     private sealed record BankEditors(ComboBox BankBox, Microsoft.UI.Xaml.Controls.Image LogoPreview, TextBox CustomNameBox, TextBox AccountBox, TextBox IfscBox, Border Container);
     private readonly List<BankEditors> _bankEditors = [];
     private string _logoDraft = "";
-    private bool _initializingTheme;
     private bool _loadingCompanies;
 
     private DataStore Store => App.Store ?? throw new InvalidOperationException("DataStore is not initialized.");
@@ -24,6 +25,7 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        UiMotion.BindInfoBars(DataFolderStatusBar, CompanyStatusBar, BackupStatusBar, DeletedStatusBar, UpdateStatusBar);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -123,23 +125,27 @@ public sealed partial class SettingsPage : Page
 
     private void LoadThemeSelection()
     {
-        _initializingTheme = true;
-        ThemeBox.SelectedIndex = App.Config.Theme switch
+        var activeBg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppCellBackgroundBrush"];
+        var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var activeFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+        var inactiveFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+
+        foreach (var btn in new[] { ThemeSystemBtn, ThemeLightBtn, ThemeDarkBtn })
         {
-            "Light" => 1,
-            "Dark" => 2,
-            _ => 0
-        };
-        _initializingTheme = false;
+            var isSelected = (btn.Tag?.ToString() ?? "System") == App.Config.Theme;
+            btn.Background = isSelected ? activeBg : transparent;
+            btn.Foreground = isSelected ? activeFg : inactiveFg;
+        }
     }
 
-    private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ThemeBtn_Click(object sender, RoutedEventArgs e)
     {
-        if (_initializingTheme || ThemeBox.SelectedItem is not ComboBoxItem item) return;
-        var theme = item.Tag?.ToString() ?? "System";
+        if (sender is not Button btn) return;
+        var theme = btn.Tag?.ToString() ?? "System";
         App.Config.Theme = theme;
         App.Config.Save();
         App.ApplyTheme(theme);
+        LoadThemeSelection();
     }
 
     private void OpenDataFolderClicked(object sender, RoutedEventArgs e)
@@ -203,6 +209,7 @@ public sealed partial class SettingsPage : Page
         _bankEditors.Clear();
         foreach (var bank in c.BankAccounts.Take(3))
             AddBankRow(bank.BankName, bank.AccountNumber, bank.IfscCode);
+        UiMotion.SyncNonEmptyVisibility(BankAccountRows);
         UpdateAddBankButtonState();
     }
 
@@ -324,9 +331,11 @@ public sealed partial class SettingsPage : Page
         {
             Content = new SymbolIcon(Symbol.Delete),
             VerticalAlignment = VerticalAlignment.Bottom,
+            CornerRadius = UiMotion.ConcentricRadius(7, 0, 12, 4),
             Padding = new Thickness(8, 7, 8, 7)
         };
         ToolTipService.SetToolTip(removeBtn, "Remove bank account");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(removeBtn, "Remove bank account");
 
         Grid.SetColumn(logo, 0);
         Grid.SetColumn(bankBox, 1);
@@ -349,11 +358,13 @@ public sealed partial class SettingsPage : Page
         {
             _bankEditors.Remove(editor);
             BankAccountRows.Children.Remove(border);
+            UiMotion.SyncNonEmptyVisibility(BankAccountRows);
             UpdateAddBankButtonState();
         };
 
         _bankEditors.Add(editor);
         BankAccountRows.Children.Add(border);
+        UiMotion.SyncNonEmptyVisibility(BankAccountRows);
     }
 
     private void ShowLogo()
@@ -363,6 +374,7 @@ public sealed partial class SettingsPage : Page
             if (string.IsNullOrEmpty(_logoDraft))
             {
                 CompanyLogoPreview.Source = null;
+                CompanyLogoPreview.Visibility = Visibility.Collapsed;
                 return;
             }
             var comma = _logoDraft.IndexOf(',');
@@ -376,6 +388,7 @@ public sealed partial class SettingsPage : Page
             var image = new BitmapImage();
             image.SetSource(stream);
             CompanyLogoPreview.Source = image;
+            CompanyLogoPreview.Visibility = Visibility.Visible;
         }
         catch
         {
@@ -553,7 +566,12 @@ public sealed partial class SettingsPage : Page
 
             var number = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var party = new TextBlock { Text = note.Buyer, VerticalAlignment = VerticalAlignment.Center };
-            var restore = new Button { Content = "Restore", Padding = new Thickness(12, 5, 12, 5) };
+            var restore = new Button
+            {
+                Content = "Restore",
+                CornerRadius = UiMotion.ConcentricRadius(7, 0, 8, 4),
+                Padding = new Thickness(12, 5, 12, 5)
+            };
 
             Grid.SetColumn(number, 0);
             Grid.SetColumn(party, 1);
@@ -582,6 +600,182 @@ public sealed partial class SettingsPage : Page
 
             border.Child = grid;
             DeletedRows.Children.Add(border);
+        }
+        UiMotion.SyncNonEmptyVisibility(DeletedRows);
+    }
+
+    private static readonly HttpClient UpdateHttp = CreateUpdateClient();
+    private string? _pendingExeUrl;
+    private string? _pendingExeName;
+    private string? _pendingTag;
+
+    private static HttpClient CreateUpdateClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("InterestCalculatorNative/1.0");
+        return client;
+    }
+
+    private static bool TryParseVersion(string? text, out Version version)
+    {
+        version = new Version(0, 0, 0);
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var clean = text.Trim().TrimStart('v', 'V');
+        var dash = clean.IndexOf('-');
+        if (dash >= 0) clean = clean[..dash];
+        return Version.TryParse(clean, out var parsed) && parsed is not null && (version = new Version(parsed.Major, Math.Max(0, parsed.Minor), Math.Max(0, parsed.Build))) is not null;
+    }
+
+    private async void CheckUpdatesClicked(object sender, RoutedEventArgs e)
+    {
+        const string fallbackReleaseUrl = "https://github.com/Guddu1519/interest-calculator/releases/latest";
+        CheckUpdatesButton.IsEnabled = false;
+        CheckUpdatesButton.Content = "Checking GitHub...";
+        InstallUpdateButton.Visibility = Visibility.Collapsed;
+        LatestExeLink.Visibility = Visibility.Collapsed;
+        UpdateStatusBar.IsOpen = false;
+        _pendingExeUrl = null;
+        _pendingExeName = null;
+        _pendingTag = null;
+
+        try
+        {
+            using var json = await JsonDocument.ParseAsync(
+                await UpdateHttp.GetStreamAsync("https://api.github.com/repos/Guddu1519/interest-calculator/releases/latest"));
+
+            var root = json.RootElement;
+            var tag = root.TryGetProperty("tag_name", out var tagEl) ? tagEl.GetString() ?? "latest" : "latest";
+            var releaseName = root.TryGetProperty("name", out var nameEl) ? nameEl.GetString() : null;
+            var displayName = string.IsNullOrWhiteSpace(releaseName) ? tag : releaseName;
+            var pageUrl = root.TryGetProperty("html_url", out var htmlEl) ? htmlEl.GetString() ?? fallbackReleaseUrl : fallbackReleaseUrl;
+
+            string? exeUrl = null;
+            string? exeName = null;
+
+            if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var asset in assets.EnumerateArray())
+                {
+                    var name = asset.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+                    var url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
+                    if (string.IsNullOrWhiteSpace(url)) continue;
+
+                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        exeUrl = url;
+                        exeName = name;
+                        break;
+                    }
+                }
+            }
+
+            var currentAsmVer = typeof(App).Assembly.GetName().Version;
+            var currentVer = currentAsmVer is not null
+                ? new Version(currentAsmVer.Major, Math.Max(0, currentAsmVer.Minor), Math.Max(0, currentAsmVer.Build))
+                : new Version(0, 0, 0);
+
+            var hasNewer = TryParseVersion(tag, out var latestVer)
+                ? latestVer > currentVer
+                : !string.Equals(tag.TrimStart('v', 'V'), $"{currentVer.Major}.{currentVer.Minor}.{currentVer.Build}", StringComparison.OrdinalIgnoreCase);
+
+            if (!hasNewer)
+            {
+                UpdateStatusBar.Message = $"No update available. You are already on the latest version (v{currentVer.Major}.{currentVer.Minor}.{currentVer.Build}).";
+                UpdateStatusBar.Severity = InfoBarSeverity.Success;
+                UpdateStatusBar.IsOpen = true;
+                return;
+            }
+
+            _pendingExeUrl = exeUrl;
+            _pendingExeName = exeName ?? $"InterestCalculator-{tag}.exe";
+            _pendingTag = tag;
+
+            if (!string.IsNullOrWhiteSpace(exeUrl))
+            {
+                InstallUpdateButton.Content = $"Download & Install {tag}";
+                InstallUpdateButton.Visibility = Visibility.Visible;
+                LatestExeLink.NavigateUri = new Uri(exeUrl);
+                LatestExeLink.Content = $"Direct EXE link: {exeName} ({tag})";
+                LatestExeLink.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                LatestExeLink.NavigateUri = new Uri(pageUrl);
+                LatestExeLink.Content = $"Open release {displayName}";
+                LatestExeLink.Visibility = Visibility.Visible;
+            }
+
+            UpdateStatusBar.Message = $"Update available: {displayName} ({tag}). Click 'Download & Install' to update automatically.";
+            UpdateStatusBar.Severity = InfoBarSeverity.Informational;
+            UpdateStatusBar.IsOpen = true;
+        }
+        catch
+        {
+            LatestExeLink.NavigateUri = new Uri(fallbackReleaseUrl);
+            LatestExeLink.Content = "Open Latest GitHub Release";
+            LatestExeLink.Visibility = Visibility.Visible;
+
+            UpdateStatusBar.Message = "Could not check GitHub updates right now. Use the Releases link below.";
+            UpdateStatusBar.Severity = InfoBarSeverity.Warning;
+            UpdateStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = true;
+            CheckUpdatesButton.Content = "Check for Updates";
+        }
+    }
+
+    private async void InstallUpdateClicked(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_pendingExeUrl)) return;
+
+        CheckUpdatesButton.IsEnabled = false;
+        InstallUpdateButton.IsEnabled = false;
+        InstallUpdateButton.Content = "Downloading EXE...";
+        UpdateStatusBar.Message = $"Downloading {_pendingExeName} ({_pendingTag})...";
+        UpdateStatusBar.Severity = InfoBarSeverity.Informational;
+        UpdateStatusBar.IsOpen = true;
+
+        try
+        {
+            var tempExe = Path.Combine(Path.GetTempPath(), $"InterestCalculator_Update_{Guid.NewGuid():N}.exe");
+            await using (var remote = await UpdateHttp.GetStreamAsync(_pendingExeUrl))
+            await using (var local = File.Create(tempExe))
+            {
+                await remote.CopyToAsync(local);
+            }
+
+            InstallUpdateButton.Content = "Installing...";
+            var currentPid = Environment.ProcessId;
+            var escapedExe = tempExe.Replace("'", "''");
+            var script = string.Join("\n", new[]
+            {
+                $"$pidToWait = {currentPid}",
+                "while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }",
+                "try {",
+                $"    Start-Process -FilePath '{escapedExe}' -ArgumentList '/SP-','/SILENT','/CLOSEAPPLICATIONS','/RESTARTAPPLICATIONS' -Wait",
+                "} finally {",
+                $"    Remove-Item -LiteralPath '{escapedExe}' -Force -ErrorAction SilentlyContinue",
+                "}"
+            });
+            var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+            Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand {encoded}")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+
+            Application.Current.Exit();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusBar.Message = $"Download failed: {ex.Message}";
+            UpdateStatusBar.Severity = InfoBarSeverity.Error;
+            UpdateStatusBar.IsOpen = true;
+            CheckUpdatesButton.IsEnabled = true;
+            InstallUpdateButton.IsEnabled = true;
+            InstallUpdateButton.Content = $"Download & Install {_pendingTag}";
         }
     }
 }

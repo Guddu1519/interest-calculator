@@ -10,6 +10,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        UiMotion.BindInfoBars(FirstRunErrorBar);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);

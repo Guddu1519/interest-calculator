@@ -16,6 +16,7 @@ public sealed partial class CalculatorPage : Page
     private CalculationResult? _calculation;
     private int? _activeId;
     private string _loadedCompanyId = "";
+    private bool _isMultiMode;
     private bool _loading;
     private bool _formattingDate;
 
@@ -24,6 +25,7 @@ public sealed partial class CalculatorPage : Page
     public CalculatorPage()
     {
         InitializeComponent();
+        UiMotion.BindInfoBars(StatusInfoBar);
 
         NoteDateBox.Text = Format.Date(DateOnly.FromDateTime(DateTime.Now));
         foreach (var box in new[]
@@ -47,7 +49,21 @@ public sealed partial class CalculatorPage : Page
 
         AddPayment();
         UpdateNoteNumber();
+        UpdateSegmentedVisuals();
         Recalculate();
+    }
+
+    private void UpdateSegmentedVisuals()
+    {
+        var activeBg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppCellBackgroundBrush"];
+        var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var activeFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+        var inactiveFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+
+        SingleModeButton.Background = _isMultiMode ? transparent : activeBg;
+        SingleModeButton.Foreground = _isMultiMode ? inactiveFg : activeFg;
+        MultiModeButton.Background = _isMultiMode ? activeBg : transparent;
+        MultiModeButton.Foreground = _isMultiMode ? activeFg : inactiveFg;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -97,6 +113,7 @@ public sealed partial class CalculatorPage : Page
             Padding = new Thickness(10, 7, 10, 7)
         };
         ToolTipService.SetToolTip(remove, "Remove payment");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, "Remove payment");
 
         Grid.SetColumn(dateBox, 0);
         Grid.SetColumn(amountBox, 1);
@@ -106,7 +123,7 @@ public sealed partial class CalculatorPage : Page
         grid.Children.Add(remove);
 
         var row = new PaymentEditors(dateBox, amountBox, grid);
-        remove.Click += (_, _) => { _payments.Remove(row); PaymentRows.Children.Remove(grid); Recalculate(); };
+        remove.Click += (_, _) => { _payments.Remove(row); PaymentRows.Children.Remove(grid); UiMotion.SyncNonEmptyVisibility(PaymentRows); Recalculate(); };
         dateBox.TextChanged += FormatDateInput;
         amountBox.BeforeTextChanging += FilterDecimalInput;
         dateBox.TextChanged += (_, _) => Recalculate();
@@ -114,6 +131,7 @@ public sealed partial class CalculatorPage : Page
 
         _payments.Add(row);
         PaymentRows.Children.Add(grid);
+        UiMotion.SyncNonEmptyVisibility(PaymentRows);
     }
 
     private void AddBill(string number = "", string date = "", string amount = "")
@@ -133,6 +151,7 @@ public sealed partial class CalculatorPage : Page
             Padding = new Thickness(10, 7, 10, 7)
         };
         ToolTipService.SetToolTip(remove, "Remove bill");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, "Remove bill");
 
         Grid.SetColumn(numberBox, 0);
         Grid.SetColumn(dateBox, 1);
@@ -144,7 +163,7 @@ public sealed partial class CalculatorPage : Page
         grid.Children.Add(remove);
 
         var row = new BillEditors(numberBox, dateBox, amountBox, grid);
-        remove.Click += (_, _) => { _bills.Remove(row); InvoiceRows.Children.Remove(grid); Recalculate(); };
+        remove.Click += (_, _) => { _bills.Remove(row); InvoiceRows.Children.Remove(grid); UiMotion.SyncNonEmptyVisibility(InvoiceRows); Recalculate(); };
         numberBox.TextChanged += (_, _) => Recalculate();
         dateBox.TextChanged += FormatDateInput;
         amountBox.BeforeTextChanging += FilterDecimalInput;
@@ -153,6 +172,7 @@ public sealed partial class CalculatorPage : Page
 
         _bills.Add(row);
         InvoiceRows.Children.Add(grid);
+        UiMotion.SyncNonEmptyVisibility(InvoiceRows);
     }
 
     private void FilterIntegerInput(TextBox sender, TextBoxBeforeTextChangingEventArgs args)
@@ -190,7 +210,7 @@ public sealed partial class CalculatorPage : Page
 
     private CalculationInput ReadInput()
     {
-        var multi = ModeBox.SelectedIndex == 1;
+        var multi = _isMultiMode;
         var payments = _payments
             .Where(p => !string.IsNullOrWhiteSpace(p.Date.Text) || !string.IsNullOrWhiteSpace(p.Amount.Text))
             .Select(p => new PaymentInput(Format.ParseDate(p.Date.Text), Format.ParseMoney(p.Amount.Text, "payment amount")))
@@ -221,7 +241,7 @@ public sealed partial class CalculatorPage : Page
         if (!hasPayment || string.IsNullOrWhiteSpace(GraceBox.Text) || string.IsNullOrWhiteSpace(RateBox.Text))
             return false;
 
-        if (ModeBox.SelectedIndex == 1)
+        if (_isMultiMode)
             return _bills.Any(b => !string.IsNullOrWhiteSpace(b.Number.Text) && !string.IsNullOrWhiteSpace(b.Date.Text) && !string.IsNullOrWhiteSpace(b.Amount.Text));
 
         return !string.IsNullOrWhiteSpace(AmountBox.Text) && !string.IsNullOrWhiteSpace(BillDateBox.Text);
@@ -246,11 +266,12 @@ public sealed partial class CalculatorPage : Page
         MetricNetRound.Text = "—";
         MetricNet.Text = "₹0.00";
         BreakdownRows.Children.Clear();
+        UiMotion.SyncNonEmptyVisibility(BreakdownRows);
     }
 
     private void Recalculate()
     {
-        if (_loading || PaymentRows is null || ModeBox is null) return;
+        if (_loading || PaymentRows is null || SingleModeButton is null) return;
         if (!HasMinimumInputsForLiveCalculation())
         {
             ResetSummaryMetrics();
@@ -331,6 +352,7 @@ public sealed partial class CalculatorPage : Page
             border.Child = grid;
             BreakdownRows.Children.Add(border);
         }
+        UiMotion.SyncNonEmptyVisibility(BreakdownRows);
     }
 
     private void ShowStatus(string message, InfoBarSeverity severity)
@@ -347,7 +369,7 @@ public sealed partial class CalculatorPage : Page
     {
         var fields = new Dictionary<string, string>
         {
-            ["mode"] = ModeBox.SelectedIndex == 1 ? "multi" : "single",
+            ["mode"] = _isMultiMode ? "multi" : "single",
             ["amount"] = AmountBox.Text,
             ["gst"] = GstBox.Text,
             ["bill"] = BillDateBox.Text,
@@ -376,7 +398,8 @@ public sealed partial class CalculatorPage : Page
     {
         _loading = true;
         var f = snapshot.Fields;
-        ModeBox.SelectedIndex = f.GetValueOrDefault("mode") == "multi" ? 1 : 0;
+        _isMultiMode = f.GetValueOrDefault("mode") == "multi";
+        UpdateSegmentedVisuals();
         AmountBox.Text = f.GetValueOrDefault("amount", "");
         GstBox.Text = f.GetValueOrDefault("gst", "5");
         BillDateBox.Text = f.GetValueOrDefault("bill", "");
@@ -394,8 +417,10 @@ public sealed partial class CalculatorPage : Page
 
         PaymentRows.Children.Clear();
         _payments.Clear();
+        UiMotion.SyncNonEmptyVisibility(PaymentRows);
         InvoiceRows.Children.Clear();
         _bills.Clear();
+        UiMotion.SyncNonEmptyVisibility(InvoiceRows);
 
         foreach (var bill in snapshot.Bills)
             AddBill(bill.ElementAtOrDefault(0) ?? "", bill.ElementAtOrDefault(1) ?? "", bill.ElementAtOrDefault(2) ?? "");
@@ -411,8 +436,8 @@ public sealed partial class CalculatorPage : Page
 
     private void ApplyModeVisibility()
     {
-        var isMulti = ModeBox.SelectedIndex == 1;
-        MultiSection.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
+        var isMulti = _isMultiMode;
+        UiMotion.ExpandElement(MultiSection, isMulti);
         ImportLedgerButton.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
         AmountBox.Visibility = BillDateBox.Visibility = InvoiceNumberBox.Visibility = isMulti ? Visibility.Collapsed : Visibility.Visible;
 
@@ -490,7 +515,7 @@ public sealed partial class CalculatorPage : Page
             if (_calculation is null)
                 throw new InvalidOperationException("Complete valid bill and payment details first.");
             if (string.IsNullOrWhiteSpace(BuyerBox.Text) || string.IsNullOrWhiteSpace(NoteDateBox.Text) ||
-                (ModeBox.SelectedIndex == 0 && string.IsNullOrWhiteSpace(InvoiceNumberBox.Text)))
+                (!_isMultiMode && string.IsNullOrWhiteSpace(InvoiceNumberBox.Text)))
                 throw new InvalidOperationException("Complete buyer name, debit note date, and invoice reference.");
 
             Format.ParseDate(NoteDateBox.Text);
@@ -602,11 +627,16 @@ public sealed partial class CalculatorPage : Page
         }
     }
 
-    private void ModeChanged(object sender, SelectionChangedEventArgs e)
+    private void SingleModeClicked(object sender, RoutedEventArgs e) => SetMode(false);
+    private void MultiModeClicked(object sender, RoutedEventArgs e) => SetMode(true);
+
+    private void SetMode(bool multi)
     {
-        if (MultiSection is null) return;
+        if (_isMultiMode == multi) return;
+        _isMultiMode = multi;
+        UpdateSegmentedVisuals();
         ApplyModeVisibility();
-        if (ModeBox.SelectedIndex == 1 && _bills.Count == 0)
+        if (_isMultiMode && _bills.Count == 0)
             AddBill();
         Recalculate();
     }

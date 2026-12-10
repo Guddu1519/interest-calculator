@@ -205,6 +205,7 @@ public sealed partial class SettingsPage : Page
         CompanyGstBox.Text = c.Gst;
         CompanyMobileBox.Text = c.Mobile;
         CompanyEmailBox.Text = c.Email;
+        PrintBankDetailsCheckBox.IsChecked = c.PrintBankDetails;
         _logoDraft = c.Logo;
         ShowLogo();
 
@@ -226,6 +227,7 @@ public sealed partial class SettingsPage : Page
         CompanyEmailBox.IsEnabled = editing;
         ChooseLogoButton.IsEnabled = editing;
         RemoveLogoButton.IsEnabled = editing;
+        PrintBankDetailsCheckBox.IsEnabled = editing;
 
         foreach (var b in _bankEditors)
         {
@@ -465,6 +467,7 @@ public sealed partial class SettingsPage : Page
                 Mobile = CompanyMobileBox.Text.Trim(),
                 Email = CompanyEmailBox.Text.Trim(),
                 Logo = _logoDraft,
+                PrintBankDetails = PrintBankDetailsCheckBox.IsChecked ?? true,
                 BankAccounts = banks
             });
             RefreshCompanyList();

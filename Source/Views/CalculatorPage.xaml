@@ -187,7 +187,24 @@
 
                                 <TextBox x:Name="BuyerGstBox" Grid.Row="1" Grid.Column="0" Header="Buyer GSTIN" CornerRadius="8"/>
                                 <TextBox x:Name="InvoiceNumberBox" Grid.Row="1" Grid.Column="1" Header="Original invoice number" CornerRadius="8"/>
-                                <TextBox x:Name="NoteNumberBox" Grid.Row="1" Grid.Column="2" Header="Debit note number" IsReadOnly="True" CornerRadius="8"/>
+                                <StackPanel x:Name="NoteNumberField" Grid.Row="1" Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="Debit note number"/>
+                                    <Grid ColumnSpacing="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0"
+                                                Background="{ThemeResource AppTintedFillBrush}"
+                                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                BorderThickness="1,1,0,1"
+                                                CornerRadius="8,0,0,8"
+                                                Padding="10,0">
+                                            <TextBlock Text="PDN/" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBox x:Name="NoteNumberBox" Grid.Column="1" InputScope="Number" CornerRadius="0,8,8,0"/>
+                                    </Grid>
+                                </StackPanel>
 
                                 <TextBox x:Name="NoteDateBox" Grid.Row="2" Grid.Column="0" Header="Debit note date" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
                                 <TextBox x:Name="RemarksBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Header="Remarks" CornerRadius="8"/>

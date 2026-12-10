@@ -54,7 +54,7 @@ public sealed partial class RegisterPage : Page
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(105) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(310) });
 
             var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var dateText = new TextBlock { Text = note.Date, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
@@ -71,8 +71,8 @@ public sealed partial class RegisterPage : Page
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delBtn, $"Delete {note.Number}");
 
             openBtn.Click += (_, _) => App.MainAppWindow.OpenCalculatorForNote(note.Id);
-            printBtn.Click += async (_, _) => await ReprintNoteAsync(note);
-            pdfBtn.Click += async (_, _) => await ExportNotePdfAsync(note);
+            printBtn.Click += async (_, _) => await ReprintNoteAsync(note, printBtn);
+            pdfBtn.Click += async (_, _) => await ExportNotePdfAsync(note, pdfBtn);
             delBtn.Click += (_, _) => DeleteNote(note.Id);
 
             actions.Children.Add(openBtn);
@@ -133,8 +133,11 @@ public sealed partial class RegisterPage : Page
         return new NoteSnapshot { Fields = fields, Bills = note.Data.Bills, Payments = note.Data.Payments };
     }
 
-    private async Task ReprintNoteAsync(NoteRecord note)
+    private async Task ReprintNoteAsync(NoteRecord note, Button printBtn)
     {
+        if (!printBtn.IsEnabled) return;
+        printBtn.IsEnabled = false;
+        printBtn.Content = "Opening...";
         try
         {
             var result = ComputeResultForNote(note);
@@ -146,10 +149,18 @@ public sealed partial class RegisterPage : Page
             RegisterStatusBar.Severity = InfoBarSeverity.Error;
             RegisterStatusBar.IsOpen = true;
         }
+        finally
+        {
+            printBtn.Content = "Print";
+            printBtn.IsEnabled = true;
+        }
     }
 
-    private async Task ExportNotePdfAsync(NoteRecord note)
+    private async Task ExportNotePdfAsync(NoteRecord note, Button pdfBtn)
     {
+        if (!pdfBtn.IsEnabled) return;
+        pdfBtn.IsEnabled = false;
+        pdfBtn.Content = "Saving...";
         try
         {
             var result = ComputeResultForNote(note);
@@ -159,7 +170,9 @@ public sealed partial class RegisterPage : Page
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
 
-            PdfRenderer.Create(file.Path, EnsureNoteNo(note), result, Store.Data.Company, true);
+            var snapshot = EnsureNoteNo(note);
+            var company = Store.Data.Company;
+            await Task.Run(() => PdfRenderer.Create(file.Path, snapshot, result, company, true));
             RegisterStatusBar.Message = $"Saved Party PDF for {note.Number}.";
             RegisterStatusBar.Severity = InfoBarSeverity.Success;
             RegisterStatusBar.IsOpen = true;
@@ -169,6 +182,11 @@ public sealed partial class RegisterPage : Page
             RegisterStatusBar.Message = "Could not save PDF: " + ex.Message;
             RegisterStatusBar.Severity = InfoBarSeverity.Error;
             RegisterStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            pdfBtn.Content = "Party PDF";
+            pdfBtn.IsEnabled = true;
         }
     }
 

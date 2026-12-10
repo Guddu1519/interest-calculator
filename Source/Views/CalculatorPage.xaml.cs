@@ -40,10 +40,17 @@ public sealed partial class CalculatorPage : Page
 
         BillDateBox.TextChanged += FormatDateInput;
         NoteDateBox.TextChanged += FormatDateInput;
+        NoteNumberBox.TextChanged += (_, _) =>
+        {
+            if (_loading) return;
+            var num = string.IsNullOrWhiteSpace(NoteNumberBox.Text) ? (_activeId ?? Store.NextAvailableNumber()).ToString() : NoteNumberBox.Text.Trim();
+            ActivePdnBadge.Text = _activeId is null ? $"New · PDN/{num}" : $"Editing PDN/{num}";
+        };
         AmountBox.BeforeTextChanging += FilterDecimalInput;
         GstBox.BeforeTextChanging += FilterDecimalInput;
         RateBox.BeforeTextChanging += FilterDecimalInput;
         GraceBox.BeforeTextChanging += FilterIntegerInput;
+        NoteNumberBox.BeforeTextChanging += FilterIntegerInput;
         BasisBox.SelectionChanged += (_, _) => Recalculate();
         TaxBox.SelectionChanged += (_, _) => Recalculate();
 
@@ -86,11 +93,14 @@ public sealed partial class CalculatorPage : Page
         }
     }
 
-    private void UpdateNoteNumber()
+    private void UpdateNoteNumber(bool preserveCustom = false)
     {
-        var number = $"PDN/{_activeId ?? Store.NextAvailableNumber()}";
-        NoteNumberBox.Text = number;
-        ActivePdnBadge.Text = _activeId is null ? $"New · {number}" : $"Editing {number}";
+        var autoNum = (_activeId ?? Store.NextAvailableNumber()).ToString();
+        var num = preserveCustom && !string.IsNullOrWhiteSpace(NoteNumberBox.Text)
+            ? NoteNumberBox.Text.Trim()
+            : autoNum;
+        NoteNumberBox.Text = num;
+        ActivePdnBadge.Text = _activeId is null ? $"New · PDN/{num}" : $"Editing PDN/{num}";
         var companyName = Store.Data.Company.Name?.Trim() ?? "";
         ActiveCompanyLabel.Text = companyName;
         ActiveCompanyBadge.Visibility = companyName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -382,7 +392,7 @@ public sealed partial class CalculatorPage : Page
             ["buyerCityState"] = BuyerCityBox.Text,
             ["buyerGST"] = BuyerGstBox.Text,
             ["invoice"] = InvoiceNumberBox.Text,
-            ["noteNo"] = NoteNumberBox.Text,
+            ["noteNo"] = $"PDN/{(string.IsNullOrWhiteSpace(NoteNumberBox.Text) ? (_activeId ?? Store.NextAvailableNumber()).ToString() : NoteNumberBox.Text.Trim())}",
             ["noteDate"] = NoteDateBox.Text,
             ["remarks"] = RemarksBox.Text
         };
@@ -412,6 +422,8 @@ public sealed partial class CalculatorPage : Page
         BuyerCityBox.Text = f.GetValueOrDefault("buyerCityState", "");
         BuyerGstBox.Text = f.GetValueOrDefault("buyerGST", "");
         InvoiceNumberBox.Text = f.GetValueOrDefault("invoice", "");
+        var rawNoteNo = f.GetValueOrDefault("noteNo", "").Trim();
+        NoteNumberBox.Text = rawNoteNo.StartsWith("PDN/", StringComparison.OrdinalIgnoreCase) ? rawNoteNo[4..] : rawNoteNo;
         NoteDateBox.Text = f.GetValueOrDefault("noteDate", "");
         RemarksBox.Text = f.GetValueOrDefault("remarks", "");
 
@@ -452,7 +464,7 @@ public sealed partial class CalculatorPage : Page
             Grid.SetRow(AsOfBox, 1); Grid.SetColumn(AsOfBox, 2);
 
             // Compact grid for Debit Note & Party Details without InvoiceNumberBox gap
-            Grid.SetRow(NoteNumberBox, 1); Grid.SetColumn(NoteNumberBox, 1);
+            Grid.SetRow(NoteNumberField, 1); Grid.SetColumn(NoteNumberField, 1);
             Grid.SetRow(NoteDateBox, 1); Grid.SetColumn(NoteDateBox, 2);
             Grid.SetRow(RemarksBox, 2); Grid.SetColumn(RemarksBox, 0); Grid.SetColumnSpan(RemarksBox, 3);
         }
@@ -467,7 +479,7 @@ public sealed partial class CalculatorPage : Page
             Grid.SetRow(BasisBox, 2); Grid.SetColumn(BasisBox, 0);
             Grid.SetRow(TaxBox, 2); Grid.SetColumn(TaxBox, 1);
 
-            Grid.SetRow(NoteNumberBox, 1); Grid.SetColumn(NoteNumberBox, 2);
+            Grid.SetRow(NoteNumberField, 1); Grid.SetColumn(NoteNumberField, 2);
             Grid.SetRow(NoteDateBox, 2); Grid.SetColumn(NoteDateBox, 0);
             Grid.SetRow(RemarksBox, 2); Grid.SetColumn(RemarksBox, 1); Grid.SetColumnSpan(RemarksBox, 2);
         }
@@ -483,7 +495,7 @@ public sealed partial class CalculatorPage : Page
         if (note is null) return;
         _activeId = id;
         RestoreSnapshot(note.Data);
-        UpdateNoteNumber();
+        UpdateNoteNumber(preserveCustom: true);
         SaveButton.Visibility = Visibility.Visible;
         PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
         ShowStatus($"Loaded {note.Number} for editing.", InfoBarSeverity.Informational);
@@ -519,11 +531,15 @@ public sealed partial class CalculatorPage : Page
                 throw new InvalidOperationException("Complete buyer name, debit note date, and invoice reference.");
 
             Format.ParseDate(NoteDateBox.Text);
-            var note = Store.SaveNote(_activeId, Snapshot(), _calculation.NetPayable);
+            if (string.IsNullOrWhiteSpace(NoteNumberBox.Text))
+                NoteNumberBox.Text = (_activeId ?? Store.NextAvailableNumber()).ToString();
+            if (!int.TryParse(NoteNumberBox.Text.Trim(), out var desiredId) || desiredId <= 0)
+                throw new InvalidOperationException("Enter a valid numeric debit note number (1, 2, 3...).");
+            var note = Store.SaveNote(_activeId, Snapshot(), _calculation.NetPayable, desiredId);
             _activeId = note.Id;
-            UpdateNoteNumber();
-            ShowStatus($"PDN/{note.Id} saved.", InfoBarSeverity.Success);
-            await UiMotion.PulseConfirmAsync(SaveButton, $"PDN/{note.Id} Saved");
+            UpdateNoteNumber(preserveCustom: true);
+            ShowStatus($"{note.Number} saved.", InfoBarSeverity.Success);
+            await UiMotion.PulseConfirmAsync(SaveButton, $"{note.Number} Saved");
             SaveButton.Visibility = Visibility.Collapsed;
             PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
         }
@@ -535,6 +551,9 @@ public sealed partial class CalculatorPage : Page
 
     private async void PrintClicked(object sender, RoutedEventArgs e)
     {
+        if (!PrintButton.IsEnabled) return;
+        PrintButton.IsEnabled = false;
+        PrintButton.Content = "Preparing Print...";
         try
         {
             Recalculate();
@@ -546,10 +565,22 @@ public sealed partial class CalculatorPage : Page
         {
             ShowStatus("Could not print: " + error.Message, InfoBarSeverity.Error);
         }
+        finally
+        {
+            PrintButton.Content = "Print Both Copies";
+            PrintButton.IsEnabled = true;
+        }
     }
 
     private async void PdfClicked(object sender, RoutedEventArgs e)
     {
+        var btn = sender as Button;
+        if (btn is { IsEnabled: false }) return;
+        if (btn is not null)
+        {
+            btn.IsEnabled = false;
+            btn.Content = "Saving PDF...";
+        }
         try
         {
             Recalculate();
@@ -562,12 +593,23 @@ public sealed partial class CalculatorPage : Page
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
 
-            PdfRenderer.Create(file.Path, Snapshot(), _calculation, Store.Data.Company, true);
+            var snapshot = Snapshot();
+            var calc = _calculation;
+            var company = Store.Data.Company;
+            await Task.Run(() => PdfRenderer.Create(file.Path, snapshot, calc, company, true));
             ShowStatus("Party PDF saved.", InfoBarSeverity.Success);
         }
         catch (Exception error)
         {
             ShowStatus("Could not save PDF: " + error.Message, InfoBarSeverity.Error);
+        }
+        finally
+        {
+            if (btn is not null)
+            {
+                btn.Content = "Save Party PDF";
+                btn.IsEnabled = true;
+            }
         }
     }
 

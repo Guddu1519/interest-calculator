@@ -160,18 +160,27 @@ public sealed class DataStore
 
     public int NextAvailableNumber()
     {
-        var used = Data.Register.Notes.Select(note => note.Id).ToHashSet();
-        var number = 1;
-        while (used.Contains(number)) number++;
-        return number;
+        var maxExisting = Data.Register.Notes.Select(note => note.Id)
+            .Concat(Data.Register.Deleted.Select(deleted => deleted.Id))
+            .DefaultIfEmpty(0)
+            .Max();
+        return Math.Max(Data.Register.Next, maxExisting + 1);
     }
 
-    public NoteRecord SaveNote(int? existingId, NoteSnapshot snapshot, decimal total)
+    public NoteRecord SaveNote(int? existingId, NoteSnapshot snapshot, decimal total, int? desiredId = null)
     {
-        var id = existingId ?? NextAvailableNumber();
-        if (existingId is not null && !Data.Register.Notes.Any(n => n.Id == id))
+        var id = desiredId ?? existingId ?? NextAvailableNumber();
+        if (id <= 0)
+            throw new InvalidOperationException("Debit note number must be 1 or greater.");
+        if (existingId is not null && !Data.Register.Notes.Any(n => n.Id == existingId.Value))
             throw new InvalidOperationException("This PDN has been deleted. Start a new PDN.");
+        var targetNumber = $"PDN/{id}";
+        if (Data.Register.Notes.Any(n => n.Id != existingId && (n.Id == id || string.Equals(n.Number, targetNumber, StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidOperationException($"{targetNumber} already exists.");
+
         var note = new NoteRecord { Id = id, Data = snapshot, Total = total };
+        if (existingId is not null)
+            Data.Register.Notes.RemoveAll(n => n.Id == existingId.Value);
         Data.Register.Notes.RemoveAll(n => n.Id == id);
         Data.Register.Notes.Add(note);
         Data.Register.Next = Math.Max(Data.Register.Next, id + 1);

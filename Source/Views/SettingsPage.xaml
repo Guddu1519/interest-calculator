@@ -118,6 +118,7 @@
                                 <Button x:Name="AddBankButton" Content="+ Add Bank Account" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Click="AddBankAccountClicked" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <StackPanel x:Name="BankAccountRows" Spacing="8" Visibility="Collapsed"/>
+                            <CheckBox x:Name="PrintBankDetailsCheckBox" Content="Print bank details on debit note &amp; Party PDF" IsChecked="True"/>
 
                             <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
                                 <Button x:Name="EditCompanyButton" Content="Edit Company Settings" Click="EditCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="240"/>

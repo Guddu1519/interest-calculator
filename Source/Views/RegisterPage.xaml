@@ -82,7 +82,7 @@
                                     <ColumnDefinition Width="105"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="280"/>
+                                    <ColumnDefinition Width="310"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="PDN #" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}"/>
                                 <TextBlock Grid.Column="1" Text="DATE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}"/>

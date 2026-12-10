@@ -67,7 +67,10 @@ public static class PdfRenderer
     {
         var payments = note.Payments.Where(p => p.Count >= 2 && p[0].Length > 0).ToList();
         var isMulti = F(note.Fields, "mode") == "multi";
-        var multiFitsOnePage = isMulti && (result.Bills.Count + payments.Count <= 14);
+        var bankPenalty = (company.PrintBankDetails && company.BankAccounts is { Count: > 0 })
+            ? Math.Min(3, company.BankAccounts.Count) + 1
+            : 0;
+        var multiFitsOnePage = isMulti && (result.Bills.Count + payments.Count + bankPenalty <= 15);
         var totalPages = 1;
         if ((!isMulti && payments.Count > 16) || (isMulti && !multiFitsOnePage))
         {
@@ -253,23 +256,22 @@ public static class PdfRenderer
                 Left, y, Right - Left, Normal, 12.5) + 6;
         }
 
-        if (company.BankAccounts is { Count: > 0 })
+        if (company.PrintBankDetails && company.BankAccounts is { Count: > 0 })
         {
             var boxH = 14 + company.BankAccounts.Take(3).Count() * 14;
-            g.DrawRectangle(LightRule, Left, y, Right - Left, boxH);
-            g.DrawString("BANK DETAILS FOR PAYMENT", SmallBold, Muted, Left + 6, y + 11);
+            g.DrawString("BANK DETAILS FOR PAYMENT", SmallBold, Muted, Left, y + 11);
             var by = y + 23;
             foreach (var b in company.BankAccounts.Take(3))
             {
-                var textX = Left + 6;
+                var textX = Left;
                 if (IndianBanks.HasLogo(b.BankName))
                 {
                     try
                     {
                         using var ms = new MemoryStream(IndianBanks.CreateLogoPngBytes(b.BankName, 32));
                         using var img = XImage.FromStream(ms);
-                        g.DrawImage(img, Left + 6, by - 9, 10, 10);
-                        textX = Left + 20;
+                        g.DrawImage(img, Left, by - 9, 10, 10);
+                        textX = Left + 14;
                     }
                     catch { }
                 }

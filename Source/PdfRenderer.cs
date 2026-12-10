@@ -83,6 +83,7 @@ public static class PdfRenderer
         var page = pdf.AddPage();
         page.Size = PdfSharp.PageSize.A4;
         using var g = XGraphics.FromPdfPage(page);
+        DrawPunchMark(g, page);
 
         DrawHeader(g, company, $"{copy} — 1/{totalPages}", "INTEREST DEBIT NOTE", 22, out var y);
 
@@ -167,9 +168,11 @@ public static class PdfRenderer
         DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest before GST", result.InterestBeforeGst, false);
         DrawTableRow(g, rightX, rightW, ref rightTableY, $"GST @ {gstRateLabel}%", result.GstOnInterest, false);
         DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest round off", result.InterestRoundOff, false);
-        DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest including GST", result.InterestIncludingGst, false);
         if (result.InterestReceived > 0)
+        {
+            DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest including GST", result.InterestIncludingGst, false);
             DrawTableRow(g, rightX, rightW, ref rightTableY, "Less interest received", result.InterestReceived, false);
+        }
         DrawTableRow(g, rightX, rightW, ref rightTableY, "Interest due", result.InterestDue, true, result.NetRoundOff == 0);
         if (!isMulti && result.ExcessCredit > 0)
             DrawTableRow(g, rightX, rightW, ref rightTableY, "Excess credit", result.ExcessCredit, false);
@@ -258,9 +261,9 @@ public static class PdfRenderer
 
         if (company.PrintBankDetails && company.BankAccounts is { Count: > 0 })
         {
-            var boxH = 14 + company.BankAccounts.Take(3).Count() * 14;
-            g.DrawString("BANK DETAILS FOR PAYMENT", SmallBold, Muted, Left, y + 11);
-            var by = y + 23;
+            var boxH = 18 + company.BankAccounts.Take(3).Count() * 17;
+            g.DrawString("BANK DETAILS FOR PAYMENT", Bold, Muted, Left, y + 12);
+            var by = y + 27;
             foreach (var b in company.BankAccounts.Take(3))
             {
                 var textX = Left;
@@ -270,13 +273,13 @@ public static class PdfRenderer
                     {
                         using var ms = new MemoryStream(IndianBanks.CreateLogoPngBytes(b.BankName, 32));
                         using var img = XImage.FromStream(ms);
-                        g.DrawImage(img, Left, by - 9, 10, 10);
-                        textX = Left + 14;
+                        g.DrawImage(img, Left, by - 10, 12, 12);
+                        textX = Left + 16;
                     }
                     catch { }
                 }
-                g.DrawString($"{b.BankName}  |  A/C: {b.AccountNumber}  |  IFSC: {b.IfscCode}", SmallBold, Ink, textX, by);
-                by += 14;
+                g.DrawString($"{b.BankName}  |  A/C: {b.AccountNumber}  |  IFSC: {b.IfscCode}", Bold, Ink, textX, by);
+                by += 17;
             }
             y += boxH + 8;
         }
@@ -327,6 +330,17 @@ public static class PdfRenderer
         g.DrawLine(thickBottom ? Rule : LightRule, x, y, x + width, y);
     }
 
+    private static void DrawPunchMark(XGraphics g, PdfPage page)
+    {
+        var cy = page.Height.Point / 2.0;
+        g.DrawPolygon(new XPen(XColor.FromArgb(67, 84, 106), 0.5), Muted, new[]
+        {
+            new XPoint(10.0, cy - 3.2),
+            new XPoint(3.0, cy),
+            new XPoint(10.0, cy + 3.2)
+        }, XFillMode.Winding);
+    }
+
     private static void DrawContinuationPages(PdfDocument pdf, CompanyData company, string copy, int totalPages, List<List<string>> payments, List<BillResult> bills, CalculationResult result)
     {
         var paymentIndex = 0;
@@ -337,6 +351,7 @@ public static class PdfRenderer
             var page = pdf.AddPage();
             page.Size = PdfSharp.PageSize.A4;
             using var g = XGraphics.FromPdfPage(page);
+            DrawPunchMark(g, page);
             DrawHeader(g, company, $"{copy} — {pageNumber++}/{totalPages}", "INTEREST DEBIT NOTE — CONTINUATION", 22, out var y);
 
             if (billIndex < bills.Count)

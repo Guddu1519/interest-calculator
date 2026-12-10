@@ -283,6 +283,7 @@ public sealed class PrintService
 
                     using (var g = Graphics.FromHdc(pd.hDC))
                     {
+                        g.PageUnit = GraphicsUnit.Pixel;
                         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                         g.SmoothingMode = SmoothingMode.HighQuality;
                         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -294,7 +295,7 @@ public sealed class PrintService
                         var drawX = (printableW - drawW) / 2f;
                         var drawY = (printableH - drawH) / 2f;
 
-                        g.DrawImage(bmp, drawX, drawY, drawW, drawH);
+                        g.DrawImage(bmp, new RectangleF(drawX, drawY, drawW, drawH), new RectangleF(0, 0, bmp.Width, bmp.Height), GraphicsUnit.Pixel);
                     }
 
                     EndPage(pd.hDC);

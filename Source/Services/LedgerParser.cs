@@ -36,12 +36,35 @@ public static class LedgerParser
                     throw new ArgumentException($"Invalid bill on row {i + 1}.");
                 bills.Add(new BillInput(number, ledgerDate, amount));
             }
-            else if (type is "BB" or "BC")
+            else if (type == "BB")
             {
                 var amount = ParseAmount(tail.ElementAtOrDefault(1));
                 if (amount <= 0)
                     throw new ArgumentException($"Invalid credit on row {i + 1}.");
                 payments.Add(new PaymentInput(ledgerDate, amount));
+            }
+            else if (type == "BC")
+            {
+                var creditText = tail.ElementAtOrDefault(1) ?? "";
+                var debitText = tail.ElementAtOrDefault(0) ?? "";
+                if (!string.IsNullOrWhiteSpace(creditText))
+                {
+                    var creditAmt = ParseAmount(creditText);
+                    if (creditAmt <= 0)
+                        throw new ArgumentException($"Invalid credit on row {i + 1}.");
+                    payments.Add(new PaymentInput(ledgerDate, creditAmt));
+                }
+                else if (!string.IsNullOrWhiteSpace(debitText))
+                {
+                    // Debit BC rows (e.g. "Interest Receivable") are interest postings, not sales bills or payments.
+                    var debitAmt = ParseAmount(debitText);
+                    if (debitAmt <= 0)
+                        throw new ArgumentException($"Invalid debit on row {i + 1}.");
+                }
+                else
+                {
+                    throw new ArgumentException($"Invalid BC entry on row {i + 1}.");
+                }
             }
             else
             {

@@ -450,7 +450,7 @@ public sealed partial class CalculatorPage : Page
     {
         var isMulti = _isMultiMode;
         UiMotion.ExpandElement(MultiSection, isMulti);
-        ImportLedgerButton.Visibility = isMulti ? Visibility.Visible : Visibility.Collapsed;
+        ImportLedgerButton.Visibility = Visibility.Visible;
         AmountBox.Visibility = BillDateBox.Visibility = InvoiceNumberBox.Visibility = isMulti ? Visibility.Collapsed : Visibility.Visible;
 
         if (isMulti)
@@ -653,10 +653,28 @@ public sealed partial class CalculatorPage : Page
             PaymentRows.Children.Clear();
             _payments.Clear();
 
-            foreach (var bill in parsed.Bills)
-                AddBill(bill.Number, Format.Date(bill.Date), bill.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (!_isMultiMode && parsed.Bills.Count == 1)
+            {
+                var bill = parsed.Bills[0];
+                AmountBox.Text = bill.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                BillDateBox.Text = Format.Date(bill.Date);
+                InvoiceNumberBox.Text = bill.Number;
+            }
+            else
+            {
+                if (!_isMultiMode && parsed.Bills.Count > 1)
+                {
+                    _isMultiMode = true;
+                    UpdateSegmentedVisuals();
+                }
+                foreach (var bill in parsed.Bills)
+                    AddBill(bill.Number, Format.Date(bill.Date), bill.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
             foreach (var payment in parsed.Payments)
                 AddPayment(Format.Date(payment.Date), payment.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+            UiMotion.SyncNonEmptyVisibility(InvoiceRows);
+            UiMotion.SyncNonEmptyVisibility(PaymentRows);
 
             _loading = false;
             Recalculate();

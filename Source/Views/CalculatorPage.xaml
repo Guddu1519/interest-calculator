@@ -68,7 +68,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Button x:Name="ImportLedgerButton" Content="Import Ledger" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="OpenLedgerImport_Click" Visibility="Collapsed"/>
+                    <Button x:Name="ImportLedgerButton" Content="Import Ledger" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="OpenLedgerImport_Click"/>
                     <Button x:Name="CancelEditButton" Content="Cancel Edit" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="CancelEditClicked" Visibility="Collapsed"/>
                     <Button Content="Clear All" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="ClearAllClicked"/>
                     <Button Content="New PDN" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="NewClicked"/>

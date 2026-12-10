@@ -103,8 +103,8 @@
                             </Grid>
                             <TextBox x:Name="CompanyEmailBox" Header="Company email address(es)" CornerRadius="8"/>
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <Button Content="Choose Logo" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseLogoClicked"/>
-                                <Button Content="Remove Logo" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveLogoClicked"/>
+                                <Button x:Name="ChooseLogoButton" Content="Choose Logo" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseLogoClicked"/>
+                                <Button x:Name="RemoveLogoButton" Content="Remove Logo" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveLogoClicked"/>
                             </StackPanel>
                             <Image x:Name="CompanyLogoPreview" Width="130" Height="56" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
 
@@ -119,7 +119,11 @@
                             </Grid>
                             <StackPanel x:Name="BankAccountRows" Spacing="8" Visibility="Collapsed"/>
 
-                            <Button x:Name="SaveCompanyButton" Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="240" HorizontalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                                <Button x:Name="EditCompanyButton" Content="Edit Company Settings" Click="EditCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="240"/>
+                                <Button x:Name="SaveCompanyButton" Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="220" Visibility="Collapsed"/>
+                                <Button x:Name="CancelCompanyEditButton" Content="Cancel" Click="CancelCompanyEditClicked" Style="{StaticResource ApplePillButtonStyle}" MinHeight="42" Padding="20,10" Visibility="Collapsed"/>
+                            </StackPanel>
                             <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>

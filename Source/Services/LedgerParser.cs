@@ -15,7 +15,7 @@ public static class LedgerParser
         for (var i = 0; i < lines.Length; i++)
         {
             var cells = lines[i].Split('\t').Select(c => c.Trim()).ToArray();
-            if (cells.Length < 5 || cells.All(string.IsNullOrEmpty) || cells[0].Equals("Date", StringComparison.OrdinalIgnoreCase))
+            if (cells.Length < 5 || string.IsNullOrEmpty(cells[0]) || cells[0].Equals("Date", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var dateText = cells[0].Replace('/', '-');
@@ -36,7 +36,7 @@ public static class LedgerParser
                     throw new ArgumentException($"Invalid bill on row {i + 1}.");
                 bills.Add(new BillInput(number, ledgerDate, amount));
             }
-            else if (type == "BB")
+            else if (type is "BB" or "BC")
             {
                 var amount = ParseAmount(tail.ElementAtOrDefault(1));
                 if (amount <= 0)

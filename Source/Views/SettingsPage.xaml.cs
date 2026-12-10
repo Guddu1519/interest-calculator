@@ -15,10 +15,11 @@ namespace InterestCalculatorNative;
 
 public sealed partial class SettingsPage : Page
 {
-    private sealed record BankEditors(ComboBox BankBox, Microsoft.UI.Xaml.Controls.Image LogoPreview, TextBox CustomNameBox, TextBox AccountBox, TextBox IfscBox, Border Container);
+    private sealed record BankEditors(ComboBox BankBox, Microsoft.UI.Xaml.Controls.Image LogoPreview, TextBox CustomNameBox, TextBox AccountBox, TextBox IfscBox, Button RemoveButton, Border Container);
     private readonly List<BankEditors> _bankEditors = [];
     private string _logoDraft = "";
     private bool _loadingCompanies;
+    private bool _isEditingCompany;
 
     private DataStore Store => App.Store ?? throw new InvalidOperationException("DataStore is not initialized.");
 
@@ -84,6 +85,7 @@ public sealed partial class SettingsPage : Page
         var created = Store.AddCompany(name);
         RefreshCompanyList();
         ShowCompany();
+        SetCompanyEditMode(true);
         RenderDeleted();
         CompanyStatusBar.Message = $"Created and switched to {created.DisplayName}. Fill in its details and click Save Company Settings.";
         CompanyStatusBar.Severity = InfoBarSeverity.Success;
@@ -210,19 +212,57 @@ public sealed partial class SettingsPage : Page
         foreach (var bank in c.BankAccounts.Take(3))
             AddBankRow(bank.BankName, bank.AccountNumber, bank.IfscCode);
         UiMotion.SyncNonEmptyVisibility(BankAccountRows);
+        SetCompanyEditMode(false);
+    }
+
+    private void SetCompanyEditMode(bool editing)
+    {
+        _isEditingCompany = editing;
+        CompanyNameBox.IsEnabled = editing;
+        CompanyAddressBox.IsEnabled = editing;
+        CompanyGstBox.IsEnabled = editing;
+        CompanyMobileBox.IsEnabled = editing;
+        CompanyEmailBox.IsEnabled = editing;
+        ChooseLogoButton.IsEnabled = editing;
+        RemoveLogoButton.IsEnabled = editing;
+
+        foreach (var b in _bankEditors)
+        {
+            b.BankBox.IsEnabled = editing;
+            b.CustomNameBox.IsEnabled = editing;
+            b.AccountBox.IsEnabled = editing;
+            b.IfscBox.IsEnabled = editing;
+            b.RemoveButton.IsEnabled = editing;
+        }
+
         UpdateAddBankButtonState();
+        EditCompanyButton.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        SaveCompanyButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        CancelCompanyEditButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void EditCompanyClicked(object sender, RoutedEventArgs e)
+    {
+        SetCompanyEditMode(true);
+        CompanyNameBox.Focus(FocusState.Programmatic);
+    }
+
+    private void CancelCompanyEditClicked(object sender, RoutedEventArgs e)
+    {
+        CompanyStatusBar.IsOpen = false;
+        ShowCompany();
     }
 
     private void UpdateAddBankButtonState()
     {
-        AddBankButton.IsEnabled = _bankEditors.Count < 3;
+        AddBankButton.IsEnabled = _isEditingCompany && _bankEditors.Count < 3;
     }
 
     private void AddBankAccountClicked(object sender, RoutedEventArgs e)
     {
-        if (_bankEditors.Count >= 3) return;
+        if (!_isEditingCompany || _bankEditors.Count >= 3) return;
         AddBankRow("State Bank of India", "", "");
-        UpdateAddBankButtonState();
+        SetCompanyEditMode(true);
     }
 
     private void AddBankRow(string bankName, string accountNumber, string ifscCode)
@@ -252,7 +292,7 @@ public sealed partial class SettingsPage : Page
 
         var bankBox = new ComboBox
         {
-            Header = "Indian Bank",
+            Header = "Select Bank",
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         foreach (var b in IndianBanks.All)
@@ -353,7 +393,7 @@ public sealed partial class SettingsPage : Page
         outerStack.Children.Add(customNameBox);
         border.Child = outerStack;
 
-        var editor = new BankEditors(bankBox, logo, customNameBox, accBox, ifscBox, border);
+        var editor = new BankEditors(bankBox, logo, customNameBox, accBox, ifscBox, removeBtn, border);
         removeBtn.Click += (_, _) =>
         {
             _bankEditors.Remove(editor);
@@ -432,6 +472,7 @@ public sealed partial class SettingsPage : Page
             CompanyStatusBar.IsOpen = true;
             UiMotion.RevealWithMask(CompanyStatusBar);
             await UiMotion.PulseConfirmAsync(SaveCompanyButton, "Saved");
+            SetCompanyEditMode(false);
         }
         catch (Exception error)
         {

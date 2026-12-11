@@ -5,6 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{ThemeResource AppGroupedBackgroundBrush}">
 
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked"/>
+        <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="PrintAccelerator_Invoked"/>
+        <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="NewAccelerator_Invoked"/>
+    </Page.KeyboardAccelerators>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -200,7 +206,7 @@
                                                 BorderThickness="1,1,0,1"
                                                 CornerRadius="8,0,0,8"
                                                 Padding="10,0">
-                                            <TextBlock Text="PDN/" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="NotePrefixLabel" Text="PDN/" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </Border>
                                         <TextBox x:Name="NoteNumberBox" Grid.Column="1" InputScope="Number" CornerRadius="0,8,8,0"/>
                                     </Grid>
@@ -276,6 +282,7 @@
                             <Button Grid.Column="0" Content="Save Party PDF" Click="PdfClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                             <Button Grid.Column="1" Content="New PDN" Click="NewClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                         </Grid>
+                        <Button x:Name="CopySummaryButton" Content="Copy WhatsApp / Email Summary" Click="CopySummaryClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                     </StackPanel>
 
                     <!-- Grouped Financial Breakdown -->

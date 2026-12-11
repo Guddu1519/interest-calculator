@@ -30,6 +30,112 @@ public static class PdfRenderer
         pdf.Save(path);
     }
 
+    public static void CreateBatch(string path, List<(NoteSnapshot Note, CalculationResult Result)> items, CompanyData company)
+    {
+        using var pdf = new PdfDocument();
+        pdf.Info.Title = $"Interest Debit Notes ({items.Count})";
+        foreach (var (note, result) in items)
+        {
+            foreach (var copy in new[] { "PARTY COPY", "OFFICE COPY" })
+                DrawCopy(pdf, note, result, company, copy);
+        }
+        pdf.Save(path);
+    }
+
+    public static void CreatePartyStatement(string path, string buyerName, List<NoteRecord> notes, CompanyData company)
+    {
+        using var pdf = new PdfDocument();
+        pdf.Info.Title = $"Party Statement - {buyerName}";
+        var ordered = notes.OrderBy(n => n.Id).ToList();
+        var totalBilled = ordered.Sum(n => n.Total);
+        var settledTotal = ordered.Where(n => n.IsSettled).Sum(n => n.Total);
+        var pendingTotal = totalBilled - settledTotal;
+
+        var page = pdf.AddPage();
+        page.Size = PdfSharp.PageSize.A4;
+        var g = XGraphics.FromPdfPage(page);
+        DrawPunchMark(g, page);
+        DrawHeader(g, company, "PARTY STATEMENT", "INTEREST DEBIT NOTE STATEMENT", 22, out var y);
+
+        var latestGst = ordered.Select(n => F(n.Data.Fields, "buyerGST")).FirstOrDefault(s => s.Length > 0) ?? "";
+        var latestCity = ordered.Select(n => F(n.Data.Fields, "buyerCityState")).FirstOrDefault(s => s.Length > 0) ?? "";
+
+        g.DrawString("M/S : " + buyerName, Bold, Ink, Left, y + 10);
+        g.DrawString($"Statement Date: {Format.Date(DateOnly.FromDateTime(DateTime.Now))}", Normal, Ink, new XRect(355, y, Right - 355, 13), XStringFormats.TopRight);
+        y += 14;
+        if (latestCity.Length > 0) { g.DrawString("City & State : " + latestCity, Normal, Ink, Left, y + 10); y += 13; }
+        if (latestGst.Length > 0) { g.DrawString("GSTIN : " + latestGst, Normal, Ink, Left, y + 10); y += 13; }
+        y += 6;
+
+        // Summary strip
+        g.DrawRectangle(TableHeadBg, Left, y, Right - Left, 26);
+        g.DrawString($"Total Notes: {ordered.Count}", Bold, Ink, Left + 8, y + 16);
+        g.DrawString($"Total Billed: {Format.Money(totalBilled)}", Bold, Ink, Left + 135, y + 16);
+        g.DrawString($"Settled: {Format.Money(settledTotal)}", Bold, Ink, Left + 295, y + 16);
+        g.DrawString($"Pending: {Format.Money(pendingTotal)}", Bold, Ink, new XRect(Left, y + 6, Right - Left - 8, 14), XStringFormats.TopRight);
+        y += 34;
+
+        // Table Header
+        var xs = new[] { Left, 118d, 195, 365, 470 };
+        void DrawStatementHead(XGraphics gx, ref double cy)
+        {
+            gx.DrawRectangle(TableHeadBg, Left, cy, Right - Left, 17);
+            gx.DrawString("VOUCHER NO.", SmallBold, Ink, xs[0] + 4, cy + 12);
+            gx.DrawString("DATE", SmallBold, Ink, xs[1] + 4, cy + 12);
+            gx.DrawString("INVOICE / MODE", SmallBold, Ink, xs[2] + 4, cy + 12);
+            gx.DrawString("NET PAYABLE", SmallBold, Ink, new XRect(xs[3], cy + 4, 98, 12), XStringFormats.TopRight);
+            gx.DrawString("STATUS", SmallBold, Ink, new XRect(xs[4], cy + 4, Right - xs[4] - 4, 12), XStringFormats.TopRight);
+            cy += 18;
+        }
+
+        DrawStatementHead(g, ref y);
+        foreach (var note in ordered)
+        {
+            if (y > 740)
+            {
+                g.DrawLine(LightRule, Left, 792, Right, 792);
+                g.DrawString("This is a computer-generated document.", Small, Muted, new XRect(Left, 796, Right - Left, 12), XStringFormats.TopCenter);
+                g.Dispose();
+                page = pdf.AddPage();
+                page.Size = PdfSharp.PageSize.A4;
+                g = XGraphics.FromPdfPage(page);
+                DrawPunchMark(g, page);
+                DrawHeader(g, company, "PARTY STATEMENT (CONT.)", "INTEREST DEBIT NOTE STATEMENT", 22, out y);
+                DrawStatementHead(g, ref y);
+            }
+
+            var invLabel = note.Data.Fields.GetValueOrDefault("mode") == "multi"
+                ? $"Multiple ({note.Data.Bills.Count} bills)"
+                : $"Inv: {F(note.Data.Fields, "invoice")}";
+            var statusLabel = note.IsSettled
+                ? (string.IsNullOrWhiteSpace(note.SettledDate) ? "Settled" : $"Settled ({note.SettledDate})")
+                : "Pending";
+
+            g.DrawString(note.Number, Bold, Ink, xs[0] + 4, y + 11);
+            g.DrawString(note.Date, Normal, Ink, xs[1] + 4, y + 11);
+            g.DrawString(invLabel, Normal, Ink, xs[2] + 4, y + 11);
+            g.DrawString(Format.Money(note.Total), Bold, Ink, new XRect(xs[3], y + 3, 98, 12), XStringFormats.TopRight);
+            g.DrawString(statusLabel, SmallBold, note.IsSettled ? Muted : Ink, new XRect(xs[4], y + 3, Right - xs[4] - 4, 12), XStringFormats.TopRight);
+            y += 16;
+            g.DrawLine(LightRule, Left, y, Right, y);
+        }
+
+        y += 10;
+        g.DrawRectangle(Rule, NetBg, Left, y, Right - Left, 34);
+        g.DrawString("Total Pending Balance: " + Format.Money(pendingTotal), NetFont, Ink, Left + 8, y + 22);
+        y += 44;
+
+        DrawBankDetails(g, company, ref y);
+
+        g.DrawString("For " + company.Name, SmallBold, Ink, new XRect(355, 724, Right - 355, 12), XStringFormats.TopRight);
+        DrawSignature(g, company, 724);
+        g.DrawString("Authorised Signatory", Small, Ink, new XRect(355, 770, Right - 355, 12), XStringFormats.TopRight);
+        g.DrawLine(LightRule, Left, 792, Right, 792);
+        g.DrawString("This is a computer-generated document.", Small, Muted, new XRect(Left, 796, Right - Left, 12), XStringFormats.TopCenter);
+        g.Dispose();
+        pdf.Save(path);
+    }
+
     private static string F(Dictionary<string, string> values, string key) => values.GetValueOrDefault(key, "").Trim();
 
     private static void DrawHeader(XGraphics g, CompanyData company, string copyLabel, string title, double yTop, out double yAfter)
@@ -112,6 +218,11 @@ public static class PdfRenderer
         {
             g.DrawString($"Calculated up to: {Format.Date(result.CalculatedUpTo)}", Normal, Ink, rightX, rightY + 10); rightY += 13;
             DrawGraceRateLine(g, rightX, rightY + 10, "", result.GraceDays, result.AnnualRatePercent); rightY += 13;
+        }
+        if (!string.IsNullOrWhiteSpace(company.HsnCode))
+        {
+            g.DrawString("HSN / SAC: " + company.HsnCode.Trim(), Normal, Ink, rightX, rightY + 10);
+            rightY += 13;
         }
 
         var colBottom = Math.Max(leftY, rightY);
@@ -259,36 +370,14 @@ public static class PdfRenderer
                 Left, y, Right - Left, Normal, 12.5) + 6;
         }
 
-        if (company.PrintBankDetails && company.BankAccounts is { Count: > 0 })
-        {
-            var boxH = 18 + company.BankAccounts.Take(3).Count() * 17;
-            g.DrawString("BANK DETAILS FOR PAYMENT", Bold, Muted, Left, y + 12);
-            var by = y + 27;
-            foreach (var b in company.BankAccounts.Take(3))
-            {
-                var textX = Left;
-                if (IndianBanks.HasLogo(b.BankName))
-                {
-                    try
-                    {
-                        using var ms = new MemoryStream(IndianBanks.CreateLogoPngBytes(b.BankName, 32));
-                        using var img = XImage.FromStream(ms);
-                        g.DrawImage(img, Left, by - 10, 12, 12);
-                        textX = Left + 16;
-                    }
-                    catch { }
-                }
-                g.DrawString($"{b.BankName}  |  A/C: {b.AccountNumber}  |  IFSC: {b.IfscCode}", Bold, Ink, textX, by);
-                by += 17;
-            }
-            y += boxH + 8;
-        }
+        DrawBankDetails(g, company, ref y);
 
-        var signatureY = Math.Max(720, y + 12);
-        if (signatureY > PageBottom - 62) signatureY = PageBottom - 62;
-        g.DrawString("Receiver's signature", Small, Ink, Left, signatureY + 42);
+        var signatureY = Math.Max(718, y + 12);
+        if (signatureY > PageBottom - 78) signatureY = PageBottom - 78;
+        g.DrawString("Receiver's signature", Small, Ink, Left, signatureY + 46);
         g.DrawString("For " + company.Name, SmallBold, Ink, new XRect(355, signatureY, Right - 355, 12), XStringFormats.TopRight);
-        g.DrawString("Authorised Signatory", Small, Ink, new XRect(355, signatureY + 42, Right - 355, 12), XStringFormats.TopRight);
+        DrawSignature(g, company, signatureY);
+        g.DrawString("Authorised Signatory", Small, Ink, new XRect(355, signatureY + 46, Right - 355, 12), XStringFormats.TopRight);
         g.DrawLine(LightRule, Left, 792, Right, 792);
         g.DrawString("This is a computer-generated document.", Small, Muted, new XRect(Left, 796, Right - Left, 12), XStringFormats.TopCenter);
 
@@ -432,5 +521,53 @@ public static class PdfRenderer
             y += lineHeight;
         }
         return y;
+    }
+
+    private static void DrawBankDetails(XGraphics g, CompanyData company, ref double y)
+    {
+        if (!company.PrintBankDetails || company.BankAccounts is not { Count: > 0 })
+            return;
+
+        var boxH = 18 + company.BankAccounts.Take(3).Count() * 17;
+        g.DrawString("BANK DETAILS FOR PAYMENT", Bold, Muted, Left, y + 12);
+        var by = y + 27;
+        foreach (var b in company.BankAccounts.Take(3))
+        {
+            var textX = Left;
+            if (IndianBanks.HasLogo(b.BankName))
+            {
+                try
+                {
+                    using var ms = new MemoryStream(IndianBanks.CreateLogoPngBytes(b.BankName, 32));
+                    using var img = XImage.FromStream(ms);
+                    g.DrawImage(img, Left, by - 10, 12, 12);
+                    textX = Left + 16;
+                }
+                catch { }
+            }
+            g.DrawString($"{b.BankName}  |  A/C: {b.AccountNumber}  |  IFSC: {b.IfscCode}", Bold, Ink, textX, by);
+            by += 17;
+        }
+        y += boxH + 8;
+    }
+
+    private static void DrawSignature(XGraphics g, CompanyData company, double signatureY)
+    {
+        if (string.IsNullOrWhiteSpace(company.SignatureImage)) return;
+        try
+        {
+            var comma = company.SignatureImage.IndexOf(',');
+            var bytes = Convert.FromBase64String(company.SignatureImage[(comma + 1)..]);
+            using var ms = new MemoryStream(bytes);
+            using var img = XImage.FromStream(ms);
+            const double maxW = 140;
+            const double maxH = 34;
+            var scale = Math.Min(maxW / img.PixelWidth, maxH / img.PixelHeight);
+            var w = img.PixelWidth * scale;
+            var h = img.PixelHeight * scale;
+            var x = Math.Min(Right - w, Right - 41 - w / 2.0);
+            g.DrawImage(img, x, signatureY + 11 + (maxH - h) / 2.0, w, h);
+        }
+        catch { }
     }
 }

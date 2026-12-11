@@ -19,6 +19,7 @@ public sealed partial class SettingsPage : Page
     private sealed record BankEditors(ComboBox BankBox, Microsoft.UI.Xaml.Controls.Image LogoPreview, TextBox CustomNameBox, TextBox AccountBox, TextBox IfscBox, Button RemoveButton, Border Container);
     private readonly List<BankEditors> _bankEditors = [];
     private string _logoDraft = "";
+    private string _signatureDraft = "";
     private bool _loadingCompanies;
     private bool _isEditingCompany;
 
@@ -205,9 +206,13 @@ public sealed partial class SettingsPage : Page
         CompanyGstBox.Text = c.Gst;
         CompanyMobileBox.Text = c.Mobile;
         CompanyEmailBox.Text = c.Email;
+        VoucherPrefixBox.Text = string.IsNullOrWhiteSpace(c.VoucherPrefix) ? "PDN/" : c.VoucherPrefix;
+        CompanyHsnBox.Text = c.HsnCode;
         PrintBankDetailsCheckBox.IsChecked = c.PrintBankDetails;
         _logoDraft = c.Logo;
-        ShowLogo();
+        _signatureDraft = c.SignatureImage;
+        ShowDataUrlPreview(_logoDraft, CompanyLogoPreview);
+        ShowDataUrlPreview(_signatureDraft, CompanySignaturePreview);
 
         BankAccountRows.Children.Clear();
         _bankEditors.Clear();
@@ -225,8 +230,12 @@ public sealed partial class SettingsPage : Page
         CompanyGstBox.IsEnabled = editing;
         CompanyMobileBox.IsEnabled = editing;
         CompanyEmailBox.IsEnabled = editing;
+        VoucherPrefixBox.IsEnabled = editing;
+        CompanyHsnBox.IsEnabled = editing;
         ChooseLogoButton.IsEnabled = editing;
         RemoveLogoButton.IsEnabled = editing;
+        ChooseSignatureButton.IsEnabled = editing;
+        RemoveSignatureButton.IsEnabled = editing;
         PrintBankDetailsCheckBox.IsEnabled = editing;
 
         foreach (var b in _bankEditors)
@@ -410,18 +419,18 @@ public sealed partial class SettingsPage : Page
         UiMotion.SyncNonEmptyVisibility(BankAccountRows);
     }
 
-    private void ShowLogo()
+    private static void ShowDataUrlPreview(string dataUrl, Microsoft.UI.Xaml.Controls.Image target)
     {
         try
         {
-            if (string.IsNullOrEmpty(_logoDraft))
+            if (string.IsNullOrEmpty(dataUrl))
             {
-                CompanyLogoPreview.Source = null;
-                CompanyLogoPreview.Visibility = Visibility.Collapsed;
+                target.Source = null;
+                target.Visibility = Visibility.Collapsed;
                 return;
             }
-            var comma = _logoDraft.IndexOf(',');
-            var bytes = Convert.FromBase64String(_logoDraft[(comma + 1)..]);
+            var comma = dataUrl.IndexOf(',');
+            var bytes = Convert.FromBase64String(dataUrl[(comma + 1)..]);
             using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
             using var writer = new Windows.Storage.Streams.DataWriter(stream);
             writer.WriteBytes(bytes);
@@ -430,12 +439,13 @@ public sealed partial class SettingsPage : Page
             stream.Seek(0);
             var image = new BitmapImage();
             image.SetSource(stream);
-            CompanyLogoPreview.Source = image;
-            CompanyLogoPreview.Visibility = Visibility.Visible;
+            target.Source = image;
+            target.Visibility = Visibility.Visible;
         }
         catch
         {
-            CompanyLogoPreview.Source = null;
+            target.Source = null;
+            target.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -467,6 +477,9 @@ public sealed partial class SettingsPage : Page
                 Mobile = CompanyMobileBox.Text.Trim(),
                 Email = CompanyEmailBox.Text.Trim(),
                 Logo = _logoDraft,
+                SignatureImage = _signatureDraft,
+                VoucherPrefix = string.IsNullOrWhiteSpace(VoucherPrefixBox.Text) ? "PDN/" : VoucherPrefixBox.Text.Trim(),
+                HsnCode = CompanyHsnBox.Text.Trim(),
                 PrintBankDetails = PrintBankDetailsCheckBox.IsChecked ?? true,
                 BankAccounts = banks
             });
@@ -487,33 +500,40 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private static async Task<string?> PickAndResizeImageAsync(int maxPx)
+    {
+        var picker = new FileOpenPicker();
+        picker.FileTypeFilter.Add(".png");
+        picker.FileTypeFilter.Add(".jpg");
+        picker.FileTypeFilter.Add(".jpeg");
+        picker.FileTypeFilter.Add(".gif");
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+        var file = await picker.PickSingleFileAsync();
+        if (file is null) return null;
+
+        using var source = new Bitmap(file.Path);
+        var scale = Math.Min(1d, Math.Min((double)maxPx / source.Width, (double)maxPx / source.Height));
+        using var resized = new Bitmap(Math.Max(1, (int)Math.Round(source.Width * scale)), Math.Max(1, (int)Math.Round(source.Height * scale)));
+        using (var graphics = Graphics.FromImage(resized))
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            graphics.DrawImage(source, 0, 0, resized.Width, resized.Height);
+        }
+
+        using var output = new MemoryStream();
+        resized.Save(output, ImageFormat.Png);
+        return $"data:image/png;base64,{Convert.ToBase64String(output.ToArray())}";
+    }
+
     private async void ChooseLogoClicked(object sender, RoutedEventArgs e)
     {
         try
         {
-            var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add(".png");
-            picker.FileTypeFilter.Add(".jpg");
-            picker.FileTypeFilter.Add(".jpeg");
-            picker.FileTypeFilter.Add(".gif");
-            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
-            var file = await picker.PickSingleFileAsync();
-            if (file is null) return;
-
-            using var source = new Bitmap(file.Path);
-            var scale = Math.Min(1d, Math.Min(512d / source.Width, 512d / source.Height));
-            using var resized = new Bitmap(Math.Max(1, (int)Math.Round(source.Width * scale)), Math.Max(1, (int)Math.Round(source.Height * scale)));
-            using (var graphics = Graphics.FromImage(resized))
-            {
-                graphics.Clear(Color.Transparent);
-                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                graphics.DrawImage(source, 0, 0, resized.Width, resized.Height);
-            }
-
-            using var output = new MemoryStream();
-            resized.Save(output, ImageFormat.Png);
-            _logoDraft = $"data:image/png;base64,{Convert.ToBase64String(output.ToArray())}";
-            ShowLogo();
+            var dataUrl = await PickAndResizeImageAsync(512);
+            if (dataUrl is null) return;
+            _logoDraft = dataUrl;
+            ShowDataUrlPreview(_logoDraft, CompanyLogoPreview);
             CompanyStatusBar.Message = "Logo ready. Click Save Company Settings to keep it.";
             CompanyStatusBar.Severity = InfoBarSeverity.Informational;
             CompanyStatusBar.IsOpen = true;
@@ -529,7 +549,33 @@ public sealed partial class SettingsPage : Page
     private void RemoveLogoClicked(object sender, RoutedEventArgs e)
     {
         _logoDraft = "";
-        ShowLogo();
+        ShowDataUrlPreview(_logoDraft, CompanyLogoPreview);
+    }
+
+    private async void ChooseSignatureClicked(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dataUrl = await PickAndResizeImageAsync(400);
+            if (dataUrl is null) return;
+            _signatureDraft = dataUrl;
+            ShowDataUrlPreview(_signatureDraft, CompanySignaturePreview);
+            CompanyStatusBar.Message = "Signature ready. Click Save Company Settings to keep it.";
+            CompanyStatusBar.Severity = InfoBarSeverity.Informational;
+            CompanyStatusBar.IsOpen = true;
+        }
+        catch (Exception error)
+        {
+            CompanyStatusBar.Message = error.Message;
+            CompanyStatusBar.Severity = InfoBarSeverity.Error;
+            CompanyStatusBar.IsOpen = true;
+        }
+    }
+
+    private void RemoveSignatureClicked(object sender, RoutedEventArgs e)
+    {
+        _signatureDraft = "";
+        ShowDataUrlPreview(_signatureDraft, CompanySignaturePreview);
     }
 
     private async void ExportBackupClicked(object sender, RoutedEventArgs e)

@@ -101,12 +101,36 @@
                                 <TextBox x:Name="CompanyGstBox" Grid.Column="0" Header="Company GST number" CornerRadius="8"/>
                                 <TextBox x:Name="CompanyMobileBox" Grid.Column="1" Header="Company mobile number(s)" CornerRadius="8"/>
                             </Grid>
-                            <TextBox x:Name="CompanyEmailBox" Header="Company email address(es)" CornerRadius="8"/>
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <Button x:Name="ChooseLogoButton" Content="Choose Logo" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseLogoClicked"/>
-                                <Button x:Name="RemoveLogoButton" Content="Remove Logo" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveLogoClicked"/>
-                            </StackPanel>
-                            <Image x:Name="CompanyLogoPreview" Width="130" Height="56" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="150"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="CompanyEmailBox" Grid.Column="0" Header="Company email address(es)" CornerRadius="8"/>
+                                <TextBox x:Name="VoucherPrefixBox" Grid.Column="1" Header="Voucher prefix" PlaceholderText="PDN/" CornerRadius="8"/>
+                                <TextBox x:Name="CompanyHsnBox" Grid.Column="2" Header="HSN / SAC Code" PlaceholderText="55132100" CornerRadius="8"/>
+                            </Grid>
+                            <Grid ColumnSpacing="20">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Button x:Name="ChooseLogoButton" Content="Choose Logo" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseLogoClicked"/>
+                                        <Button x:Name="RemoveLogoButton" Content="Remove Logo" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveLogoClicked"/>
+                                    </StackPanel>
+                                    <Image x:Name="CompanyLogoPreview" Width="130" Height="56" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Button x:Name="ChooseSignatureButton" Content="Choose Signature / Stamp" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseSignatureClicked"/>
+                                        <Button x:Name="RemoveSignatureButton" Content="Remove" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveSignatureClicked"/>
+                                    </StackPanel>
+                                    <Image x:Name="CompanySignaturePreview" Width="130" Height="48" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Grid>
 
                             <Border Height="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,2"/>
 

@@ -43,8 +43,9 @@ public sealed partial class CalculatorPage : Page
         NoteNumberBox.TextChanged += (_, _) =>
         {
             if (_loading) return;
+            var prefix = Store.ActiveProfile.Company.NormalizedPrefix;
             var num = string.IsNullOrWhiteSpace(NoteNumberBox.Text) ? (_activeId ?? Store.NextAvailableNumber()).ToString() : NoteNumberBox.Text.Trim();
-            ActivePdnBadge.Text = _activeId is null ? $"New · PDN/{num}" : $"Editing PDN/{num}";
+            ActivePdnBadge.Text = _activeId is null ? $"New · {prefix}{num}" : $"Editing {prefix}{num}";
         };
         AmountBox.BeforeTextChanging += FilterDecimalInput;
         GstBox.BeforeTextChanging += FilterDecimalInput;
@@ -95,12 +96,14 @@ public sealed partial class CalculatorPage : Page
 
     private void UpdateNoteNumber(bool preserveCustom = false)
     {
+        var prefix = Store.ActiveProfile.Company.NormalizedPrefix;
+        NotePrefixLabel.Text = prefix;
         var autoNum = (_activeId ?? Store.NextAvailableNumber()).ToString();
         var num = preserveCustom && !string.IsNullOrWhiteSpace(NoteNumberBox.Text)
             ? NoteNumberBox.Text.Trim()
             : autoNum;
         NoteNumberBox.Text = num;
-        ActivePdnBadge.Text = _activeId is null ? $"New · PDN/{num}" : $"Editing PDN/{num}";
+        ActivePdnBadge.Text = _activeId is null ? $"New · {prefix}{num}" : $"Editing {prefix}{num}";
         var companyName = Store.Data.Company.Name?.Trim() ?? "";
         ActiveCompanyLabel.Text = companyName;
         ActiveCompanyBadge.Visibility = companyName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -392,7 +395,7 @@ public sealed partial class CalculatorPage : Page
             ["buyerCityState"] = BuyerCityBox.Text,
             ["buyerGST"] = BuyerGstBox.Text,
             ["invoice"] = InvoiceNumberBox.Text,
-            ["noteNo"] = $"PDN/{(string.IsNullOrWhiteSpace(NoteNumberBox.Text) ? (_activeId ?? Store.NextAvailableNumber()).ToString() : NoteNumberBox.Text.Trim())}",
+            ["noteNo"] = $"{Store.ActiveProfile.Company.NormalizedPrefix}{(string.IsNullOrWhiteSpace(NoteNumberBox.Text) ? (_activeId ?? Store.NextAvailableNumber()).ToString() : NoteNumberBox.Text.Trim())}",
             ["noteDate"] = NoteDateBox.Text,
             ["remarks"] = RemarksBox.Text
         };
@@ -423,7 +426,13 @@ public sealed partial class CalculatorPage : Page
         BuyerGstBox.Text = f.GetValueOrDefault("buyerGST", "");
         InvoiceNumberBox.Text = f.GetValueOrDefault("invoice", "");
         var rawNoteNo = f.GetValueOrDefault("noteNo", "").Trim();
-        NoteNumberBox.Text = rawNoteNo.StartsWith("PDN/", StringComparison.OrdinalIgnoreCase) ? rawNoteNo[4..] : rawNoteNo;
+        var prefix = Store.ActiveProfile.Company.NormalizedPrefix;
+        if (rawNoteNo.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            NoteNumberBox.Text = rawNoteNo[prefix.Length..];
+        else if (rawNoteNo.StartsWith("PDN/", StringComparison.OrdinalIgnoreCase))
+            NoteNumberBox.Text = rawNoteNo[4..];
+        else
+            NoteNumberBox.Text = rawNoteNo;
         NoteDateBox.Text = f.GetValueOrDefault("noteDate", "");
         RemarksBox.Text = f.GetValueOrDefault("remarks", "");
 
@@ -497,7 +506,7 @@ public sealed partial class CalculatorPage : Page
         RestoreSnapshot(note.Data);
         UpdateNoteNumber(preserveCustom: true);
         SaveButton.Visibility = Visibility.Visible;
-        PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
+        PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
         ShowStatus($"Loaded {note.Number} for editing.", InfoBarSeverity.Informational);
     }
 
@@ -611,6 +620,62 @@ public sealed partial class CalculatorPage : Page
                 btn.IsEnabled = true;
             }
         }
+    }
+
+    private async void CopySummaryClicked(object sender, RoutedEventArgs e)
+    {
+        if (_calculation is null)
+        {
+            ShowStatus("Complete valid bill and payment details first.", InfoBarSeverity.Warning);
+            return;
+        }
+        var company = Store.Data.Company;
+        var noteNo = $"{company.NormalizedPrefix}{NoteNumberBox.Text.Trim()}";
+        var lines = new List<string>
+        {
+            $"*Interest Debit Note: {noteNo}*",
+            $"Date: {NoteDateBox.Text.Trim()}",
+            $"From: {company.Name}",
+            $"To: {BuyerBox.Text.Trim()}",
+            _isMultiMode
+                ? $"Bills: {_bills.Count} sales invoices ({Format.Money(_calculation.Gross)})"
+                : $"Invoice No.: {InvoiceNumberBox.Text.Trim()} ({Format.Money(_calculation.Gross)})",
+            $"Interest (incl. GST): {Format.Money(_calculation.InterestIncludingGst)}",
+            $"*Net Payable: {Format.Money(_calculation.NetPayable)}*"
+        };
+
+        if (company.PrintBankDetails && company.BankAccounts is { Count: > 0 })
+        {
+            lines.Add("");
+            lines.Add("Bank Details for Payment:");
+            foreach (var b in company.BankAccounts.Take(3))
+                lines.Add($"• {b.BankName} | A/C: {b.AccountNumber} | IFSC: {b.IfscCode}");
+        }
+
+        var pkg = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        pkg.SetText(string.Join(Environment.NewLine, lines));
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
+        await UiMotion.PulseConfirmAsync(CopySummaryButton, "Copied");
+    }
+
+    private void SaveAccelerator_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        if (SaveButton.Visibility == Visibility.Visible && SaveButton.IsEnabled)
+            SaveClicked(SaveButton, new RoutedEventArgs());
+    }
+
+    private void PrintAccelerator_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        if (PrintButton.Visibility == Visibility.Visible && PrintButton.IsEnabled)
+            PrintClicked(PrintButton, new RoutedEventArgs());
+    }
+
+    private void NewAccelerator_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        NewNote();
     }
 
     private async void OpenLedgerImport_Click(object sender, RoutedEventArgs e)

@@ -174,11 +174,22 @@ public sealed class DataStore
             throw new InvalidOperationException("Debit note number must be 1 or greater.");
         if (existingId is not null && !Data.Register.Notes.Any(n => n.Id == existingId.Value))
             throw new InvalidOperationException("This PDN has been deleted. Start a new PDN.");
-        var targetNumber = $"PDN/{id}";
+        var prefix = Data.Company.NormalizedPrefix;
+        var targetNumber = snapshot.Fields.TryGetValue("noteNo", out var customNo) && !string.IsNullOrWhiteSpace(customNo)
+            ? customNo.Trim()
+            : $"{prefix}{id}";
         if (Data.Register.Notes.Any(n => n.Id != existingId && (n.Id == id || string.Equals(n.Number, targetNumber, StringComparison.OrdinalIgnoreCase))))
             throw new InvalidOperationException($"{targetNumber} already exists.");
 
-        var note = new NoteRecord { Id = id, Data = snapshot, Total = total };
+        var existingSettled = existingId is not null ? Data.Register.Notes.FirstOrDefault(n => n.Id == existingId.Value) : null;
+        var note = new NoteRecord
+        {
+            Id = id,
+            Data = snapshot,
+            Total = total,
+            IsSettled = existingSettled?.IsSettled ?? false,
+            SettledDate = existingSettled?.SettledDate ?? ""
+        };
         if (existingId is not null)
             Data.Register.Notes.RemoveAll(n => n.Id == existingId.Value);
         Data.Register.Notes.RemoveAll(n => n.Id == id);
@@ -186,6 +197,15 @@ public sealed class DataStore
         Data.Register.Next = Math.Max(Data.Register.Next, id + 1);
         Save();
         return note;
+    }
+
+    public void ToggleSettled(int id, bool isSettled)
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        note.IsSettled = isSettled;
+        note.SettledDate = isSettled ? Format.Date(DateOnly.FromDateTime(DateTime.Now)) : "";
+        Save();
     }
 
     public void Delete(int id)

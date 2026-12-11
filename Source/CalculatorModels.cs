@@ -35,6 +35,10 @@ public sealed class CompanyData
     public string Mobile { get; set; } = "";
     public string Email { get; set; } = "";
     public string Logo { get; set; } = "";
+    public string SignatureImage { get; set; } = "";
+    public string VoucherPrefix { get; set; } = "PDN/";
+    [JsonIgnore] public string NormalizedPrefix => string.IsNullOrWhiteSpace(VoucherPrefix) ? "PDN/" : VoucherPrefix.Trim();
+    public string HsnCode { get; set; } = "";
     public bool PrintBankDetails { get; set; } = true;
     public List<BankAccountData> BankAccounts { get; set; } = [];
 }
@@ -58,6 +62,8 @@ public class NoteRecord
     public int Id { get; set; }
     public NoteSnapshot Data { get; set; } = new();
     public decimal Total { get; set; }
+    public bool IsSettled { get; set; }
+    public string SettledDate { get; set; } = "";
     [JsonIgnore] public string Number =>
         Data.Fields.TryGetValue("noteNo", out var custom) && !string.IsNullOrWhiteSpace(custom)
             ? custom.Trim()

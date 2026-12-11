@@ -21,7 +21,19 @@ public sealed class PrintService
     public void Register(Window window) { }
     public void Unregister() { }
 
-    public async Task PrintAsync(Window window, NoteSnapshot note, CalculationResult result, CompanyData company)
+    public Task PrintAsync(Window window, NoteSnapshot note, CalculationResult result, CompanyData company)
+    {
+        var docTitle = $"Interest Debit Note {note.Fields.GetValueOrDefault("noteNo", "")}".Trim();
+        return PrintFromPdfAsync(docTitle, tempPdf => PdfRenderer.Create(tempPdf, note, result, company, partyOnly: false));
+    }
+
+    public Task PrintBatchAsync(Window window, List<(NoteSnapshot Note, CalculationResult Result)> items, CompanyData company)
+    {
+        var docTitle = $"{items.Count} Interest Debit Notes";
+        return PrintFromPdfAsync(docTitle, tempPdf => PdfRenderer.CreateBatch(tempPdf, items, company));
+    }
+
+    private async Task PrintFromPdfAsync(string docTitle, Action<string> buildPdf)
     {
         if (_isPrinting) return;
         _isPrinting = true;
@@ -32,7 +44,7 @@ public sealed class PrintService
 
         try
         {
-            await Task.Run(() => PdfRenderer.Create(tempPdf, note, result, company, partyOnly: false));
+            await Task.Run(() => buildPdf(tempPdf));
 
             var file = await StorageFile.GetFileFromPathAsync(tempPdf);
             var pdfDoc = await PdfDocument.LoadFromFileAsync(file);
@@ -64,7 +76,6 @@ public sealed class PrintService
             if (pageImages.Count == 0)
                 throw new InvalidOperationException("No printable pages were generated.");
 
-            var docTitle = $"Interest Debit Note {note.Fields.GetValueOrDefault("noteNo", "")}".Trim();
             await ShowPreviewAndPrintAsync(docTitle, previewImages, pageImages);
         }
         finally

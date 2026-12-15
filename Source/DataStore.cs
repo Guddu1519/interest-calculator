@@ -15,6 +15,7 @@ public sealed class DataStore
     public string FilePath => Path.Combine(Folder, "interest-calculator-data.json");
     public CalculatorData Data { get; private set; }
     public CompanyProfile ActiveProfile { get; private set; } = new();
+    public List<string> MigrationLog { get; } = [];
 
     public DataStore(string? folder = null)
     {
@@ -57,6 +58,8 @@ public sealed class DataStore
             profile.Register ??= new RegisterData();
             profile.Register.Notes ??= [];
             profile.Register.Deleted ??= [];
+            profile.Customers ??= [];
+            MigrateLegacyNotes(profile);
         }
 
         var active = Data.Companies.FirstOrDefault(c => c.Id == Data.ActiveCompanyId) ?? Data.Companies[0];
@@ -158,8 +161,109 @@ public sealed class DataStore
         config.Save();
     }
 
-    public int NextAvailableNumber()
+    private void MigrateLegacyNotes(CompanyProfile profile)
     {
+        var changed = false;
+        foreach (var note in profile.Register.Notes)
+        {
+            note.InterestPayments ??= [];
+            note.AuditTrail ??= [];
+            if (note.SchemaVersion >= 2) continue;
+
+            changed = true;
+            try
+            {
+                var calc = RecalculateFromSnapshot(note.Data);
+                note.PrincipalOutstanding = calc.PrincipalDue;
+                note.AccruedInterest = calc.InterestBeforeGst;
+                note.PreviouslyChargedAdjustment = calc.PreviouslyChargedInterest;
+                note.NetTaxableInterest = Math.Max(0m, calc.InterestBeforeGst - calc.PreviouslyChargedInterest);
+                note.TaxAmount = calc.GstOnInterest;
+                note.RoundOffAdjustment = calc.InterestRoundOff;
+                note.DebitNoteValue = calc.InterestIncludingGst;
+                note.CombinedOutstanding = calc.NetPayable;
+                if (string.IsNullOrWhiteSpace(note.FinancialYear))
+                {
+                    var dt = note.Data.Fields.TryGetValue("noteDate", out var rawDt) && DateOnly.TryParseExact(rawDt.Trim(), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var pDt)
+                        ? pDt
+                        : DateOnly.FromDateTime(DateTime.Now);
+                    note.FinancialYear = Format.FinancialYear(dt);
+                }
+                if (note.IsSettled && note.AmountReceived == 0m)
+                    note.AmountReceived = calc.InterestIncludingGst;
+                var oldTotal = note.Total;
+                note.Total = calc.InterestIncludingGst;
+                note.SchemaVersion = 2;
+                note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Migrated v1->v2: Total {Format.Money(oldTotal)} -> DN Value {Format.Money(note.DebitNoteValue)}");
+                MigrationLog.Add($"[{profile.DisplayName}] {note.Number}: migrated DN Value={Format.Money(note.DebitNoteValue)}, Principal={Format.Money(note.PrincipalOutstanding)}");
+            }
+            catch (Exception ex)
+            {
+                note.NeedsManualReview = true;
+                note.ReviewReason = $"Legacy migration could not recalculate snapshot: {ex.Message}";
+                note.SchemaVersion = 2;
+                note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Migration flagged for manual review: {ex.Message}");
+                MigrationLog.Add($"[{profile.DisplayName}] {note.Number}: FLAGGED FOR MANUAL REVIEW ({ex.Message})");
+            }
+        }
+        if (changed) Save();
+    }
+
+    public static CalculationResult RecalculateFromSnapshot(NoteSnapshot snapshot)
+    {
+        var f = snapshot.Fields;
+        var multi = f.GetValueOrDefault("mode") == "multi";
+        var payments = snapshot.Payments
+            .Where(p => p.Count >= 2 && (!string.IsNullOrWhiteSpace(p[0]) || !string.IsNullOrWhiteSpace(p[1])))
+            .Select(p => new PaymentInput(
+                Format.ParseDate(p[0]),
+                Format.ParseMoney(p[1], "payment amount"),
+                p.ElementAtOrDefault(2) ?? "",
+                p.ElementAtOrDefault(3) ?? "",
+                string.Equals(p.ElementAtOrDefault(4), "advance", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        var bills = multi
+            ? snapshot.Bills.Select(b => new BillInput(
+                b.ElementAtOrDefault(0)?.Trim() ?? "",
+                Format.ParseDate(b.ElementAtOrDefault(1)),
+                Format.ParseMoney(b.ElementAtOrDefault(2), "bill amount"),
+                decimal.TryParse(b.ElementAtOrDefault(3), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var bGst) ? bGst : null,
+                string.IsNullOrWhiteSpace(b.ElementAtOrDefault(4)) ? null : b[4])).ToList()
+            : [];
+
+        return InterestEngine.Calculate(new CalculationInput
+        {
+            MultipleBills = multi,
+            Gross = multi ? bills.Sum(b => b.Amount) : Format.ParseMoney(f.GetValueOrDefault("amount"), "bill amount"),
+            GstPercent = Format.ParseMoney(f.GetValueOrDefault("gst", "5"), "GST rate"),
+            BillDate = multi ? bills.MinBy(b => b.Date)?.Date ?? default : Format.ParseDate(f.GetValueOrDefault("bill")),
+            CalculationDate = !string.IsNullOrWhiteSpace(f.GetValueOrDefault("asOf")) ? Format.ParseDate(f["asOf"]) : null,
+            GraceDays = int.TryParse(f.GetValueOrDefault("grace"), out var grace) ? grace : 0,
+            AnnualRatePercent = Format.ParseMoney(f.GetValueOrDefault("rate"), "annual interest rate"),
+            ExcludeInvoiceGst = f.GetValueOrDefault("basis") == "net",
+            ApplyInterestGst = f.GetValueOrDefault("tax", "yes") != "no",
+            TaxTreatment = f.GetValueOrDefault("taxTreatment", TaxTreatments.CgstSgst),
+            AllowAdvanceAllocation = payments.Any(p => p.IsAdvance),
+            Bills = bills,
+            Payments = payments
+        });
+    }
+
+    public int NextAvailableNumber(string? financialYear = null)
+    {
+        if (Data.Company.UseFinancialYearReset && !string.IsNullOrWhiteSpace(financialYear))
+        {
+            var maxFy = Data.Register.Notes
+                .Where(n => string.Equals(n.FinancialYear, financialYear, StringComparison.OrdinalIgnoreCase))
+                .Select(n => n.Id)
+                .Concat(Data.Register.Deleted
+                    .Where(d => string.Equals(d.FinancialYear, financialYear, StringComparison.OrdinalIgnoreCase))
+                    .Select(d => d.Id))
+                .DefaultIfEmpty(0)
+                .Max();
+            return maxFy + 1;
+        }
+
         var maxExisting = Data.Register.Notes.Select(note => note.Id)
             .Concat(Data.Register.Deleted.Select(deleted => deleted.Id))
             .DefaultIfEmpty(0)
@@ -167,36 +271,177 @@ public sealed class DataStore
         return Math.Max(Data.Register.Next, maxExisting + 1);
     }
 
-    public NoteRecord SaveNote(int? existingId, NoteSnapshot snapshot, decimal total, int? desiredId = null)
+    public NoteRecord SaveNote(int? existingId, NoteSnapshot snapshot, decimal debitNoteValue, int? desiredId = null, CalculationResult? result = null)
     {
-        var id = desiredId ?? existingId ?? NextAvailableNumber();
+        var issueDate = snapshot.Fields.TryGetValue("noteDate", out var rawDate) && DateOnly.TryParseExact(rawDate.Trim(), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedDate)
+            ? parsedDate
+            : DateOnly.FromDateTime(DateTime.Now);
+        var existing = existingId is not null ? Data.Register.Notes.FirstOrDefault(n => n.Id == existingId.Value) : null;
+        var fy = string.IsNullOrWhiteSpace(existing?.FinancialYear) ? Format.FinancialYear(issueDate) : existing.FinancialYear;
+
+        var id = desiredId ?? existingId ?? NextAvailableNumber(fy);
         if (id <= 0)
             throw new InvalidOperationException("Debit note number must be 1 or greater.");
-        if (existingId is not null && !Data.Register.Notes.Any(n => n.Id == existingId.Value))
-            throw new InvalidOperationException("This PDN has been deleted. Start a new PDN.");
+        if (existingId is not null && existing is null)
+            throw new InvalidOperationException("This debit note has been deleted. Start a new debit note.");
+
         var prefix = Data.Company.NormalizedPrefix;
+        var defaultNumber = Data.Company.UseFinancialYearReset ? $"{prefix}{fy}/{id}" : $"{prefix}{id}";
         var targetNumber = snapshot.Fields.TryGetValue("noteNo", out var customNo) && !string.IsNullOrWhiteSpace(customNo)
             ? customNo.Trim()
-            : $"{prefix}{id}";
-        if (Data.Register.Notes.Any(n => n.Id != existingId && (n.Id == id || string.Equals(n.Number, targetNumber, StringComparison.OrdinalIgnoreCase))))
+            : defaultNumber;
+
+        if (Data.Register.Notes.Any(n => n.Id != existingId &&
+            (string.Equals(n.Number, targetNumber, StringComparison.OrdinalIgnoreCase) ||
+             (!Data.Company.UseFinancialYearReset && n.Id == id) ||
+             (Data.Company.UseFinancialYearReset && n.Id == id && string.Equals(n.FinancialYear, fy, StringComparison.OrdinalIgnoreCase)))))
             throw new InvalidOperationException($"{targetNumber} already exists.");
 
-        var existingSettled = existingId is not null ? Data.Register.Notes.FirstOrDefault(n => n.Id == existingId.Value) : null;
+        var dnValue = result?.InterestIncludingGst ?? debitNoteValue;
+        var trail = existing?.AuditTrail is { Count: > 0 } ? new List<string>(existing.AuditTrail) : new List<string>();
+        trail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — {(existing is null ? "Issued" : "Revised")} ({targetNumber}, DN Value: {Format.Money(dnValue)})");
+
         var note = new NoteRecord
         {
             Id = id,
+            SchemaVersion = 2,
             Data = snapshot,
-            Total = total,
-            IsSettled = existingSettled?.IsSettled ?? false,
-            SettledDate = existingSettled?.SettledDate ?? ""
+            Total = dnValue,
+            DebitNoteValue = dnValue,
+            PrincipalOutstanding = result?.PrincipalDue ?? existing?.PrincipalOutstanding ?? 0m,
+            AccruedInterest = result?.InterestBeforeGst ?? existing?.AccruedInterest ?? 0m,
+            PreviouslyChargedAdjustment = result?.PreviouslyChargedInterest ?? existing?.PreviouslyChargedAdjustment ?? 0m,
+            NetTaxableInterest = result is not null ? Math.Max(0m, result.InterestBeforeGst - result.PreviouslyChargedInterest) : (existing?.NetTaxableInterest ?? 0m),
+            TaxAmount = result?.GstOnInterest ?? existing?.TaxAmount ?? 0m,
+            RoundOffAdjustment = result?.InterestRoundOff ?? existing?.RoundOffAdjustment ?? 0m,
+            CombinedOutstanding = result?.NetPayable ?? existing?.CombinedOutstanding ?? dnValue,
+            IsSettled = existing?.IsSettled ?? false,
+            SettledDate = existing?.SettledDate ?? "",
+            FinancialYear = fy,
+            DocumentStatus = existing?.DocumentStatus ?? "Issued",
+            AmountReceived = existing?.AmountReceived ?? 0m,
+            InterestPayments = existing?.InterestPayments ?? [],
+            CalculationPeriod = result is not null ? $"{Format.PdfDate(result.DueDate)} to {Format.PdfDate(result.CalculatedUpTo)}" : (existing?.CalculationPeriod ?? ""),
+            CancellationReason = existing?.CancellationReason ?? "",
+            AuditTrail = trail
         };
         if (existingId is not null)
             Data.Register.Notes.RemoveAll(n => n.Id == existingId.Value);
-        Data.Register.Notes.RemoveAll(n => n.Id == id);
         Data.Register.Notes.Add(note);
-        Data.Register.Next = Math.Max(Data.Register.Next, id + 1);
+        if (!Data.Company.UseFinancialYearReset)
+            Data.Register.Next = Math.Max(Data.Register.Next, id + 1);
         Save();
         return note;
+    }
+
+    public void RecordInterestPayment(int id, DateOnly date, decimal amount, string reference = "", string mode = "")
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        if (note.IsCancelled)
+            throw new InvalidOperationException("Cannot record payment against a cancelled debit note.");
+        if (amount <= 0m)
+            throw new ArgumentException("Payment amount must be greater than zero.");
+        if (amount > note.OutstandingInterestBalance)
+            throw new ArgumentException($"Payment ({Format.Money(amount)}) exceeds outstanding interest balance ({Format.Money(note.OutstandingInterestBalance)}).");
+
+        note.InterestPayments ??= [];
+        note.InterestPayments.Add(new InterestPaymentReceipt
+        {
+            Date = Format.Date(date),
+            Amount = amount,
+            Reference = reference.Trim(),
+            Mode = mode.Trim()
+        });
+        RecalculateNoteReceipts(note);
+        note.AuditTrail ??= [];
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Interest receipt recorded: {Format.Money(amount)} on {Format.PdfDate(date)} ({mode} {reference})".Trim());
+        Save();
+    }
+
+    public void ReverseInterestPayment(int id, string receiptId, string reason)
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        var receipt = note.InterestPayments?.FirstOrDefault(r => r.Id == receiptId && !r.IsReversed)
+            ?? throw new InvalidOperationException("Receipt not found or already reversed.");
+        receipt.IsReversed = true;
+        receipt.ReversalReason = reason.Trim();
+        RecalculateNoteReceipts(note);
+        note.AuditTrail ??= [];
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Interest receipt reversed ({Format.Money(receipt.Amount)}): {receipt.ReversalReason}");
+        Save();
+    }
+
+    private static void RecalculateNoteReceipts(NoteRecord note)
+    {
+        var received = note.InterestPayments.Where(r => !r.IsReversed).Sum(r => r.Amount);
+        note.AmountReceived = Math.Max(0m, Math.Round(received, 2, MidpointRounding.AwayFromZero));
+        note.IsSettled = note.EffectiveDebitNoteValue > 0m && note.AmountReceived >= note.EffectiveDebitNoteValue;
+        note.SettledDate = note.IsSettled
+            ? (note.InterestPayments.Where(r => !r.IsReversed).LastOrDefault()?.Date ?? Format.Date(DateOnly.FromDateTime(DateTime.Now)))
+            : "";
+    }
+
+    public void CancelNote(int id, string reason)
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        note.DocumentStatus = "Cancelled";
+        note.CancellationReason = reason.Trim();
+        note.AuditTrail ??= [];
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Cancelled: {note.CancellationReason}");
+        Save();
+    }
+
+    public CustomerData? FindCustomer(string name) =>
+        string.IsNullOrWhiteSpace(name)
+            ? null
+            : ActiveProfile.Customers.FirstOrDefault(c => string.Equals(c.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    public CustomerData UpsertCustomer(CustomerData customer)
+    {
+        var existing = ActiveProfile.Customers.FirstOrDefault(c =>
+            c.Id == customer.Id || string.Equals(c.Name.Trim(), customer.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            customer.Id = existing.Id;
+            ActiveProfile.Customers.Remove(existing);
+        }
+        ActiveProfile.Customers.Add(customer);
+        Save();
+        return customer;
+    }
+
+    public (decimal PreviouslyChargedInterest, decimal PreviouslyReceivedInterest, decimal UnpaidPreviousDebitNotes, List<string> MatchingNoteNumbers) GetPreviousChargesForInvoices(
+        string buyer, IEnumerable<string> invoiceNumbers, int? excludeNoteId = null)
+    {
+        var invSet = invoiceNumbers.Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(buyer) || invSet.Count == 0) return (0m, 0m, 0m, []);
+
+        decimal charged = 0m;
+        decimal received = 0m;
+        decimal unpaid = 0m;
+        var numbers = new List<string>();
+        foreach (var note in Data.Register.Notes)
+        {
+            if (excludeNoteId is not null && note.Id == excludeNoteId.Value) continue;
+            if (note.IsCancelled) continue;
+            if (!string.Equals(note.Buyer.Trim(), buyer.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+
+            var noteInvoices = note.Data.Fields.GetValueOrDefault("mode") == "multi"
+                ? note.Data.Bills.Select(b => b.ElementAtOrDefault(0)?.Trim() ?? "")
+                : [note.Data.Fields.GetValueOrDefault("invoice", "").Trim()];
+
+            if (noteInvoices.Any(inv => invSet.Contains(inv)))
+            {
+                charged += note.NetTaxableInterest > 0m ? note.NetTaxableInterest : note.AccruedInterest;
+                received += note.AmountReceived;
+                unpaid += note.OutstandingInterestBalance;
+                numbers.Add(note.Number);
+            }
+        }
+        return (charged, received, unpaid, numbers);
     }
 
     public void ToggleSettled(int id, bool isSettled)
@@ -205,6 +450,12 @@ public sealed class DataStore
             ?? throw new InvalidOperationException("Debit note not found.");
         note.IsSettled = isSettled;
         note.SettledDate = isSettled ? Format.Date(DateOnly.FromDateTime(DateTime.Now)) : "";
+        if (isSettled && note.AmountReceived < note.EffectiveDebitNoteValue)
+            note.AmountReceived = note.EffectiveDebitNoteValue;
+        else if (!isSettled && (note.InterestPayments is null || note.InterestPayments.All(p => p.IsReversed)))
+            note.AmountReceived = 0m;
+        note.AuditTrail ??= [];
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Marked {(isSettled ? "Paid/Settled" : "Unpaid")}");
         Save();
     }
 

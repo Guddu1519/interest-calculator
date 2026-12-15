@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="InterestCalculatorNative.CalculatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource AppGroupedBackgroundBrush}">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked"/>
+        <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="PrintAccelerator_Invoked"/>
+        <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="NewAccelerator_Invoked"/>
+    </Page.KeyboardAccelerators>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Translucent Apple-style Toolbar -->
+        <Border Grid.Row="0"
+                Background="{ThemeResource AppToolbarAcrylicBrush}"
+                BorderBrush="{ThemeResource AppSeparatorBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="24,12">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock Text="Interest Calculator" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Background="{StaticResource BrandNavyBrush}" CornerRadius="14" Padding="11,5" VerticalAlignment="Center">
+                        <TextBlock x:Name="ActivePdnBadge" Text="New PDN" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border x:Name="ActiveCompanyBadge"
+                            Background="{ThemeResource AppleAccentFillBrush}"
+                            CornerRadius="14"
+                            Padding="12,5"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE731;" FontSize="12" Foreground="White"/>
+                            <TextBlock x:Name="ActiveCompanyLabel"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="White"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <!-- Apple Segmented Pill Control -->
+                    <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="10" Padding="3">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button x:Name="SingleModeButton"
+                                    Content="Single Bill"
+                                    Click="SingleModeClicked"
+                                    CornerRadius="7"
+                                    Padding="14,6"
+                                    MinHeight="32"
+                                    BorderThickness="0"
+                                    FontWeight="SemiBold"/>
+                            <Button x:Name="MultiModeButton"
+                                    Content="Multiple Bills"
+                                    Click="MultiModeClicked"
+                                    CornerRadius="7"
+                                    Padding="14,6"
+                                    MinHeight="32"
+                                    BorderThickness="0"
+                                    FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="ImportLedgerButton" Content="Import Ledger" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="OpenLedgerImport_Click"/>
+                    <Button x:Name="CancelEditButton" Content="Cancel Edit" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="CancelEditClicked" Visibility="Collapsed"/>
+                    <Button Content="Clear All" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="ClearAllClicked"/>
+                    <Button Content="New PDN" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="NewClicked"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main 2-Column Content -->
+        <Grid Grid.Row="1" Padding="24,20" ColumnSpacing="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="460"/>
+                <ColumnDefinition Width="380"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Scrollable Input Column -->
+            <ScrollViewer x:Name="InputScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                <StackPanel Spacing="16" Padding="0,0,0,24">
+
+                    <!-- 01 Bill & Rate Details -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="14">
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
+                                    <TextBlock Text="01" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                </Border>
+                                <TextBlock Text="Bill &amp; Interest Parameters" Style="{StaticResource SectionHeadingStyle}"/>
+                            </StackPanel>
+                            <Grid ColumnSpacing="14" RowSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBox x:Name="AmountBox" Grid.Row="0" Grid.Column="0" Header="Original Invoice Amount (₹)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="GstBox" Grid.Row="0" Grid.Column="1" Header="GST Rate (%)" InputScope="Number" Text="5" CornerRadius="8"/>
+                                <TextBox x:Name="BillDateBox" Grid.Row="0" Grid.Column="2" Header="Invoice Date" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
+
+                                <TextBox x:Name="GraceBox" Grid.Row="1" Grid.Column="0" Header="Credit Period (days)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="RateBox" Grid.Row="1" Grid.Column="1" Header="Annual Interest Rate (%)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="AsOfBox" Grid.Row="1" Grid.Column="2" Header="Interest Calculated Through" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
+
+                                <ComboBox x:Name="BasisBox" Grid.Row="2" Grid.Column="0" HorizontalAlignment="Stretch" Header="Interest Basis" SelectedIndex="0" CornerRadius="8">
+                                    <ComboBoxItem Content="Invoice Value Incl. GST"/>
+                                    <ComboBoxItem Content="Invoice Value Excl. GST"/>
+                                </ComboBox>
+                                <ComboBox x:Name="TaxBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Header="GST on Interest" SelectedIndex="0" CornerRadius="8">
+                                    <ComboBoxItem Content="Apply GST Rate"/>
+                                    <ComboBoxItem Content="Do Not Apply GST"/>
+                                </ComboBox>
+                                <ComboBox x:Name="TaxTreatmentBox" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Stretch" Header="GST Treatment" SelectedIndex="0" CornerRadius="8">
+                                    <ComboBoxItem Content="Auto (State-based)" Tag="Auto"/>
+                                    <ComboBoxItem Content="CGST + SGST (Intra-state)" Tag="CGST+SGST"/>
+                                    <ComboBoxItem Content="IGST (Inter-state)" Tag="IGST"/>
+                                    <ComboBoxItem Content="Exempt" Tag="Exempt"/>
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 02 Sales Invoices (Multi-Bill) -->
+                    <Border x:Name="MultiSection" Style="{StaticResource CardBorderStyle}" Visibility="Collapsed">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
+                                        <TextBlock Text="02" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                    </Border>
+                                    <TextBlock Text="Sales Invoices" Style="{StaticResource SectionHeadingStyle}"/>
+                                </StackPanel>
+                                <Button Content="+ Add Bill" Click="AddInvoiceClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
+                            </Grid>
+                            <StackPanel x:Name="InvoiceRows" Spacing="8" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Payments Received -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
+                                        <TextBlock Text="02" x:Name="PaymentsStepLabel" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                    </Border>
+                                    <TextBlock Text="Payments Received" Style="{StaticResource SectionHeadingStyle}"/>
+                                </StackPanel>
+                                <Button Content="+ Add Payment" Click="AddPaymentClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
+                            </Grid>
+                            <StackPanel x:Name="PaymentRows" Spacing="8" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Debit Note & Party Details -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="14">
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
+                                    <TextBlock Text="03" x:Name="PartyStepLabel" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                </Border>
+                                <TextBlock Text="Debit Note &amp; Party Details" Style="{StaticResource SectionHeadingStyle}"/>
+                            </StackPanel>
+                            <Grid ColumnSpacing="14" RowSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBox x:Name="BuyerBox" Grid.Row="0" Grid.Column="0" Header="Customer Name" CornerRadius="8"/>
+                                <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Billing Address" CornerRadius="8"/>
+                                <TextBox x:Name="BuyerCityBox" Grid.Row="0" Grid.Column="2" Header="City, State &amp; PIN" CornerRadius="8"/>
+
+                                <TextBox x:Name="BuyerGstBox" Grid.Row="1" Grid.Column="0" Header="Customer GSTIN" CornerRadius="8"/>
+                                <TextBox x:Name="InvoiceNumberBox" Grid.Row="1" Grid.Column="1" Header="Invoice No." CornerRadius="8"/>
+                                <StackPanel x:Name="NoteNumberField" Grid.Row="1" Grid.Column="2" Spacing="4">
+                                    <TextBlock Text="Debit note number"/>
+                                    <Grid ColumnSpacing="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0"
+                                                Background="{ThemeResource AppTintedFillBrush}"
+                                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                                BorderThickness="1,1,0,1"
+                                                CornerRadius="8,0,0,8"
+                                                Padding="10,0">
+                                            <TextBlock x:Name="NotePrefixLabel" Text="PDN/" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBox x:Name="NoteNumberBox" Grid.Column="1" InputScope="Number" CornerRadius="0,8,8,0"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <TextBox x:Name="NoteDateBox" Grid.Row="2" Grid.Column="0" Header="Date of Issue" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
+                                <TextBox x:Name="RemarksBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Header="Remarks" CornerRadius="8"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Interest Breakdown Table -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
+                                    <TextBlock Text="04" x:Name="BreakdownStepLabel" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                </Border>
+                                <TextBlock Text="Interest Breakdown" Style="{StaticResource SectionHeadingStyle}"/>
+                            </StackPanel>
+                            <TextBlock Text="Simple interest • Actual elapsed days / 365 • Payments reduce principal first • No compounding"
+                                       Style="{StaticResource CaptionLabelStyle}"/>
+                            <StackPanel x:Name="BreakdownRows" Spacing="6" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Right Sticky Summary Column -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="14" Padding="0,0,0,24">
+
+                    <!-- Hero Total Card (Apple Large Title scale + high-contrast >=4.5:1) -->
+                    <Border CornerRadius="20" Padding="22">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#0A2E5C" Offset="0"/>
+                                <GradientStop Color="#071D3B" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="TOTAL AMOUNT OUTSTANDING" FontSize="11" FontWeight="SemiBold" Foreground="#D4E4F7" CharacterSpacing="70"/>
+                            <TextBlock x:Name="MetricNet" Text="₹0.00" FontSize="34" FontWeight="Bold" Foreground="White"/>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Interest Calculated Through" FontSize="12" Foreground="#D4E4F7"/>
+                                    <TextBlock x:Name="MetricAsOf" Text="—" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="Invoice Due Date" FontSize="12" Foreground="#D4E4F7"/>
+                                    <TextBlock x:Name="MetricDue" Text="—" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Status / Validation InfoBar -->
+                    <InfoBar x:Name="StatusInfoBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
+
+                    <!-- Action Buttons (standalone Apple pill buttons, no white wrapper) -->
+                    <StackPanel Spacing="8">
+                        <ComboBox x:Name="PrintLayoutBox" Header="Print / PDF Layout" HorizontalAlignment="Stretch" SelectedIndex="0" CornerRadius="8">
+                            <ComboBoxItem Content="A4 Portrait" Tag="A4Portrait"/>
+                            <ComboBoxItem Content="A5 Landscape" Tag="A5Landscape"/>
+                            <ComboBoxItem Content="2× A5 on A4 Portrait" Tag="DualA5OnA4Portrait"/>
+                        </ComboBox>
+                        <Button x:Name="SaveButton" Content="Issue Debit Note" Click="SaveClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
+                        <Button x:Name="StatementButton" Content="Export Calculation Statement (PDF)" Click="StatementClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
+                        <Button x:Name="PrintButton" Content="Print Both Copies" Click="PrintClicked" Visibility="Collapsed" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
+                        <Grid x:Name="PostSaveSecondaryRow" ColumnSpacing="8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="Save Customer PDF" Click="PdfClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
+                            <Button Grid.Column="1" Content="New Debit Note" Click="NewClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
+                        </Grid>
+                        <Button x:Name="CopySummaryButton" Content="Copy WhatsApp / Email Summary" Click="CopySummaryClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
+                    </StackPanel>
+
+                    <!-- Grouped Financial Breakdown -->
+                    <Border Style="{StaticResource CardBorderStyle}" Padding="18">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Calculation Summary" Style="{StaticResource SectionHeadingStyle}"/>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Total Payments Received" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricPayments" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Outstanding Principal" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricPrincipal" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,2"/>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Accrued Interest (Excl. GST)" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricInterest" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="GST on Interest" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricInterestGst" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Round-off Adjustment" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricInterestRound" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Total Debit Note Value" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="MetricInterestTotal" Grid.Column="1" FontWeight="Bold" Text="—"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,2"/>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Extra payment above bill" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricExtra" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Interest received" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricReceived" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Remaining interest" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricRemaining" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Excess credit" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricCredit" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="Net payable round off" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="MetricNetRound" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>

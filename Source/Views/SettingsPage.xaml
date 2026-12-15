@@ -95,21 +95,33 @@
                             <TextBox x:Name="CompanyAddressBox" Header="Company address" AcceptsReturn="True" MinHeight="70" CornerRadius="8"/>
                             <Grid ColumnSpacing="14">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.2*"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="0.8*"/>
+                                    <ColumnDefinition Width="110"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="CompanyGstBox" Grid.Column="0" Header="Company GST number" CornerRadius="8"/>
-                                <TextBox x:Name="CompanyMobileBox" Grid.Column="1" Header="Company mobile number(s)" CornerRadius="8"/>
+                                <TextBox x:Name="CompanyGstBox" Grid.Column="0" Header="GSTIN" CornerRadius="8"/>
+                                <TextBox x:Name="CompanyMobileBox" Grid.Column="1" Header="Telephone number(s)" CornerRadius="8"/>
+                                <TextBox x:Name="CompanyStateBox" Grid.Column="2" Header="State" PlaceholderText="Rajasthan" CornerRadius="8"/>
+                                <TextBox x:Name="CompanyStateCodeBox" Grid.Column="3" Header="State code" PlaceholderText="08" CornerRadius="8"/>
                             </Grid>
                             <Grid ColumnSpacing="14">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="150"/>
-                                    <ColumnDefinition Width="150"/>
+                                    <ColumnDefinition Width="140"/>
+                                    <ColumnDefinition Width="140"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="CompanyEmailBox" Grid.Column="0" Header="Company email address(es)" CornerRadius="8"/>
+                                <TextBox x:Name="CompanyEmailBox" Grid.Column="0" Header="Email address(es)" CornerRadius="8"/>
                                 <TextBox x:Name="VoucherPrefixBox" Grid.Column="1" Header="Voucher prefix" PlaceholderText="PDN/" CornerRadius="8"/>
                                 <TextBox x:Name="CompanyHsnBox" Grid.Column="2" Header="HSN / SAC Code" PlaceholderText="55132100" CornerRadius="8"/>
+                            </Grid>
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="SignatoryNameBox" Grid.Column="0" Header="Authorised signatory name (optional)" CornerRadius="8"/>
+                                <TextBox x:Name="SignatoryDesignationBox" Grid.Column="1" Header="Signatory designation" PlaceholderText="Authorised Signatory" CornerRadius="8"/>
                             </Grid>
                             <Grid ColumnSpacing="20">
                                 <Grid.ColumnDefinitions>
@@ -142,7 +154,28 @@
                                 <Button x:Name="AddBankButton" Content="+ Add Bank Account" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Click="AddBankAccountClicked" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <StackPanel x:Name="BankAccountRows" Spacing="8" Visibility="Collapsed"/>
-                            <CheckBox x:Name="PrintBankDetailsCheckBox" Content="Print bank details on debit note &amp; Party PDF" IsChecked="True"/>
+                            <StackPanel Orientation="Horizontal" Spacing="20">
+                                <CheckBox x:Name="PrintBankDetailsCheckBox" Content="Print bank details on documents" IsChecked="True"/>
+                                <CheckBox x:Name="PrintSignatureCheckBox" Content="Print signature image on documents" IsChecked="True"/>
+                                <CheckBox x:Name="IncludeAckCheckBox" Content="Include customer acknowledgement" IsChecked="True"/>
+                                <CheckBox x:Name="UseFyResetCheckBox" Content="FY-wise numbering reset (1 Apr – 31 Mar)"/>
+                            </StackPanel>
+
+                            <Border Height="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,2"/>
+
+                            <CheckBox x:Name="LetterheadModeCheckBox" Content="Preprinted letterhead mode (hide company header &amp; apply custom margins in mm)"/>
+                            <Grid x:Name="LetterheadMarginsGrid" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="LetterheadTopBox" Grid.Column="0" Header="Top margin (mm)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="LetterheadBottomBox" Grid.Column="1" Header="Bottom margin (mm)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="LetterheadLeftBox" Grid.Column="2" Header="Left margin (mm)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="LetterheadRightBox" Grid.Column="3" Header="Right margin (mm)" InputScope="Number" CornerRadius="8"/>
+                            </Grid>
 
                             <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
                                 <Button x:Name="EditCompanyButton" Content="Edit Company Settings" Click="EditCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="240"/>
@@ -150,6 +183,24 @@
                                 <Button x:Name="CancelCompanyEditButton" Content="Cancel" Click="CancelCompanyEditClicked" Style="{StaticResource ApplePillButtonStyle}" MinHeight="42" Padding="20,10" Visibility="Collapsed"/>
                             </StackPanel>
                             <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Customer Master -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="CUSTOMER MASTER" Style="{StaticResource GroupHeaderStyle}"/>
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="10">
+                            <Grid>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Saved Customers" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Auto-populates billing address, GSTIN, state code, credit period, and interest rate on debit notes." Style="{StaticResource CaptionLabelStyle}"/>
+                                </StackPanel>
+                                <Button Content="+ Add Customer" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Click="AddCustomerClicked" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                            <StackPanel x:Name="CustomerRows" Spacing="6" Visibility="Collapsed"/>
+                            <TextBlock x:Name="EmptyCustomersText" Text="No saved customers yet." Style="{StaticResource CaptionLabelStyle}" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

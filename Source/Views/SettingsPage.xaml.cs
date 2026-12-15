@@ -16,7 +16,18 @@ namespace InterestCalculatorNative;
 
 public sealed partial class SettingsPage : Page
 {
-    private sealed record BankEditors(ComboBox BankBox, Microsoft.UI.Xaml.Controls.Image LogoPreview, TextBox CustomNameBox, TextBox AccountBox, TextBox IfscBox, Button RemoveButton, Border Container);
+    private sealed record BankEditors(
+        ComboBox BankBox,
+        Microsoft.UI.Xaml.Controls.Image LogoPreview,
+        TextBox CustomNameBox,
+        TextBox AccountBox,
+        TextBox IfscBox,
+        TextBox BeneficiaryBox,
+        TextBox BranchBox,
+        TextBox AccountTypeBox,
+        CheckBox SelectedCheckBox,
+        Button RemoveButton,
+        Border Container);
     private readonly List<BankEditors> _bankEditors = [];
     private string _logoDraft = "";
     private string _signatureDraft = "";
@@ -40,6 +51,7 @@ public sealed partial class SettingsPage : Page
         LoadThemeSelection();
         RefreshCompanyList();
         ShowCompany();
+        RenderCustomers();
         RenderDeleted();
     }
 
@@ -61,6 +73,7 @@ public sealed partial class SettingsPage : Page
 
         Store.SwitchCompany(profile.Id);
         ShowCompany();
+        RenderCustomers();
         RenderDeleted();
         DeleteCompanyButton.IsEnabled = Store.Data.Companies.Count > 1;
         CompanyStatusBar.Message = $"Switched active company to {profile.DisplayName}.";
@@ -204,11 +217,23 @@ public sealed partial class SettingsPage : Page
         CompanyNameBox.Text = c.Name;
         CompanyAddressBox.Text = c.Address;
         CompanyGstBox.Text = c.Gst;
+        CompanyStateBox.Text = c.StateName;
+        CompanyStateCodeBox.Text = c.StateCode;
         CompanyMobileBox.Text = c.Mobile;
         CompanyEmailBox.Text = c.Email;
         VoucherPrefixBox.Text = string.IsNullOrWhiteSpace(c.VoucherPrefix) ? "PDN/" : c.VoucherPrefix;
         CompanyHsnBox.Text = c.HsnCode;
+        SignatoryNameBox.Text = c.SignatoryName;
+        SignatoryDesignationBox.Text = string.IsNullOrWhiteSpace(c.SignatoryDesignation) ? "Authorised Signatory" : c.SignatoryDesignation;
         PrintBankDetailsCheckBox.IsChecked = c.PrintBankDetails;
+        PrintSignatureCheckBox.IsChecked = c.PrintSignatureImage;
+        IncludeAckCheckBox.IsChecked = c.IncludeCustomerAcknowledgement;
+        UseFyResetCheckBox.IsChecked = c.UseFinancialYearReset;
+        LetterheadModeCheckBox.IsChecked = c.LetterheadMode;
+        LetterheadTopBox.Text = c.LetterheadTopMm.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        LetterheadBottomBox.Text = c.LetterheadBottomMm.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        LetterheadLeftBox.Text = c.LetterheadLeftMm.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        LetterheadRightBox.Text = c.LetterheadRightMm.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _logoDraft = c.Logo;
         _signatureDraft = c.SignatureImage;
         ShowDataUrlPreview(_logoDraft, CompanyLogoPreview);
@@ -217,7 +242,7 @@ public sealed partial class SettingsPage : Page
         BankAccountRows.Children.Clear();
         _bankEditors.Clear();
         foreach (var bank in c.BankAccounts.Take(3))
-            AddBankRow(bank.BankName, bank.AccountNumber, bank.IfscCode);
+            AddBankRow(bank);
         UiMotion.SyncNonEmptyVisibility(BankAccountRows);
         SetCompanyEditMode(false);
     }
@@ -228,15 +253,27 @@ public sealed partial class SettingsPage : Page
         CompanyNameBox.IsEnabled = editing;
         CompanyAddressBox.IsEnabled = editing;
         CompanyGstBox.IsEnabled = editing;
+        CompanyStateBox.IsEnabled = editing;
+        CompanyStateCodeBox.IsEnabled = editing;
         CompanyMobileBox.IsEnabled = editing;
         CompanyEmailBox.IsEnabled = editing;
         VoucherPrefixBox.IsEnabled = editing;
         CompanyHsnBox.IsEnabled = editing;
+        SignatoryNameBox.IsEnabled = editing;
+        SignatoryDesignationBox.IsEnabled = editing;
         ChooseLogoButton.IsEnabled = editing;
         RemoveLogoButton.IsEnabled = editing;
         ChooseSignatureButton.IsEnabled = editing;
         RemoveSignatureButton.IsEnabled = editing;
         PrintBankDetailsCheckBox.IsEnabled = editing;
+        PrintSignatureCheckBox.IsEnabled = editing;
+        IncludeAckCheckBox.IsEnabled = editing;
+        UseFyResetCheckBox.IsEnabled = editing;
+        LetterheadModeCheckBox.IsEnabled = editing;
+        LetterheadTopBox.IsEnabled = editing;
+        LetterheadBottomBox.IsEnabled = editing;
+        LetterheadLeftBox.IsEnabled = editing;
+        LetterheadRightBox.IsEnabled = editing;
 
         foreach (var b in _bankEditors)
         {
@@ -244,6 +281,10 @@ public sealed partial class SettingsPage : Page
             b.CustomNameBox.IsEnabled = editing;
             b.AccountBox.IsEnabled = editing;
             b.IfscBox.IsEnabled = editing;
+            b.BeneficiaryBox.IsEnabled = editing;
+            b.BranchBox.IsEnabled = editing;
+            b.AccountTypeBox.IsEnabled = editing;
+            b.SelectedCheckBox.IsEnabled = editing;
             b.RemoveButton.IsEnabled = editing;
         }
 
@@ -273,12 +314,15 @@ public sealed partial class SettingsPage : Page
     private void AddBankAccountClicked(object sender, RoutedEventArgs e)
     {
         if (!_isEditingCompany || _bankEditors.Count >= 3) return;
-        AddBankRow("State Bank of India", "", "");
+        AddBankRow(new BankAccountData { BankName = "State Bank of India", BeneficiaryName = CompanyNameBox.Text.Trim(), IsSelected = true });
         SetCompanyEditMode(true);
     }
 
-    private void AddBankRow(string bankName, string accountNumber, string ifscCode)
+    private void AddBankRow(BankAccountData bank)
     {
+        var bankName = bank.BankName;
+        var accountNumber = bank.AccountNumber;
+        var ifscCode = bank.IfscCode;
         var border = new Border
         {
             Style = (Style)Application.Current.Resources["SubtleCardStyle"],
@@ -401,11 +445,31 @@ public sealed partial class SettingsPage : Page
         grid.Children.Add(ifscBox);
         grid.Children.Add(removeBtn);
 
+        var beneficiaryBox = new TextBox { Header = "Account Holder / Beneficiary", Text = bank.BeneficiaryName, PlaceholderText = "Beneficiary name" };
+        var branchBox = new TextBox { Header = "Branch (optional)", Text = bank.Branch, PlaceholderText = "Branch name" };
+        var typeBox = new TextBox { Header = "Account Type (optional)", Text = bank.AccountType, PlaceholderText = "Current / CC / OD" };
+        var selectedCheck = new CheckBox { Content = "Include on documents", IsChecked = bank.IsSelected, VerticalAlignment = VerticalAlignment.Bottom };
+
+        var metaGrid = new Grid { ColumnSpacing = 10 };
+        metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+        metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+        metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star) });
+        metaGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(beneficiaryBox, 0);
+        Grid.SetColumn(branchBox, 1);
+        Grid.SetColumn(typeBox, 2);
+        Grid.SetColumn(selectedCheck, 3);
+        metaGrid.Children.Add(beneficiaryBox);
+        metaGrid.Children.Add(branchBox);
+        metaGrid.Children.Add(typeBox);
+        metaGrid.Children.Add(selectedCheck);
+
         outerStack.Children.Add(grid);
+        outerStack.Children.Add(metaGrid);
         outerStack.Children.Add(customNameBox);
         border.Child = outerStack;
 
-        var editor = new BankEditors(bankBox, logo, customNameBox, accBox, ifscBox, removeBtn, border);
+        var editor = new BankEditors(bankBox, logo, customNameBox, accBox, ifscBox, beneficiaryBox, branchBox, typeBox, selectedCheck, removeBtn, border);
         removeBtn.Click += (_, _) =>
         {
             _bankEditors.Remove(editor);
@@ -462,7 +526,11 @@ public sealed partial class SettingsPage : Page
                     {
                         BankName = finalName,
                         AccountNumber = b.AccountBox.Text.Trim(),
-                        IfscCode = b.IfscBox.Text.Trim().ToUpperInvariant()
+                        IfscCode = b.IfscBox.Text.Trim().ToUpperInvariant(),
+                        BeneficiaryName = b.BeneficiaryBox.Text.Trim(),
+                        Branch = b.BranchBox.Text.Trim(),
+                        AccountType = b.AccountTypeBox.Text.Trim(),
+                        IsSelected = b.SelectedCheckBox.IsChecked ?? true
                     };
                 })
                 .Where(b => !string.IsNullOrWhiteSpace(b.BankName) || !string.IsNullOrWhiteSpace(b.AccountNumber) || !string.IsNullOrWhiteSpace(b.IfscCode))
@@ -474,13 +542,25 @@ public sealed partial class SettingsPage : Page
                 Name = CompanyNameBox.Text.Trim(),
                 Address = CompanyAddressBox.Text.Trim(),
                 Gst = CompanyGstBox.Text.Trim(),
+                StateName = CompanyStateBox.Text.Trim(),
+                StateCode = CompanyStateCodeBox.Text.Trim(),
                 Mobile = CompanyMobileBox.Text.Trim(),
                 Email = CompanyEmailBox.Text.Trim(),
                 Logo = _logoDraft,
                 SignatureImage = _signatureDraft,
+                SignatoryName = SignatoryNameBox.Text.Trim(),
+                SignatoryDesignation = string.IsNullOrWhiteSpace(SignatoryDesignationBox.Text) ? "Authorised Signatory" : SignatoryDesignationBox.Text.Trim(),
                 VoucherPrefix = string.IsNullOrWhiteSpace(VoucherPrefixBox.Text) ? "PDN/" : VoucherPrefixBox.Text.Trim(),
+                UseFinancialYearReset = UseFyResetCheckBox.IsChecked ?? false,
                 HsnCode = CompanyHsnBox.Text.Trim(),
                 PrintBankDetails = PrintBankDetailsCheckBox.IsChecked ?? true,
+                PrintSignatureImage = PrintSignatureCheckBox.IsChecked ?? true,
+                IncludeCustomerAcknowledgement = IncludeAckCheckBox.IsChecked ?? true,
+                LetterheadMode = LetterheadModeCheckBox.IsChecked ?? false,
+                LetterheadTopMm = double.TryParse(LetterheadTopBox.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lmTop) ? Math.Clamp(lmTop, 0, 100) : 32,
+                LetterheadBottomMm = double.TryParse(LetterheadBottomBox.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lmBot) ? Math.Clamp(lmBot, 0, 60) : 16,
+                LetterheadLeftMm = double.TryParse(LetterheadLeftBox.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lmLeft) ? Math.Clamp(lmLeft, 0, 50) : 10,
+                LetterheadRightMm = double.TryParse(LetterheadRightBox.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lmRight) ? Math.Clamp(lmRight, 0, 50) : 10,
                 BankAccounts = banks
             });
             RefreshCompanyList();
@@ -882,5 +962,155 @@ public sealed partial class SettingsPage : Page
             InstallUpdateButton.IsEnabled = true;
             InstallUpdateButton.Content = $"Download & Install {_pendingTag}";
         }
+    }
+
+    private void RenderCustomers()
+    {
+        CustomerRows.Children.Clear();
+        var customers = Store.ActiveProfile.Customers.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        EmptyCustomersText.Visibility = customers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        CustomerRows.Visibility = customers.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        foreach (var customer in customers)
+        {
+            var card = new Border
+            {
+                Style = (Style)Application.Current.Resources["SubtleCardStyle"],
+                Padding = new Thickness(12, 8, 12, 8)
+            };
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var metaParts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(customer.City)) metaParts.Add(customer.City);
+            if (!string.IsNullOrWhiteSpace(customer.State)) metaParts.Add(string.IsNullOrWhiteSpace(customer.StateCode) ? customer.State : $"{customer.State} ({customer.StateCode})");
+            if (!string.IsNullOrWhiteSpace(customer.Gst)) metaParts.Add($"GSTIN: {customer.Gst}");
+            if (!string.IsNullOrWhiteSpace(customer.Phone)) metaParts.Add(customer.Phone);
+
+            var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(new TextBlock { Text = customer.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+            if (metaParts.Count > 0)
+                info.Children.Add(new TextBlock { Text = string.Join("  |  ", metaParts), Style = (Style)Application.Current.Resources["CaptionLabelStyle"] });
+
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            var editBtn = new Button { Content = "Edit", Style = (Style)Application.Current.Resources["ApplePillButtonStyle"] };
+            editBtn.Click += async (_, _) => await EditCustomerDialogAsync(customer);
+            var delBtn = new Button { Content = "Delete", Style = (Style)Application.Current.Resources["ApplePillButtonStyle"] };
+            delBtn.Click += (_, _) =>
+            {
+                Store.ActiveProfile.Customers.Remove(customer);
+                Store.Save();
+                RenderCustomers();
+            };
+            actions.Children.Add(editBtn);
+            actions.Children.Add(delBtn);
+
+            Grid.SetColumn(info, 0);
+            Grid.SetColumn(actions, 1);
+            grid.Children.Add(info);
+            grid.Children.Add(actions);
+            card.Child = grid;
+            CustomerRows.Children.Add(card);
+        }
+    }
+
+    private async void AddCustomerClicked(object sender, RoutedEventArgs e) => await EditCustomerDialogAsync(null);
+
+    private async Task EditCustomerDialogAsync(CustomerData? existing)
+    {
+        var c = existing ?? new CustomerData();
+        var nameBox = new TextBox { Header = "Customer / Firm Name", Text = c.Name };
+        var addrBox = new TextBox { Header = "Billing Address", Text = c.Address, AcceptsReturn = true, MinHeight = 60 };
+        var cityBox = new TextBox { Header = "City", Text = c.City };
+        var stateBox = new TextBox { Header = "State", Text = c.State };
+        var stateCodeBox = new TextBox { Header = "State Code", Text = c.StateCode, PlaceholderText = "e.g. 08" };
+        var pinBox = new TextBox { Header = "PIN Code", Text = c.PinCode };
+        var gstBox = new TextBox { Header = "GSTIN", Text = c.Gst };
+        var regStatusBox = new ComboBox { Header = "Registration Status", HorizontalAlignment = HorizontalAlignment.Stretch };
+        regStatusBox.Items.Add("Registered");
+        regStatusBox.Items.Add("Unregistered");
+        regStatusBox.SelectedItem = string.IsNullOrWhiteSpace(c.RegistrationStatus) ? "Registered" : c.RegistrationStatus;
+
+        var phoneBox = new TextBox { Header = "Contact Number", Text = c.Phone };
+        var emailBox = new TextBox { Header = "Email Address", Text = c.Email };
+        var ledgerBox = new TextBox { Header = "Ledger / Reference Code", Text = c.LedgerCode };
+        var creditBox = new TextBox { Header = "Default Credit Period (days)", Text = c.DefaultCreditDays > 0 ? c.DefaultCreditDays.ToString() : "", InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Number) } } };
+        var rateBox = new TextBox { Header = "Default Interest Rate (% p.a.)", Text = c.DefaultInterestRate > 0 ? c.DefaultInterestRate.ToString(System.Globalization.CultureInfo.InvariantCulture) : "" };
+        var taxTreatmentBox = new ComboBox { Header = "Tax Treatment", HorizontalAlignment = HorizontalAlignment.Stretch };
+        taxTreatmentBox.Items.Add(TaxTreatments.Auto);
+        taxTreatmentBox.Items.Add(TaxTreatments.CgstSgst);
+        taxTreatmentBox.Items.Add(TaxTreatments.Igst);
+        taxTreatmentBox.Items.Add(TaxTreatments.Exempt);
+        taxTreatmentBox.SelectedItem = string.IsNullOrWhiteSpace(c.TaxTreatment) ? TaxTreatments.Auto : c.TaxTreatment;
+
+        var stack = new StackPanel { Spacing = 8, Width = 460 };
+        stack.Children.Add(nameBox);
+        stack.Children.Add(addrBox);
+
+        var row1 = new Grid { ColumnSpacing = 8 };
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+        Grid.SetColumn(cityBox, 0); Grid.SetColumn(stateBox, 1); Grid.SetColumn(stateCodeBox, 2);
+        row1.Children.Add(cityBox); row1.Children.Add(stateBox); row1.Children.Add(stateCodeBox);
+        stack.Children.Add(row1);
+
+        var row2 = new Grid { ColumnSpacing = 8 };
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
+        Grid.SetColumn(pinBox, 0); Grid.SetColumn(gstBox, 1); Grid.SetColumn(regStatusBox, 2);
+        row2.Children.Add(pinBox); row2.Children.Add(gstBox); row2.Children.Add(regStatusBox);
+        stack.Children.Add(row2);
+
+        var row3 = new Grid { ColumnSpacing = 8 };
+        row3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+        Grid.SetColumn(phoneBox, 0); Grid.SetColumn(emailBox, 1); Grid.SetColumn(ledgerBox, 2);
+        row3.Children.Add(phoneBox); row3.Children.Add(emailBox); row3.Children.Add(ledgerBox);
+        stack.Children.Add(row3);
+
+        var row4 = new Grid { ColumnSpacing = 8 };
+        row4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(creditBox, 0); Grid.SetColumn(rateBox, 1); Grid.SetColumn(taxTreatmentBox, 2);
+        row4.Children.Add(creditBox); row4.Children.Add(rateBox); row4.Children.Add(taxTreatmentBox);
+        stack.Children.Add(row4);
+
+        var dialog = new ContentDialog
+        {
+            Title = existing is null ? "Add Customer" : $"Edit {existing.Name}",
+            Content = new ScrollViewer { Content = stack, MaxHeight = 520 },
+            PrimaryButtonText = "Save Customer",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(nameBox.Text))
+            return;
+
+        Store.UpsertCustomer(new CustomerData
+        {
+            Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
+            Name = nameBox.Text.Trim(),
+            Address = addrBox.Text.Trim(),
+            City = cityBox.Text.Trim(),
+            State = stateBox.Text.Trim(),
+            StateCode = stateCodeBox.Text.Trim(),
+            PinCode = pinBox.Text.Trim(),
+            Gst = gstBox.Text.Trim().ToUpperInvariant(),
+            RegistrationStatus = regStatusBox.SelectedItem?.ToString() ?? "Registered",
+            Phone = phoneBox.Text.Trim(),
+            Email = emailBox.Text.Trim(),
+            LedgerCode = ledgerBox.Text.Trim(),
+            DefaultCreditDays = int.TryParse(creditBox.Text, out var cd) ? cd : 0,
+            DefaultInterestRate = decimal.TryParse(rateBox.Text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var ir) ? ir : 0m,
+            TaxTreatment = taxTreatmentBox.SelectedItem?.ToString() ?? TaxTreatments.Auto
+        });
+        RenderCustomers();
     }
 }

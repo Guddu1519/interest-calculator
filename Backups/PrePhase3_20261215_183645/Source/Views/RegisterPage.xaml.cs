@@ -1,0 +1,555 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace InterestCalculatorNative;
+
+public sealed partial class RegisterPage : Page
+{
+    private readonly HashSet<int> _selectedIds = [];
+    private string _statusFilter = "All";
+    private bool _updatingSelectAll;
+
+    private DataStore Store => App.Store ?? throw new InvalidOperationException("DataStore is not initialized.");
+
+    public RegisterPage()
+    {
+        InitializeComponent();
+        UiMotion.BindInfoBars(RegisterStatusBar);
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        UpdateFilterVisuals();
+        Refresh();
+    }
+
+    private void UpdateFilterVisuals()
+    {
+        var activeBg = (Brush)Application.Current.Resources["AppCellBackgroundBrush"];
+        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var activeFg = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+        var inactiveFg = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+
+        foreach (var btn in new[] { FilterAllBtn, FilterPendingBtn, FilterSettledBtn })
+        {
+            var selected = (btn.Tag?.ToString() ?? "All") == _statusFilter;
+            btn.Background = selected ? activeBg : transparent;
+            btn.Foreground = selected ? activeFg : inactiveFg;
+        }
+    }
+
+    private void Refresh()
+    {
+        var allNotes = Store.Data.Register.Notes;
+        var totalBilled = allNotes.Sum(n => n.Total);
+        var pendingTotal = allNotes.Where(n => !n.IsSettled).Sum(n => n.Total);
+        TotalCountText.Text = allNotes.Count.ToString();
+        TotalValueText.Text = Format.Money(pendingTotal);
+        TotalBilledCaption.Text = $"Total billed: {Format.Money(totalBilled)}";
+        RegisterSubtitle.Text = $"Active company: {Store.ActiveProfile.DisplayName} — View, settle, batch print, or export party statements";
+
+        var validIds = allNotes.Select(n => n.Id).ToHashSet();
+        _selectedIds.RemoveWhere(id => !validIds.Contains(id));
+
+        var query = SearchBox.Text?.Trim() ?? "";
+        var filtered = allNotes
+            .OrderByDescending(n => n.Id)
+            .Where(n => _statusFilter switch
+            {
+                "Pending" => !n.IsSettled,
+                "Settled" => n.IsSettled,
+                _ => true
+            })
+            .Where(n => $"{n.Number} {n.Buyer} {n.Date}".Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        RegisterRows.Children.Clear();
+        EmptyStateText.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        for (var i = 0; i < filtered.Count; i++)
+        {
+            var note = filtered[i];
+            var isLast = i == filtered.Count - 1;
+            var rowBorder = new Border
+            {
+                BorderBrush = (Brush)Application.Current.Resources["AppSeparatorBrush"],
+                BorderThickness = new Thickness(0, 0, 0, isLast ? 0 : 1),
+                Padding = new Thickness(18, 12, 18, 12)
+            };
+
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(85) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(95) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(115) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(310) });
+
+            var rowCheck = new CheckBox
+            {
+                IsChecked = _selectedIds.Contains(note.Id),
+                MinWidth = 0,
+                Padding = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            rowCheck.Checked += (_, _) => { _selectedIds.Add(note.Id); UpdateBatchBar(filtered); };
+            rowCheck.Unchecked += (_, _) => { _selectedIds.Remove(note.Id); UpdateBatchBar(filtered); };
+
+            var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var dateText = new TextBlock { Text = note.Date, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
+            var buyerText = new TextBlock { Text = note.Buyer, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var totalText = new TextBlock { Text = Format.Money(note.Total), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+
+            var statusBtn = new Button
+            {
+                Content = note.IsSettled ? "Settled" : "Pending",
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(10, 4, 10, 4),
+                MinHeight = 26,
+                FontSize = 12,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                BorderThickness = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = note.IsSettled
+                    ? new SolidColorBrush(Windows.UI.Color.FromArgb(32, 22, 163, 74))
+                    : new SolidColorBrush(Windows.UI.Color.FromArgb(32, 217, 119, 6)),
+                Foreground = note.IsSettled
+                    ? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 21, 128, 61))
+                    : new SolidColorBrush(Windows.UI.Color.FromArgb(255, 180, 83, 9))
+            };
+            ToolTipService.SetToolTip(statusBtn, note.IsSettled ? "Click to mark Pending" : "Click to mark Settled");
+            statusBtn.Click += (_, _) =>
+            {
+                Store.ToggleSettled(note.Id, !note.IsSettled);
+                Refresh();
+            };
+
+            var pillStyle = (Style)Application.Current.Resources["ApplePillButtonStyle"];
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["ApplePrimaryPillButtonStyle"], MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
+            var printBtn = new Button { Content = "Print", Style = pillStyle, MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
+            var pdfBtn = new Button { Content = "Party PDF", Style = pillStyle, MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
+            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Style = pillStyle, MinHeight = 32, Padding = new Thickness(9, 5, 9, 5) };
+            ToolTipService.SetToolTip(delBtn, "Move to Trash");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delBtn, $"Delete {note.Number}");
+
+            openBtn.Click += (_, _) => App.MainAppWindow.OpenCalculatorForNote(note.Id);
+            printBtn.Click += async (_, _) => await ReprintNoteAsync(note, printBtn);
+            pdfBtn.Click += async (_, _) => await ExportNotePdfAsync(note, pdfBtn);
+            delBtn.Click += (_, _) => DeleteNote(note.Id);
+
+            if (!note.IsCancelled)
+            {
+                var cancelBtn = new Button { Content = "Cancel", Style = (Style)Application.Current.Resources["ApplePillButtonStyle"] };
+                cancelBtn.Click += async (_, _) => await CancelNoteAsync(note);
+                actions.Children.Add(cancelBtn);
+            }
+            actions.Children.Add(openBtn);
+            actions.Children.Add(printBtn);
+            actions.Children.Add(pdfBtn);
+            actions.Children.Add(delBtn);
+
+            Grid.SetColumn(rowCheck, 0);
+            Grid.SetColumn(numText, 1);
+            Grid.SetColumn(dateText, 2);
+            Grid.SetColumn(buyerText, 3);
+            Grid.SetColumn(totalText, 4);
+            Grid.SetColumn(statusBtn, 5);
+            Grid.SetColumn(actions, 6);
+
+            grid.Children.Add(rowCheck);
+            grid.Children.Add(numText);
+            grid.Children.Add(dateText);
+            grid.Children.Add(buyerText);
+            grid.Children.Add(totalText);
+            grid.Children.Add(statusBtn);
+            grid.Children.Add(actions);
+
+            rowBorder.Child = grid;
+            RegisterRows.Children.Add(rowBorder);
+        }
+
+        UpdateBatchBar(filtered);
+    }
+
+    private void UpdateBatchBar(List<NoteRecord> visible)
+    {
+        _updatingSelectAll = true;
+        SelectAllCheckBox.IsChecked = visible.Count > 0 && visible.All(n => _selectedIds.Contains(n.Id));
+        _updatingSelectAll = false;
+
+        BatchCountText.Text = $"{_selectedIds.Count} debit note{(_selectedIds.Count == 1 ? "" : "s")} selected";
+        BatchActionBar.Visibility = _selectedIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void SelectAll_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_updatingSelectAll) return;
+        var select = SelectAllCheckBox.IsChecked == true;
+        var query = SearchBox.Text?.Trim() ?? "";
+        var visible = Store.Data.Register.Notes
+            .Where(n => _statusFilter switch { "Pending" => !n.IsSettled, "Settled" => n.IsSettled, _ => true })
+            .Where(n => $"{n.Number} {n.Buyer} {n.Date}".Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        foreach (var n in visible)
+        {
+            if (select) _selectedIds.Add(n.Id);
+            else _selectedIds.Remove(n.Id);
+        }
+        Refresh();
+    }
+
+    private void ShowNotice(string message, InfoBarSeverity severity)
+    {
+        RegisterStatusBar.Message = message;
+        RegisterStatusBar.Severity = severity;
+        RegisterStatusBar.IsOpen = true;
+    }
+
+    private async void ExportRegisterPdf_Click(object sender, RoutedEventArgs e)
+    {
+        var query = SearchBox.Text?.Trim() ?? "";
+        var filtered = Store.Data.Register.Notes
+            .Where(n => _statusFilter switch { "Pending" => !n.IsSettled, "Settled" => n.IsSettled, _ => true })
+            .Where(n => $"{n.Number} {n.Buyer} {n.Date}".Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (filtered.Count == 0)
+        {
+            ShowNotice("No debit notes match the current filter.", InfoBarSeverity.Warning);
+            return;
+        }
+
+        var picker = new FileSavePicker { SuggestedFileName = $"Interest Register - {DateTime.Now:yyyy-MM-dd}" };
+        picker.FileTypeChoices.Add("PDF document", [".pdf"]);
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+        var file = await picker.PickSaveFileAsync();
+        if (file is null) return;
+
+        var company = Store.Data.Company;
+        var filterLabel = $"{_statusFilter}{(string.IsNullOrWhiteSpace(query) ? "" : $" • \"{query}\"")}";
+        await Task.Run(() => PdfRenderer.CreateRegisterReport(file.Path, filtered, company, filterLabel));
+        ShowNotice("Interest Register PDF saved.", InfoBarSeverity.Success);
+    }
+
+    private async Task CancelNoteAsync(NoteRecord note)
+    {
+        var reasonBox = new TextBox { Header = "Cancellation Reason", PlaceholderText = "e.g. Revised calculation / Duplicate entry" };
+        var dialog = new ContentDialog
+        {
+            Title = $"Cancel {note.Number}?",
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new TextBlock { Text = "The debit note number will be retained in the audit trail and cannot be reused.", TextWrapping = TextWrapping.Wrap },
+                    reasonBox
+                }
+            },
+            PrimaryButtonText = "Cancel Debit Note",
+            CloseButtonText = "Keep",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        Store.CancelNote(note.Id, string.IsNullOrWhiteSpace(reasonBox.Text) ? "Cancelled by user" : reasonBox.Text.Trim());
+        ShowNotice($"{note.Number} marked Cancelled (audit trail preserved).", InfoBarSeverity.Informational);
+        Refresh();
+    }
+
+    private void StatusFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn) return;
+        _statusFilter = btn.Tag?.ToString() ?? "All";
+        UpdateFilterVisuals();
+        Refresh();
+    }
+
+    private static CalculationResult ComputeResultForNote(NoteRecord note)
+    {
+        var f = note.Data.Fields;
+        var multi = f.GetValueOrDefault("mode") == "multi";
+        var payments = note.Data.Payments
+            .Where(p => p.Count >= 2 && (!string.IsNullOrWhiteSpace(p[0]) || !string.IsNullOrWhiteSpace(p[1])))
+            .Select(p => new PaymentInput(Format.ParseDate(p[0]), Format.ParseMoney(p[1], "payment amount")))
+            .ToList();
+        var bills = multi
+            ? note.Data.Bills.Select(b => new BillInput(b.ElementAtOrDefault(0)?.Trim() ?? "", Format.ParseDate(b.ElementAtOrDefault(1)), Format.ParseMoney(b.ElementAtOrDefault(2), "bill amount"))).ToList()
+            : [];
+
+        var input = new CalculationInput
+        {
+            MultipleBills = multi,
+            Gross = multi ? bills.Sum(b => b.Amount) : Format.ParseMoney(f.GetValueOrDefault("amount"), "bill amount"),
+            GstPercent = Format.ParseMoney(f.GetValueOrDefault("gst", "5"), "GST rate"),
+            BillDate = multi ? bills.MinBy(b => b.Date)?.Date ?? default : Format.ParseDate(f.GetValueOrDefault("bill")),
+            CalculationDate = !string.IsNullOrWhiteSpace(f.GetValueOrDefault("asOf")) ? Format.ParseDate(f["asOf"]) : null,
+            GraceDays = int.TryParse(f.GetValueOrDefault("grace"), out var grace) ? grace : 0,
+            AnnualRatePercent = Format.ParseMoney(f.GetValueOrDefault("rate"), "annual interest rate"),
+            ExcludeInvoiceGst = f.GetValueOrDefault("basis") == "net",
+            ApplyInterestGst = f.GetValueOrDefault("tax", "yes") != "no",
+            Bills = bills,
+            Payments = payments
+        };
+
+        return InterestEngine.Calculate(input);
+    }
+
+    private static NoteSnapshot EnsureNoteNo(NoteRecord note)
+    {
+        var fields = new Dictionary<string, string>(note.Data.Fields);
+        fields["noteNo"] = note.Number;
+        return new NoteSnapshot { Fields = fields, Bills = note.Data.Bills, Payments = note.Data.Payments };
+    }
+
+    private static string SafeFileName(string name) =>
+        string.Join("-", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+
+    private async Task ReprintNoteAsync(NoteRecord note, Button printBtn)
+    {
+        if (!printBtn.IsEnabled) return;
+        printBtn.IsEnabled = false;
+        printBtn.Content = "Opening...";
+        try
+        {
+            var result = ComputeResultForNote(note);
+            await App.PrintService.PrintAsync(App.MainAppWindow, EnsureNoteNo(note), result, Store.Data.Company);
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = "Could not print: " + ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            printBtn.Content = "Print";
+            printBtn.IsEnabled = true;
+        }
+    }
+
+    private async Task ExportNotePdfAsync(NoteRecord note, Button pdfBtn)
+    {
+        if (!pdfBtn.IsEnabled) return;
+        pdfBtn.IsEnabled = false;
+        pdfBtn.Content = "Saving...";
+        try
+        {
+            var result = ComputeResultForNote(note);
+            var picker = new FileSavePicker { SuggestedFileName = SafeFileName($"{note.Buyer.Trim()} - {note.Number}") };
+            picker.FileTypeChoices.Add("PDF document", [".pdf"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+
+            var snapshot = EnsureNoteNo(note);
+            var company = Store.Data.Company;
+            await Task.Run(() => PdfRenderer.Create(file.Path, snapshot, result, company, true));
+            RegisterStatusBar.Message = $"Saved Party PDF for {note.Number}.";
+            RegisterStatusBar.Severity = InfoBarSeverity.Success;
+            RegisterStatusBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = "Could not save PDF: " + ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            pdfBtn.Content = "Party PDF";
+            pdfBtn.IsEnabled = true;
+        }
+    }
+
+    private async void BatchPrint_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedIds.Count == 0 || !BatchPrintBtn.IsEnabled) return;
+        BatchPrintBtn.IsEnabled = false;
+        BatchPrintBtn.Content = "Preparing...";
+        try
+        {
+            var selected = Store.Data.Register.Notes.Where(n => _selectedIds.Contains(n.Id)).OrderBy(n => n.Id).ToList();
+            var items = selected.Select(n => (EnsureNoteNo(n), ComputeResultForNote(n))).ToList();
+            await App.PrintService.PrintBatchAsync(App.MainAppWindow, items, Store.Data.Company);
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = "Batch print failed: " + ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            BatchPrintBtn.Content = "Print Selected";
+            BatchPrintBtn.IsEnabled = true;
+        }
+    }
+
+    private async void BatchPdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedIds.Count == 0 || !BatchPdfBtn.IsEnabled) return;
+        BatchPdfBtn.IsEnabled = false;
+        BatchPdfBtn.Content = "Exporting...";
+        try
+        {
+            var picker = new FolderPicker();
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is null) return;
+
+            var selected = Store.Data.Register.Notes.Where(n => _selectedIds.Contains(n.Id)).OrderBy(n => n.Id).ToList();
+            var company = Store.Data.Company;
+            await Task.Run(() =>
+            {
+                foreach (var n in selected)
+                {
+                    var res = ComputeResultForNote(n);
+                    var path = Path.Combine(folder.Path, SafeFileName($"{n.Buyer.Trim()} - {n.Number}.pdf"));
+                    PdfRenderer.Create(path, EnsureNoteNo(n), res, company, true);
+                }
+            });
+
+            RegisterStatusBar.Message = $"Exported {selected.Count} Party PDF(s) to {folder.Path}";
+            RegisterStatusBar.Severity = InfoBarSeverity.Success;
+            RegisterStatusBar.IsOpen = true;
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = "Bulk export failed: " + ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+        finally
+        {
+            BatchPdfBtn.Content = "Export Selected PDFs...";
+            BatchPdfBtn.IsEnabled = true;
+        }
+    }
+
+    private void BatchSettle_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var id in _selectedIds.ToList())
+            Store.ToggleSettled(id, true);
+        _selectedIds.Clear();
+        Refresh();
+    }
+
+    private void BatchClear_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedIds.Clear();
+        Refresh();
+    }
+
+    private async void PartyStatement_Click(object sender, RoutedEventArgs e)
+    {
+        var groups = Store.Data.Register.Notes
+            .Where(n => !string.IsNullOrWhiteSpace(n.Buyer))
+            .GroupBy(n => n.Buyer.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key)
+            .ToList();
+
+        if (groups.Count == 0)
+        {
+            RegisterStatusBar.Message = "Save at least one debit note to generate a party statement.";
+            RegisterStatusBar.Severity = InfoBarSeverity.Informational;
+            RegisterStatusBar.IsOpen = true;
+            return;
+        }
+
+        var buyerBox = new ComboBox
+        {
+            Header = "Select buyer / party",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = groups.Select(g => g.Key).ToList(),
+            SelectedIndex = 0
+        };
+        var summaryText = new TextBlock { TextWrapping = TextWrapping.Wrap };
+
+        void UpdateSummary()
+        {
+            var idx = buyerBox.SelectedIndex;
+            if (idx < 0 || idx >= groups.Count) return;
+            var g = groups[idx];
+            var total = g.Sum(n => n.Total);
+            var settled = g.Where(n => n.IsSettled).Sum(n => n.Total);
+            var pending = total - settled;
+            summaryText.Text = $"Notes: {g.Count()}  |  Total Billed: {Format.Money(total)}\nSettled: {Format.Money(settled)}  |  Pending: {Format.Money(pending)}";
+        }
+        buyerBox.SelectionChanged += (_, _) => UpdateSummary();
+        UpdateSummary();
+
+        var stack = new StackPanel { Spacing = 12 };
+        stack.Children.Add(buyerBox);
+        stack.Children.Add(summaryText);
+
+        var dialog = new ContentDialog
+        {
+            Title = "Party-wise Statement",
+            Content = stack,
+            PrimaryButtonText = "Export Statement PDF",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
+
+        var chosenGroup = groups[Math.Max(0, buyerBox.SelectedIndex)];
+        var picker = new FileSavePicker { SuggestedFileName = SafeFileName($"{chosenGroup.Key} - Party Statement") };
+        picker.FileTypeChoices.Add("PDF document", [".pdf"]);
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+        var file = await picker.PickSaveFileAsync();
+        if (file is null) return;
+
+        var notes = chosenGroup.ToList();
+        var company = Store.Data.Company;
+        await Task.Run(() => PdfRenderer.CreatePartyStatement(file.Path, chosenGroup.Key, notes, company));
+        RegisterStatusBar.Message = $"Saved Party Statement PDF for {chosenGroup.Key}.";
+        RegisterStatusBar.Severity = InfoBarSeverity.Success;
+        RegisterStatusBar.IsOpen = true;
+    }
+
+    private void DeleteNote(int id)
+    {
+        try
+        {
+            Store.Delete(id);
+            _selectedIds.Remove(id);
+            RegisterStatusBar.Message = $"Moved note to Trash (recoverable in Settings).";
+            RegisterStatusBar.Severity = InfoBarSeverity.Informational;
+            RegisterStatusBar.IsOpen = true;
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => Refresh();
+    private void NewNote_Click(object sender, RoutedEventArgs e) => App.MainAppWindow.OpenCalculatorForNote(null);
+
+    private void SearchAccelerator_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SearchBox.Focus(FocusState.Programmatic);
+    }
+
+    private void NewAccelerator_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        App.MainAppWindow.OpenCalculatorForNote(null);
+    }
+}

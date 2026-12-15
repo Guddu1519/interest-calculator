@@ -27,10 +27,12 @@ public sealed partial class CalculatorPage : Page
         InitializeComponent();
         UiMotion.BindInfoBars(StatusInfoBar);
 
-        NoteDateBox.Text = Format.Date(DateOnly.FromDateTime(DateTime.Now));
+        var today = Format.Date(DateOnly.FromDateTime(DateTime.Now));
+        NoteDateBox.Text = today;
+        AsOfBox.Text = today;
         foreach (var box in new[]
         {
-            AmountBox, GstBox, BillDateBox, GraceBox, RateBox,
+            AmountBox, GstBox, BillDateBox, GraceBox, RateBox, AsOfBox,
             BuyerBox, BuyerAddressBox, BuyerCityBox, BuyerGstBox,
             InvoiceNumberBox, NoteDateBox, RemarksBox
         })
@@ -39,6 +41,7 @@ public sealed partial class CalculatorPage : Page
         }
 
         BillDateBox.TextChanged += FormatDateInput;
+        AsOfBox.TextChanged += FormatDateInput;
         NoteDateBox.TextChanged += FormatDateInput;
         NoteNumberBox.TextChanged += (_, _) =>
         {
@@ -54,6 +57,8 @@ public sealed partial class CalculatorPage : Page
         NoteNumberBox.BeforeTextChanging += FilterIntegerInput;
         BasisBox.SelectionChanged += (_, _) => Recalculate();
         TaxBox.SelectionChanged += (_, _) => Recalculate();
+        TaxTreatmentBox.SelectionChanged += (_, _) => Recalculate();
+        BuyerBox.LostFocus += (_, _) => AutoPopulateCustomer();
 
         AddPayment();
         UpdateNoteNumber();
@@ -233,25 +238,108 @@ public sealed partial class CalculatorPage : Page
             ? _bills.Select(b => new BillInput(b.Number.Text.Trim(), Format.ParseDate(b.Date.Text), Format.ParseMoney(b.Amount.Text, "bill amount"))).ToList()
             : [];
 
+        var invoiceRefs = multi ? bills.Select(b => b.Number) : [InvoiceNumberBox.Text];
+        var prev = Store.GetPreviousChargesForInvoices(BuyerBox.Text, invoiceRefs, _activeId);
+        var prevCharged = prev.PreviouslyChargedInterest;
+
         return new CalculationInput
         {
             MultipleBills = multi,
             Gross = multi ? bills.Sum(b => b.Amount) : Format.ParseMoney(AmountBox.Text, "bill amount"),
             GstPercent = Format.ParseMoney(GstBox.Text, "GST rate"),
             BillDate = multi ? bills.MinBy(b => b.Date)?.Date ?? default : Format.ParseDate(BillDateBox.Text),
+            CalculationDate = string.IsNullOrWhiteSpace(AsOfBox.Text) ? DateOnly.FromDateTime(DateTime.Now) : Format.ParseDate(AsOfBox.Text),
             GraceDays = int.TryParse(GraceBox.Text, out var grace) ? grace : throw new ArgumentException("Enter grace days as a whole number."),
             AnnualRatePercent = Format.ParseMoney(RateBox.Text, "annual interest rate"),
             ExcludeInvoiceGst = BasisBox.SelectedIndex == 1,
             ApplyInterestGst = TaxBox.SelectedIndex == 0,
+            TaxTreatment = ResolveTaxTreatment(),
+            PreviouslyChargedInterest = prevCharged,
             Bills = bills,
             Payments = payments
         };
     }
 
+    private string ResolveTaxTreatment()
+    {
+        var tag = (TaxTreatmentBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? TaxTreatments.Auto;
+        if (tag != TaxTreatments.Auto) return tag;
+
+        var sellerState = Store.Data.Company.StateCode.Trim();
+        if (string.IsNullOrEmpty(sellerState) && Store.Data.Company.Gst.Trim().Length >= 2)
+            sellerState = Store.Data.Company.Gst.Trim()[..2];
+
+        var customer = Store.FindCustomer(BuyerBox.Text);
+        var buyerState = customer?.StateCode.Trim() ?? "";
+        if (string.IsNullOrEmpty(buyerState) && BuyerGstBox.Text.Trim().Length >= 2)
+            buyerState = BuyerGstBox.Text.Trim()[..2];
+
+        if (!string.IsNullOrEmpty(sellerState) && !string.IsNullOrEmpty(buyerState))
+            return string.Equals(sellerState, buyerState, StringComparison.OrdinalIgnoreCase) ? TaxTreatments.CgstSgst : TaxTreatments.Igst;
+
+        return TaxTreatments.CgstSgst;
+    }
+
+    private string _lastAutoCustomer = "";
+
+    private void AutoPopulateCustomer()
+    {
+        if (_loading || string.IsNullOrWhiteSpace(BuyerBox.Text)) return;
+        var customer = Store.FindCustomer(BuyerBox.Text);
+        if (customer is null) return;
+
+        var switchedCustomer = !string.Equals(_lastAutoCustomer, customer.Name.Trim(), StringComparison.OrdinalIgnoreCase);
+        _lastAutoCustomer = customer.Name.Trim();
+
+        _loading = true;
+        if (switchedCustomer || string.IsNullOrWhiteSpace(BuyerAddressBox.Text))
+            BuyerAddressBox.Text = customer.Address;
+
+        var cityParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(customer.City)) cityParts.Add(customer.City);
+        if (!string.IsNullOrWhiteSpace(customer.State))
+            cityParts.Add(string.IsNullOrWhiteSpace(customer.StateCode) ? customer.State : $"{customer.State} ({customer.StateCode})");
+        if (!string.IsNullOrWhiteSpace(customer.PinCode)) cityParts.Add(customer.PinCode);
+        if (switchedCustomer || string.IsNullOrWhiteSpace(BuyerCityBox.Text))
+            BuyerCityBox.Text = string.Join(", ", cityParts);
+
+        if (switchedCustomer || string.IsNullOrWhiteSpace(BuyerGstBox.Text))
+            BuyerGstBox.Text = customer.Gst;
+        if (customer.DefaultCreditDays > 0 && (switchedCustomer || string.IsNullOrWhiteSpace(GraceBox.Text)))
+            GraceBox.Text = customer.DefaultCreditDays.ToString();
+        if (customer.DefaultInterestRate > 0 && (switchedCustomer || string.IsNullOrWhiteSpace(RateBox.Text)))
+            RateBox.Text = customer.DefaultInterestRate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (customer.DefaultGstPercent >= 0 && (switchedCustomer || string.IsNullOrWhiteSpace(GstBox.Text)))
+            GstBox.Text = customer.DefaultGstPercent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (switchedCustomer && !string.IsNullOrWhiteSpace(customer.TaxTreatment))
+        {
+            TaxTreatmentBox.SelectedIndex = customer.TaxTreatment switch
+            {
+                TaxTreatments.CgstSgst => 1,
+                TaxTreatments.Igst => 2,
+                TaxTreatments.Exempt => 3,
+                _ => 0
+            };
+        }
+
+        _loading = false;
+        Recalculate();
+    }
+
+    private PrintLayoutMode SelectedPrintLayout()
+    {
+        var tag = (PrintLayoutBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString();
+        return tag switch
+        {
+            "A5Landscape" => PrintLayoutMode.A5Landscape,
+            "DualA5OnA4Portrait" => PrintLayoutMode.DualA5OnA4Portrait,
+            _ => PrintLayoutMode.A4Portrait
+        };
+    }
+
     private bool HasMinimumInputsForLiveCalculation()
     {
-        var hasPayment = _payments.Any(p => !string.IsNullOrWhiteSpace(p.Date.Text) && !string.IsNullOrWhiteSpace(p.Amount.Text));
-        if (!hasPayment || string.IsNullOrWhiteSpace(GraceBox.Text) || string.IsNullOrWhiteSpace(RateBox.Text))
+        if (string.IsNullOrWhiteSpace(GraceBox.Text) || string.IsNullOrWhiteSpace(RateBox.Text))
             return false;
 
         if (_isMultiMode)
@@ -263,7 +351,6 @@ public sealed partial class CalculatorPage : Page
     private void ResetSummaryMetrics()
     {
         _calculation = null;
-        AsOfBox.Text = "";
         MetricAsOf.Text = "—";
         MetricDue.Text = "—";
         MetricPayments.Text = "—";
@@ -297,7 +384,6 @@ public sealed partial class CalculatorPage : Page
             _calculation = InterestEngine.Calculate(input);
             StatusInfoBar.IsOpen = false;
 
-            AsOfBox.Text = Format.Date(_calculation.CalculatedUpTo);
             MetricAsOf.Text = Format.Date(_calculation.CalculatedUpTo);
             MetricDue.Text = input.MultipleBills ? "See each bill" : Format.Date(_calculation.DueDate);
             MetricPayments.Text = Format.Money(_calculation.TotalPayments);
@@ -386,10 +472,12 @@ public sealed partial class CalculatorPage : Page
             ["amount"] = AmountBox.Text,
             ["gst"] = GstBox.Text,
             ["bill"] = BillDateBox.Text,
+            ["asOf"] = AsOfBox.Text,
             ["grace"] = GraceBox.Text,
             ["rate"] = RateBox.Text,
             ["basis"] = BasisBox.SelectedIndex == 1 ? "net" : "gross",
             ["tax"] = TaxBox.SelectedIndex == 0 ? "yes" : "no",
+            ["taxTreatment"] = (TaxTreatmentBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? TaxTreatments.Auto,
             ["buyer"] = BuyerBox.Text,
             ["buyerAddress"] = BuyerAddressBox.Text,
             ["buyerCityState"] = BuyerCityBox.Text,
@@ -416,10 +504,19 @@ public sealed partial class CalculatorPage : Page
         AmountBox.Text = f.GetValueOrDefault("amount", "");
         GstBox.Text = f.GetValueOrDefault("gst", "5");
         BillDateBox.Text = f.GetValueOrDefault("bill", "");
+        AsOfBox.Text = f.GetValueOrDefault("asOf", f.GetValueOrDefault("noteDate", Format.Date(DateOnly.FromDateTime(DateTime.Now))));
         GraceBox.Text = f.GetValueOrDefault("grace", "");
         RateBox.Text = f.GetValueOrDefault("rate", "");
         BasisBox.SelectedIndex = f.GetValueOrDefault("basis") == "net" ? 1 : 0;
         TaxBox.SelectedIndex = f.GetValueOrDefault("tax") == "no" ? 1 : 0;
+        var savedTreatment = f.GetValueOrDefault("taxTreatment", TaxTreatments.Auto);
+        TaxTreatmentBox.SelectedIndex = savedTreatment switch
+        {
+            TaxTreatments.CgstSgst => 1,
+            TaxTreatments.Igst => 2,
+            TaxTreatments.Exempt => 3,
+            _ => 0
+        };
         BuyerBox.Text = f.GetValueOrDefault("buyer", "");
         BuyerAddressBox.Text = f.GetValueOrDefault("buyerAddress", "");
         BuyerCityBox.Text = f.GetValueOrDefault("buyerCityState", "");
@@ -518,7 +615,8 @@ public sealed partial class CalculatorPage : Page
             Fields = new Dictionary<string, string>
             {
                 ["gst"] = "5",
-                ["noteDate"] = Format.Date(DateOnly.FromDateTime(DateTime.Now))
+                ["noteDate"] = Format.Date(DateOnly.FromDateTime(DateTime.Now)),
+                ["asOf"] = Format.Date(DateOnly.FromDateTime(DateTime.Now))
             }
         });
         UpdateNoteNumber();
@@ -539,22 +637,71 @@ public sealed partial class CalculatorPage : Page
                 (!_isMultiMode && string.IsNullOrWhiteSpace(InvoiceNumberBox.Text)))
                 throw new InvalidOperationException("Complete buyer name, debit note date, and invoice reference.");
 
-            Format.ParseDate(NoteDateBox.Text);
+            var issueDate = Format.ParseDate(NoteDateBox.Text);
+            var company = Store.Data.Company;
+            if (string.IsNullOrWhiteSpace(company.Name))
+                throw new InvalidOperationException("Complete registered Company Name in Settings before issuing a formal Debit Note.");
+            if (string.IsNullOrWhiteSpace(BuyerAddressBox.Text) || string.IsNullOrWhiteSpace(BuyerCityBox.Text))
+                throw new InvalidOperationException("Enter Customer Billing Address and City/State/PIN before issuing a formal Debit Note (or export a Calculation Statement instead).");
+
+            var customer = Store.FindCustomer(BuyerBox.Text);
+            var isUnregistered = string.Equals(customer?.RegistrationStatus, "Unregistered", StringComparison.OrdinalIgnoreCase);
+            if (!isUnregistered && _calculation.GstOnInterest > 0m && string.IsNullOrWhiteSpace(BuyerGstBox.Text))
+                throw new InvalidOperationException("Enter Customer GSTIN (or mark customer Unregistered in Customer Master) before issuing a taxable Debit Note.");
+
+            var fy = Format.FinancialYear(issueDate);
             if (string.IsNullOrWhiteSpace(NoteNumberBox.Text))
-                NoteNumberBox.Text = (_activeId ?? Store.NextAvailableNumber()).ToString();
+                NoteNumberBox.Text = (_activeId ?? Store.NextAvailableNumber(fy)).ToString();
             if (!int.TryParse(NoteNumberBox.Text.Trim(), out var desiredId) || desiredId <= 0)
                 throw new InvalidOperationException("Enter a valid numeric debit note number (1, 2, 3...).");
-            var note = Store.SaveNote(_activeId, Snapshot(), _calculation.NetPayable, desiredId);
+            var note = Store.SaveNote(_activeId, Snapshot(), _calculation.InterestIncludingGst, desiredId, _calculation);
             _activeId = note.Id;
             UpdateNoteNumber(preserveCustom: true);
-            ShowStatus($"{note.Number} saved.", InfoBarSeverity.Success);
-            await UiMotion.PulseConfirmAsync(SaveButton, $"{note.Number} Saved");
+            ShowStatus($"{note.Number} issued.", InfoBarSeverity.Success);
+            await UiMotion.PulseConfirmAsync(SaveButton, $"{note.Number} Issued");
             SaveButton.Visibility = Visibility.Collapsed;
             PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
         }
         catch (Exception error)
         {
             ShowStatus("Not saved: " + error.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private async void StatementClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || !btn.IsEnabled) return;
+        btn.IsEnabled = false;
+        btn.Content = "Generating Statement...";
+        try
+        {
+            Recalculate();
+            if (_calculation is null)
+                throw new InvalidOperationException("Complete valid invoice and calculation details first.");
+
+            var picker = new FileSavePicker { SuggestedFileName = $"{(string.IsNullOrWhiteSpace(BuyerBox.Text) ? "Customer" : BuyerBox.Text.Trim())} - Interest Calculation Statement" };
+            picker.FileTypeChoices.Add("PDF document", [".pdf"]);
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+
+            var snapshot = Snapshot();
+            var calc = _calculation;
+            var company = Store.Data.Company;
+            var layout = SelectedPrintLayout();
+            var invoiceRefs = _isMultiMode ? _bills.Select(b => b.Number.Text) : [InvoiceNumberBox.Text];
+            var prevSt = Store.GetPreviousChargesForInvoices(BuyerBox.Text, invoiceRefs, _activeId);
+            await Task.Run(() => PdfRenderer.Create(file.Path, snapshot, calc, company, true, DocumentKind.CalculationStatement, layout, prevSt.UnpaidPreviousDebitNotes));
+            ShowStatus("Non-posting Calculation Statement PDF saved (no debit note number consumed).", InfoBarSeverity.Success);
+        }
+        catch (Exception error)
+        {
+            ShowStatus("Could not generate statement: " + error.Message, InfoBarSeverity.Error);
+        }
+        finally
+        {
+            btn.Content = "Export Calculation Statement (PDF)";
+            btn.IsEnabled = true;
         }
     }
 
@@ -567,8 +714,10 @@ public sealed partial class CalculatorPage : Page
         {
             Recalculate();
             if (_calculation is null || _activeId is null)
-                throw new InvalidOperationException("Save a valid PDN before printing.");
-            await App.PrintService.PrintAsync(App.MainAppWindow, Snapshot(), _calculation, Store.Data.Company);
+                throw new InvalidOperationException("Issue a valid debit note before printing.");
+            var invoiceRefs = _isMultiMode ? _bills.Select(b => b.Number.Text) : [InvoiceNumberBox.Text];
+            var prevPr = Store.GetPreviousChargesForInvoices(BuyerBox.Text, invoiceRefs, _activeId);
+            await App.PrintService.PrintAsync(App.MainAppWindow, Snapshot(), _calculation, Store.Data.Company, DocumentKind.InterestDebitNote, SelectedPrintLayout(), prevPr.UnpaidPreviousDebitNotes);
         }
         catch (Exception error)
         {
@@ -594,9 +743,9 @@ public sealed partial class CalculatorPage : Page
         {
             Recalculate();
             if (_calculation is null || _activeId is null)
-                throw new InvalidOperationException("Save a valid PDN before exporting PDF.");
+                throw new InvalidOperationException("Issue a valid debit note before exporting PDF.");
 
-            var picker = new FileSavePicker { SuggestedFileName = $"{BuyerBox.Text.Trim()} - PDN {_activeId}" };
+            var picker = new FileSavePicker { SuggestedFileName = $"{BuyerBox.Text.Trim()} - DN {_activeId}" };
             picker.FileTypeChoices.Add("PDF document", [".pdf"]);
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
             var file = await picker.PickSaveFileAsync();
@@ -605,8 +754,11 @@ public sealed partial class CalculatorPage : Page
             var snapshot = Snapshot();
             var calc = _calculation;
             var company = Store.Data.Company;
-            await Task.Run(() => PdfRenderer.Create(file.Path, snapshot, calc, company, true));
-            ShowStatus("Party PDF saved.", InfoBarSeverity.Success);
+            var layout = SelectedPrintLayout();
+            var invoiceRefs = _isMultiMode ? _bills.Select(b => b.Number.Text) : [InvoiceNumberBox.Text];
+            var prevPdf = Store.GetPreviousChargesForInvoices(BuyerBox.Text, invoiceRefs, _activeId);
+            await Task.Run(() => PdfRenderer.Create(file.Path, snapshot, calc, company, true, DocumentKind.InterestDebitNote, layout, prevPdf.UnpaidPreviousDebitNotes));
+            ShowStatus("Customer PDF saved.", InfoBarSeverity.Success);
         }
         catch (Exception error)
         {
@@ -616,7 +768,7 @@ public sealed partial class CalculatorPage : Page
         {
             if (btn is not null)
             {
-                btn.Content = "Save Party PDF";
+                btn.Content = "Save Customer PDF";
                 btn.IsEnabled = true;
             }
         }

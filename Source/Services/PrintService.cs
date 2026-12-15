@@ -21,19 +21,29 @@ public sealed class PrintService
     public void Register(Window window) { }
     public void Unregister() { }
 
-    public Task PrintAsync(Window window, NoteSnapshot note, CalculationResult result, CompanyData company)
+    public Task PrintAsync(
+        Window window,
+        NoteSnapshot note,
+        CalculationResult result,
+        CompanyData company,
+        DocumentKind kind = DocumentKind.InterestDebitNote,
+        PrintLayoutMode layout = PrintLayoutMode.A4Portrait,
+        decimal unpaidPreviousNotes = 0m,
+        bool partyOnly = false)
     {
-        var docTitle = $"Interest Debit Note {note.Fields.GetValueOrDefault("noteNo", "")}".Trim();
-        return PrintFromPdfAsync(docTitle, tempPdf => PdfRenderer.Create(tempPdf, note, result, company, partyOnly: false));
+        var docTitle = kind == DocumentKind.CalculationStatement
+            ? $"Interest Calculation Statement - {note.Fields.GetValueOrDefault("buyer", "")}".Trim()
+            : $"Interest Debit Note {note.Fields.GetValueOrDefault("noteNo", "")}".Trim();
+        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.Create(tempPdf, note, result, company, partyOnly, kind, layout, unpaidPreviousNotes));
     }
 
-    public Task PrintBatchAsync(Window window, List<(NoteSnapshot Note, CalculationResult Result)> items, CompanyData company)
+    public Task PrintBatchAsync(Window window, List<(NoteSnapshot Note, CalculationResult Result)> items, CompanyData company, PrintLayoutMode layout = PrintLayoutMode.A4Portrait)
     {
         var docTitle = $"{items.Count} Interest Debit Notes";
-        return PrintFromPdfAsync(docTitle, tempPdf => PdfRenderer.CreateBatch(tempPdf, items, company));
+        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.CreateBatch(tempPdf, items, company, layout));
     }
 
-    private async Task PrintFromPdfAsync(string docTitle, Action<string> buildPdf)
+    private async Task PrintFromPdfAsync(string docTitle, PrintLayoutMode layout, Action<string> buildPdf)
     {
         if (_isPrinting) return;
         _isPrinting = true;
@@ -76,7 +86,7 @@ public sealed class PrintService
             if (pageImages.Count == 0)
                 throw new InvalidOperationException("No printable pages were generated.");
 
-            await ShowPreviewAndPrintAsync(docTitle, previewImages, pageImages);
+            await ShowPreviewAndPrintAsync(docTitle, layout, previewImages, pageImages);
         }
         finally
         {
@@ -107,7 +117,7 @@ public sealed class PrintService
         return img;
     }
 
-    private static Task ShowPreviewAndPrintAsync(string docTitle, List<BitmapImage> previewImages, List<Bitmap> pageImages)
+    private static Task ShowPreviewAndPrintAsync(string docTitle, PrintLayoutMode layout, List<BitmapImage> previewImages, List<Bitmap> pageImages)
     {
         var tcs = new TaskCompletionSource();
         var previewWindow = new Window { Title = $"Print Preview — {docTitle}" };
@@ -135,7 +145,13 @@ public sealed class PrintService
 
         var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         titleStack.Children.Add(new TextBlock { Text = $"Print Preview — {docTitle}", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        titleStack.Children.Add(new TextBlock { Text = $"{pageImages.Count} page{(pageImages.Count == 1 ? "" : "s")} • A4", Style = (Style)Application.Current.Resources["CaptionLabelStyle"] });
+        var layoutLabel = layout switch
+        {
+            PrintLayoutMode.A5Landscape => "A5 Landscape",
+            PrintLayoutMode.DualA5OnA4Portrait => "2× A5 on A4 Portrait",
+            _ => "A4 Portrait"
+        };
+        titleStack.Children.Add(new TextBlock { Text = $"{pageImages.Count} page{(pageImages.Count == 1 ? "" : "s")} • {layoutLabel}", Style = (Style)Application.Current.Resources["CaptionLabelStyle"] });
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         var closeBtn = new Button

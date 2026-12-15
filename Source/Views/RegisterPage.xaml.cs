@@ -46,8 +46,8 @@ public sealed partial class RegisterPage : Page
     private void Refresh()
     {
         var allNotes = Store.Data.Register.Notes;
-        var totalBilled = allNotes.Sum(n => n.Total);
-        var pendingTotal = allNotes.Where(n => !n.IsSettled).Sum(n => n.Total);
+        var totalBilled = allNotes.Where(n => !n.IsCancelled).Sum(n => n.EffectiveDebitNoteValue);
+        var pendingTotal = allNotes.Where(n => !n.IsCancelled).Sum(n => n.OutstandingInterestBalance);
         TotalCountText.Text = allNotes.Count.ToString();
         TotalValueText.Text = Format.Money(pendingTotal);
         TotalBilledCaption.Text = $"Total billed: {Format.Money(totalBilled)}";
@@ -89,7 +89,7 @@ public sealed partial class RegisterPage : Page
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(115) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(310) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(346) });
 
             var rowCheck = new CheckBox
             {
@@ -104,11 +104,12 @@ public sealed partial class RegisterPage : Page
             var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var dateText = new TextBlock { Text = note.Date, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
             var buyerText = new TextBlock { Text = note.Buyer, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            var totalText = new TextBlock { Text = Format.Money(note.Total), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var totalText = new TextBlock { Text = Format.Money(note.EffectiveDebitNoteValue), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
 
             var statusBtn = new Button
             {
-                Content = note.IsSettled ? "Settled" : "Pending",
+                Content = note.EffectiveStatus,
+                IsEnabled = !note.IsCancelled,
                 CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(10, 4, 10, 4),
                 MinHeight = 26,
@@ -149,6 +150,32 @@ public sealed partial class RegisterPage : Page
             actions.Children.Add(printBtn);
             actions.Children.Add(pdfBtn);
             actions.Children.Add(delBtn);
+
+            if (!note.IsCancelled)
+            {
+                var flyout = new MenuFlyout();
+                if (note.OutstandingInterestBalance > 0m)
+                {
+                    var payItem = new MenuFlyoutItem { Text = "Record Interest Payment", Icon = new SymbolIcon(Symbol.Add) };
+                    payItem.Click += async (_, _) => await RecordPaymentAsync(note);
+                    flyout.Items.Add(payItem);
+                }
+                var cancelItem = new MenuFlyoutItem { Text = "Cancel Debit Note", Icon = new SymbolIcon(Symbol.Cancel) };
+                cancelItem.Click += async (_, _) => await CancelNoteAsync(note);
+                flyout.Items.Add(cancelItem);
+
+                var moreBtn = new Button
+                {
+                    Content = new SymbolIcon(Symbol.More),
+                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                    BorderThickness = new Thickness(0),
+                    CornerRadius = UiMotion.ConcentricRadius(7, 0, 12, 4),
+                    Padding = new Thickness(8, 7, 8, 7),
+                    Flyout = flyout
+                };
+                ToolTipService.SetToolTip(moreBtn, "More actions (Record Payment / Cancel)");
+                actions.Children.Add(moreBtn);
+            }
 
             Grid.SetColumn(rowCheck, 0);
             Grid.SetColumn(numText, 1);
@@ -201,6 +228,98 @@ public sealed partial class RegisterPage : Page
         Refresh();
     }
 
+    private void ShowNotice(string message, InfoBarSeverity severity)
+    {
+        RegisterStatusBar.Message = message;
+        RegisterStatusBar.Severity = severity;
+        RegisterStatusBar.IsOpen = true;
+    }
+
+    private async void ExportRegisterPdf_Click(object sender, RoutedEventArgs e)
+    {
+        var query = SearchBox.Text?.Trim() ?? "";
+        var filtered = Store.Data.Register.Notes
+            .Where(n => _statusFilter switch { "Pending" => !n.IsSettled, "Settled" => n.IsSettled, _ => true })
+            .Where(n => $"{n.Number} {n.Buyer} {n.Date}".Contains(query, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (filtered.Count == 0)
+        {
+            ShowNotice("No debit notes match the current filter.", InfoBarSeverity.Warning);
+            return;
+        }
+
+        var picker = new FileSavePicker { SuggestedFileName = $"Interest Register - {DateTime.Now:yyyy-MM-dd}" };
+        picker.FileTypeChoices.Add("PDF document", [".pdf"]);
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
+        var file = await picker.PickSaveFileAsync();
+        if (file is null) return;
+
+        var company = Store.Data.Company;
+        var filterLabel = $"{_statusFilter}{(string.IsNullOrWhiteSpace(query) ? "" : $" • \"{query}\"")}";
+        await Task.Run(() => PdfRenderer.CreateRegisterReport(file.Path, filtered, company, filterLabel));
+        ShowNotice("Interest Register PDF saved.", InfoBarSeverity.Success);
+    }
+
+    private async Task RecordPaymentAsync(NoteRecord note)
+    {
+        var dateBox = new TextBox { Header = "Payment Date (dd-mm-yyyy)", Text = Format.Date(DateOnly.FromDateTime(DateTime.Now)) };
+        var amtBox = new TextBox { Header = $"Interest Payment Amount (Balance: {Format.Money(note.OutstandingInterestBalance)})", Text = note.OutstandingInterestBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) };
+        var modeBox = new ComboBox { Header = "Payment Mode", HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var m in new[] { "NEFT / RTGS", "UPI", "Cheque", "Cash", "Bank Transfer" }) modeBox.Items.Add(m);
+        modeBox.SelectedIndex = 0;
+        var refBox = new TextBox { Header = "Reference / UTR / Cheque No.", PlaceholderText = "Optional reference" };
+
+        var dialog = new ContentDialog
+        {
+            Title = $"Record Interest Payment — {note.Number}",
+            Content = new StackPanel { Spacing = 8, Width = 380, Children = { dateBox, amtBox, modeBox, refBox } },
+            PrimaryButtonText = "Record Receipt",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
+        try
+        {
+            var dt = Format.ParseDate(dateBox.Text);
+            var amt = Format.ParseMoney(amtBox.Text, "payment amount");
+            Store.RecordInterestPayment(note.Id, dt, amt, refBox.Text, modeBox.SelectedItem?.ToString() ?? "");
+            ShowNotice($"Recorded {Format.Money(amt)} against {note.Number}. Remaining balance: {Format.Money(note.OutstandingInterestBalance)}.", InfoBarSeverity.Success);
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            ShowNotice(ex.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private async Task CancelNoteAsync(NoteRecord note)
+    {
+        var reasonBox = new TextBox { Header = "Cancellation Reason", PlaceholderText = "e.g. Revised calculation / Duplicate entry" };
+        var dialog = new ContentDialog
+        {
+            Title = $"Cancel {note.Number}?",
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new TextBlock { Text = "The debit note number will be retained in the audit trail and cannot be reused.", TextWrapping = TextWrapping.Wrap },
+                    reasonBox
+                }
+            },
+            PrimaryButtonText = "Cancel Debit Note",
+            CloseButtonText = "Keep",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        Store.CancelNote(note.Id, string.IsNullOrWhiteSpace(reasonBox.Text) ? "Cancelled by user" : reasonBox.Text.Trim());
+        ShowNotice($"{note.Number} marked Cancelled (audit trail preserved).", InfoBarSeverity.Informational);
+        Refresh();
+    }
+
     private void StatusFilter_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button btn) return;
@@ -227,6 +346,7 @@ public sealed partial class RegisterPage : Page
             Gross = multi ? bills.Sum(b => b.Amount) : Format.ParseMoney(f.GetValueOrDefault("amount"), "bill amount"),
             GstPercent = Format.ParseMoney(f.GetValueOrDefault("gst", "5"), "GST rate"),
             BillDate = multi ? bills.MinBy(b => b.Date)?.Date ?? default : Format.ParseDate(f.GetValueOrDefault("bill")),
+            CalculationDate = !string.IsNullOrWhiteSpace(f.GetValueOrDefault("asOf")) ? Format.ParseDate(f["asOf"]) : null,
             GraceDays = int.TryParse(f.GetValueOrDefault("grace"), out var grace) ? grace : 0,
             AnnualRatePercent = Format.ParseMoney(f.GetValueOrDefault("rate"), "annual interest rate"),
             ExcludeInvoiceGst = f.GetValueOrDefault("basis") == "net",

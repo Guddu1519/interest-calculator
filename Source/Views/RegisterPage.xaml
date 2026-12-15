@@ -34,7 +34,8 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Button Content="Party Statement" Style="{StaticResource ApplePillButtonStyle}" MinHeight="38" Click="PartyStatement_Click"/>
+                    <Button Content="Register PDF" Style="{StaticResource ApplePillButtonStyle}" MinHeight="38" Click="ExportRegisterPdf_Click"/>
+                    <Button Content="Customer Statement" Style="{StaticResource ApplePillButtonStyle}" MinHeight="38" Click="PartyStatement_Click"/>
                     <Button Content="+ New Debit Note" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="38" Click="NewNote_Click"/>
                 </StackPanel>
             </Grid>
@@ -128,13 +129,13 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="115"/>
                                     <ColumnDefinition Width="92"/>
-                                    <ColumnDefinition Width="310"/>
+                                    <ColumnDefinition Width="346"/>
                                 </Grid.ColumnDefinitions>
                                 <CheckBox x:Name="SelectAllCheckBox" Grid.Column="0" MinWidth="0" Padding="0" VerticalAlignment="Center" Checked="SelectAll_Changed" Unchecked="SelectAll_Changed"/>
                                 <TextBlock Grid.Column="1" Text="VOUCHER #" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="2" Text="DATE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="3" Text="BUYER / PARTY" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="4" Text="NET PAYABLE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="CUSTOMER" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="4" Text="DN VALUE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="5" Text="STATUS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="6" Text="ACTIONS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>

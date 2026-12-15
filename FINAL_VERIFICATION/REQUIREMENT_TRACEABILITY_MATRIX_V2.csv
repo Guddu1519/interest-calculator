@@ -1,0 +1,91 @@
+RequirementID,Section,Priority,PreviousStatus,UpdatedStatus,ChangesImplemented,SourceFile,TestEvidence,RemainingLimitations
+REQ-01.01,01. Engine,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 3/6 30/30 pass,None
+REQ-01.02,01. Engine,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1/2 30/30 pass,None
+REQ-01.03,01. Engine,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1/2 30/30 pass,None
+REQ-01.04,01. Engine,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,30/30 pass,None
+REQ-01.05,01. Engine,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1/2 30/30 pass,None
+REQ-01.06,01. Engine,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1/2 30/30 pass,None
+REQ-01.07,01. Engine,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,9/9 PDFs match engine,None
+REQ-02.01,02. Doc Types,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,02_HI_COLOUR_CalcStatement_A4.pdf,None
+REQ-02.02,02. Doc Types,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-02.03,02. Doc Types,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Fixed DN Value column,Source/PdfRenderer.cs,08_CustomerStatement_PartialPaid.pdf,None
+REQ-02.04,02. Doc Types,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Fixed DN Value & DD/MM/YYYY,Source/PdfRenderer.cs,09_Register_PartialAndCancelled.pdf,None
+REQ-02.05,02. Doc Types,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,02_HI_COLOUR_CalcStatement_A4.pdf,None
+REQ-02.06,02. Doc Types,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/Views/CalculatorPage.xaml.cs,StatementClicked never calls SaveNote,None
+REQ-03.01,03. Company,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/CalculatorModels.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-03.02,03. Company,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/DataStore.cs,Backup created in Backups/,None
+REQ-03.03,03. Company,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-03.04,03. Company,Optional,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,PrintSignatureImage flag,None
+REQ-03.05,03. Company,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,DrawSignatoryBlock,None
+REQ-04.01,04. Customer,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/CalculatorModels.cs,CustomerData model,None
+REQ-04.02,04. Customer,Mandatory,IMPLEMENTED BUT NOT TESTED,IMPLEMENTED BUT NOT TESTED,Enhanced customer switch reset,Source/Views/CalculatorPage.xaml.cs,Compiled & launched,Requires live UI click
+REQ-04.03,04. Customer,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,05/06 PDFs omit blanks,None
+REQ-04.04,04. Customer,Mandatory,NOT IMPLEMENTED,IMPLEMENTED BUT NOT TESTED,Added statutory pre-issue checks in SaveClicked,Source/Views/CalculatorPage.xaml.cs,Compiled & launched,Requires live UI click
+REQ-04.05,04. Customer,Mandatory,IMPLEMENTED BUT NOT TESTED,IMPLEMENTED BUT NOT TESTED,Preserved,Source/Views/SettingsPage.xaml.cs,Compiled & launched,Requires live UI click
+REQ-04.06,04. Customer,Mandatory,PARTIALLY IMPLEMENTED,IMPLEMENTED BUT NOT TESTED,Added DefaultGstPercent & TaxTreatment auto-apply,Source/Views/CalculatorPage.xaml.cs,Compiled & launched,Requires live UI click
+REQ-05.01,05. Doc ID,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-05.02,05. Doc ID,Mandatory,PARTIALLY IMPLEMENTED,COMPLETED AND VERIFIED,Added UseFinancialYearReset & FY migration backfill,Source/DataStore.cs,TEST 5 FY 2025-26 vs 2026-27 pass,None
+REQ-05.03,05. Doc ID,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/DataStore.cs,Migration preserves Id/Number,None
+REQ-05.04,05. Doc ID,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/Views/RegisterPage.xaml.cs,Reprint/PDF never calls SaveNote,None
+REQ-05.05,05. Doc ID,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Updated FY-scoped duplicate guard,Source/DataStore.cs,SaveNote checks,None
+REQ-05.06,05. Doc ID,Mandatory,IMPLEMENTED BUT NOT TESTED,COMPLETED AND VERIFIED,Tested CancelNote & persistence,Source/DataStore.cs,TEST 5 & 09_Register PDF,None
+REQ-05.07,05. Doc ID,Mandatory,IMPLEMENTED BUT NOT TESTED,COMPLETED AND VERIFIED,Tested AuditTrail across migration/receipt/cancel,Source/DataStore.cs,TEST 5,None
+REQ-06.01,06. Method,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-06.02,06. Method,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1 & 2 pass,None
+REQ-06.03,06. Method,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1 pass,None
+REQ-06.04,06. Method,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1 & 2 pass,None
+REQ-06.05,06. Method,Mandatory,PARTIALLY IMPLEMENTED,COMPLETED AND VERIFIED,Added explicit Actual/365 End-Start rule,Source/PdfRenderer.cs,01 & 06 PDFs visually verified,None
+REQ-06.06,06. Method,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,ExcludeInvoiceGst intact,None
+REQ-07.01,07. Invoice Calc,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,06_MultiBill_MixedGST_Schedule.pdf,None
+REQ-07.02,07. Invoice Calc,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,06_MultiBill_MixedGST_Schedule.pdf,None
+REQ-07.03,07. Invoice Calc,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-07.04,07. Invoice Calc,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01 & 06 PDFs,None
+REQ-07.05,07. Invoice Calc,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,06_MultiBill_MixedGST_Schedule.pdf,None
+REQ-07.06,07. Invoice Calc,Mandatory,NOT IMPLEMENTED,COMPLETED AND VERIFIED,Added multi-bill detailed schedule table,Source/PdfRenderer.cs,06_MultiBill_MixedGST_Schedule.pdf,None
+REQ-08.01,08. Payments,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01 & 07 PDFs,None
+REQ-08.02,08. Payments,Optional,NOT IMPLEMENTED,PARTIALLY IMPLEMENTED,Added Reference to PaymentInput/BreakdownRow/PDF,Source/CalculatorModels.cs; PdfRenderer.cs,07_MultiPage_26Payments.pdf,Calculator UI row omits Reference box
+REQ-08.03,08. Payments,Optional,NOT IMPLEMENTED,PARTIALLY IMPLEMENTED,Added Mode to PaymentInput/BreakdownRow/PDF,Source/CalculatorModels.cs; PdfRenderer.cs,07_MultiPage_26Payments.pdf,Calculator UI row omits Mode box
+REQ-08.04,08. Payments,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,06_MultiBill_MixedGST_Schedule.pdf,None
+REQ-08.05,08. Payments,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Added Advance allocation support,Source/InterestEngine.cs,TEST 4 pass,None
+REQ-09.01,09. Summary,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-09.02,09. Summary,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-09.03,09. Summary,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-09.04,09. Summary,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/Services/NumberToWords.cs,TEST 1 pass,None
+REQ-09.05,09. Summary,Mandatory,IMPLEMENTED INCORRECTLY,COMPLETED AND VERIFIED,Fixed SaveNote to store InterestIncludingGst + migration + Register/Statement PDFs,Source/Views/CalculatorPage.xaml.cs; DataStore.cs; PdfRenderer.cs,TEST 5 & 08/09 PDFs show ₹52830.00,None
+REQ-10.01,10. GST,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1/2/3 pass,None
+REQ-10.02,10. GST,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1 & 3 pass,None
+REQ-10.03,10. GST,Mandatory,IMPLEMENTED BUT NOT TESTED,IMPLEMENTED BUT NOT TESTED,Preserved,Source/Views/CalculatorPage.xaml.cs,Compiled & launched,Requires live UI click
+REQ-10.04,10. GST,Mandatory,NOT IMPLEMENTED,COMPLETED AND VERIFIED,Implemented per-bill GST rate/treatment & consolidation,Source/InterestEngine.cs; PdfRenderer.cs,TEST 3 & 06_MultiBill_MixedGST_Schedule.pdf,None
+REQ-10.05,10. GST,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 1 & 3 pass,None
+REQ-10.06,10. GST,Mandatory,PARTIALLY IMPLEMENTED,PARTIALLY IMPLEMENTED,Added Place of Supply & conditional IRN display,Source/PdfRenderer.cs,05_Letterhead_45_45_20_20mm.pdf,Requires external NIC/IRP API for live IRN/QR
+REQ-11.01,11. Dup Guard,Mandatory,PARTIALLY IMPLEMENTED,COMPLETED AND VERIFIED,Implemented RecordInterestPayment/ReverseInterestPayment & UI,Source/DataStore.cs; RegisterPage.xaml.cs,TEST 5 & 08/09 PDFs,None
+REQ-11.02,11. Dup Guard,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Enhanced GetPreviousChargesForInvoices with received/unpaid,Source/DataStore.cs,TEST 5 pass,None
+REQ-11.03,11. Dup Guard,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,TEST 5 pass,None
+REQ-11.04,11. Dup Guard,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/InterestEngine.cs,30/30 pass,None
+REQ-12.01,12. Terms,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,All 9 PDFs verified,None
+REQ-12.02,12. Terms,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/Views/CalculatorPage.xaml,Compiled & launched,None
+REQ-12.03,12. Terms,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,All 9 PDFs verified,None
+REQ-13.01,13. PDF Design,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Made column offsets width-proportional,Source/PdfRenderer.cs,All 9 PDFs verified,None
+REQ-13.02,13. PDF Design,Mandatory,PARTIALLY IMPLEMENTED,COMPLETED AND VERIFIED,Fixed CreateRegisterReport date formatting to DD/MM/YYYY,Source/PdfRenderer.cs,09_Register_PartialAndCancelled.pdf shows 15/12/2026,None
+REQ-13.03,13. PDF Design,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,All 9 PDFs verified,None
+REQ-13.04,13. PDF Design,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,OCR confirmed searchable ₹,None
+REQ-13.05,13. PDF Design,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Fixed 20mm margin column overlap,Source/PdfRenderer.cs,05_Letterhead_45_45_20_20mm.pdf verified,None
+REQ-14.01,14. Print,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01/03/04 PDFs verified,None
+REQ-14.02,14. Print,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-14.03,14. Print,Mandatory,IMPLEMENTED BUT NOT TESTED,COMPLETED AND VERIFIED,Tested 45/45/20/20mm letterhead & fixed column scaling,Source/PdfRenderer.cs,05_Letterhead_45_45_20_20mm.pdf,None
+REQ-14.04,14. Print,Mandatory,IMPLEMENTED BUT NOT TESTED,COMPLETED AND VERIFIED,Tested 26-row 3-page PDF with repeated headers,Source/PdfRenderer.cs,07_MultiPage_26Payments.pdf,None
+REQ-14.05,14. Print,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,04_DualA5onA4 vs others,None
+REQ-14.06,14. Print,Mandatory,PARTIALLY IMPLEMENTED,PARTIALLY IMPLEMENTED,Preserved proportional A5 landscape scaling,Source/PdfRenderer.cs,03_HI_COLOUR_DebitNote_A5Landscape.pdf,Uses scaled A4 rather than native wide A5
+REQ-15.01,15. Bank,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-15.02,15. Bank,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/CalculatorModels.cs,IsSelected verified,None
+REQ-15.03,15. Bank,Optional,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,Zero bank icons,None
+REQ-15.04,15. Bank,Optional,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,Payment Reference line verified,None
+REQ-16.01,16. Auth,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-16.02,16. Auth,Optional,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01_HI_COLOUR_DebitNote_A4.pdf,None
+REQ-16.03,16. Auth,Optional,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01 & 02 PDFs verified,None
+REQ-16.04,16. Auth,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,All 9 PDFs verified,None
+REQ-17.01,17. Regression,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Phase3Verify/Program.cs,TEST 1 100% pass,None
+REQ-17.02,17. Regression,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Preserved,Source/PdfRenderer.cs,01 & 09 PDFs show ₹52830 vs ₹152293,None
+REQ-18.01,18. QA,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Expanded to 30 assertions,Phase3Verify/Program.cs,30/30 passed,None
+REQ-18.02,18. QA,Mandatory,COMPLETED AND VERIFIED,COMPLETED AND VERIFIED,Inspected 9 PDFs incl letterhead & 3-page,FINAL_VERIFICATION/Sample_PDFs,9/9 inspected,None
+REQ-18.03,18. QA,Mandatory,IMPLEMENTED BUT NOT TESTED,IMPLEMENTED BUT NOT TESTED,Published self-contained exe & verified launch PID 708,Test/App/InterestCalculator.exe,Process running & responding,Physical printer spooler & manual UI walkthrough

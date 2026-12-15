@@ -114,21 +114,27 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <TextBox x:Name="AmountBox" Grid.Row="0" Grid.Column="0" Header="Bill amount incl. GST (₹)" InputScope="Number" CornerRadius="8"/>
-                                <TextBox x:Name="GstBox" Grid.Row="0" Grid.Column="1" Header="GST rate (%)" InputScope="Number" Text="5" CornerRadius="8"/>
-                                <TextBox x:Name="BillDateBox" Grid.Row="0" Grid.Column="2" Header="Bill date" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
+                                <TextBox x:Name="AmountBox" Grid.Row="0" Grid.Column="0" Header="Original Invoice Amount (₹)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="GstBox" Grid.Row="0" Grid.Column="1" Header="GST Rate (%)" InputScope="Number" Text="5" CornerRadius="8"/>
+                                <TextBox x:Name="BillDateBox" Grid.Row="0" Grid.Column="2" Header="Invoice Date" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
 
-                                <TextBox x:Name="GraceBox" Grid.Row="1" Grid.Column="0" Header="Grace period (days)" InputScope="Number" CornerRadius="8"/>
-                                <TextBox x:Name="RateBox" Grid.Row="1" Grid.Column="1" Header="Annual interest (%)" InputScope="Number" CornerRadius="8"/>
-                                <TextBox x:Name="AsOfBox" Grid.Row="1" Grid.Column="2" Header="Calculated up to" IsReadOnly="True" CornerRadius="8"/>
+                                <TextBox x:Name="GraceBox" Grid.Row="1" Grid.Column="0" Header="Credit Period (days)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="RateBox" Grid.Row="1" Grid.Column="1" Header="Annual Interest Rate (%)" InputScope="Number" CornerRadius="8"/>
+                                <TextBox x:Name="AsOfBox" Grid.Row="1" Grid.Column="2" Header="Interest Calculated Through" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
 
-                                <ComboBox x:Name="BasisBox" Grid.Row="2" Grid.Column="0" HorizontalAlignment="Stretch" Header="Interest basis" SelectedIndex="0" CornerRadius="8">
-                                    <ComboBoxItem Content="Including invoice GST"/>
-                                    <ComboBoxItem Content="Excluding invoice GST"/>
+                                <ComboBox x:Name="BasisBox" Grid.Row="2" Grid.Column="0" HorizontalAlignment="Stretch" Header="Interest Basis" SelectedIndex="0" CornerRadius="8">
+                                    <ComboBoxItem Content="Invoice Value Incl. GST"/>
+                                    <ComboBoxItem Content="Invoice Value Excl. GST"/>
                                 </ComboBox>
-                                <ComboBox x:Name="TaxBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Header="GST on interest" SelectedIndex="0" CornerRadius="8">
-                                    <ComboBoxItem Content="Apply invoice GST rate"/>
-                                    <ComboBoxItem Content="Do not apply GST"/>
+                                <ComboBox x:Name="TaxBox" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Header="GST on Interest" SelectedIndex="0" CornerRadius="8">
+                                    <ComboBoxItem Content="Apply GST Rate"/>
+                                    <ComboBoxItem Content="Do Not Apply GST"/>
+                                </ComboBox>
+                                <ComboBox x:Name="TaxTreatmentBox" Grid.Row="2" Grid.Column="2" HorizontalAlignment="Stretch" Header="GST Treatment" SelectedIndex="0" CornerRadius="8">
+                                    <ComboBoxItem Content="Auto (State-based)" Tag="Auto"/>
+                                    <ComboBoxItem Content="CGST + SGST (Intra-state)" Tag="CGST+SGST"/>
+                                    <ComboBoxItem Content="IGST (Inter-state)" Tag="IGST"/>
+                                    <ComboBoxItem Content="Exempt" Tag="Exempt"/>
                                 </ComboBox>
                             </Grid>
                         </StackPanel>
@@ -187,12 +193,12 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
-                                <TextBox x:Name="BuyerBox" Grid.Row="0" Grid.Column="0" Header="Buyer / party name" CornerRadius="8"/>
-                                <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Buyer address" CornerRadius="8"/>
-                                <TextBox x:Name="BuyerCityBox" Grid.Row="0" Grid.Column="2" Header="Buyer city &amp; state" CornerRadius="8"/>
+                                <TextBox x:Name="BuyerBox" Grid.Row="0" Grid.Column="0" Header="Customer Name" CornerRadius="8"/>
+                                <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Billing Address" CornerRadius="8"/>
+                                <TextBox x:Name="BuyerCityBox" Grid.Row="0" Grid.Column="2" Header="City, State &amp; PIN" CornerRadius="8"/>
 
-                                <TextBox x:Name="BuyerGstBox" Grid.Row="1" Grid.Column="0" Header="Buyer GSTIN" CornerRadius="8"/>
-                                <TextBox x:Name="InvoiceNumberBox" Grid.Row="1" Grid.Column="1" Header="Original invoice number" CornerRadius="8"/>
+                                <TextBox x:Name="BuyerGstBox" Grid.Row="1" Grid.Column="0" Header="Customer GSTIN" CornerRadius="8"/>
+                                <TextBox x:Name="InvoiceNumberBox" Grid.Row="1" Grid.Column="1" Header="Invoice No." CornerRadius="8"/>
                                 <StackPanel x:Name="NoteNumberField" Grid.Row="1" Grid.Column="2" Spacing="4">
                                     <TextBlock Text="Debit note number"/>
                                     <Grid ColumnSpacing="0">
@@ -212,7 +218,7 @@
                                     </Grid>
                                 </StackPanel>
 
-                                <TextBox x:Name="NoteDateBox" Grid.Row="2" Grid.Column="0" Header="Debit note date" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
+                                <TextBox x:Name="NoteDateBox" Grid.Row="2" Grid.Column="0" Header="Date of Issue" PlaceholderText="dd-mm-yyyy" CornerRadius="8"/>
                                 <TextBox x:Name="RemarksBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Header="Remarks" CornerRadius="8"/>
                             </Grid>
                         </StackPanel>
@@ -248,7 +254,7 @@
                             </LinearGradientBrush>
                         </Border.Background>
                         <StackPanel Spacing="8">
-                            <TextBlock Text="TOTAL NOW RECEIVABLE" FontSize="11" FontWeight="SemiBold" Foreground="#D4E4F7" CharacterSpacing="70"/>
+                            <TextBlock Text="TOTAL AMOUNT OUTSTANDING" FontSize="11" FontWeight="SemiBold" Foreground="#D4E4F7" CharacterSpacing="70"/>
                             <TextBlock x:Name="MetricNet" Text="₹0.00" FontSize="34" FontWeight="Bold" Foreground="White"/>
                             <Grid Margin="0,6,0,0">
                                 <Grid.ColumnDefinitions>
@@ -256,11 +262,11 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="Calculated up to" FontSize="12" Foreground="#D4E4F7"/>
+                                    <TextBlock Text="Interest Calculated Through" FontSize="12" Foreground="#D4E4F7"/>
                                     <TextBlock x:Name="MetricAsOf" Text="—" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Text="Due date" FontSize="12" Foreground="#D4E4F7"/>
+                                    <TextBlock Text="Invoice Due Date" FontSize="12" Foreground="#D4E4F7"/>
                                     <TextBlock x:Name="MetricDue" Text="—" FontSize="14" FontWeight="SemiBold" Foreground="White"/>
                                 </StackPanel>
                             </Grid>
@@ -272,15 +278,21 @@
 
                     <!-- Action Buttons (standalone Apple pill buttons, no white wrapper) -->
                     <StackPanel Spacing="8">
-                        <Button x:Name="SaveButton" Content="Save PDN" Click="SaveClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
+                        <ComboBox x:Name="PrintLayoutBox" Header="Print / PDF Layout" HorizontalAlignment="Stretch" SelectedIndex="0" CornerRadius="8">
+                            <ComboBoxItem Content="A4 Portrait" Tag="A4Portrait"/>
+                            <ComboBoxItem Content="A5 Landscape" Tag="A5Landscape"/>
+                            <ComboBoxItem Content="2× A5 on A4 Portrait" Tag="DualA5OnA4Portrait"/>
+                        </ComboBox>
+                        <Button x:Name="SaveButton" Content="Issue Debit Note" Click="SaveClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
+                        <Button x:Name="StatementButton" Content="Export Calculation Statement (PDF)" Click="StatementClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                         <Button x:Name="PrintButton" Content="Print Both Copies" Click="PrintClicked" Visibility="Collapsed" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
                         <Grid x:Name="PostSaveSecondaryRow" ColumnSpacing="8" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Button Grid.Column="0" Content="Save Party PDF" Click="PdfClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
-                            <Button Grid.Column="1" Content="New PDN" Click="NewClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
+                            <Button Grid.Column="0" Content="Save Customer PDF" Click="PdfClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
+                            <Button Grid.Column="1" Content="New Debit Note" Click="NewClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                         </Grid>
                         <Button x:Name="CopySummaryButton" Content="Copy WhatsApp / Email Summary" Click="CopySummaryClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                     </StackPanel>
@@ -292,12 +304,12 @@
 
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Total payments" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="Total Payments Received" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="MetricPayments" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
                             </Grid>
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Outstanding principal" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="Outstanding Principal" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="MetricPrincipal" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
                             </Grid>
 
@@ -305,22 +317,22 @@
 
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Interest before GST" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="Accrued Interest (Excl. GST)" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="MetricInterest" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
                             </Grid>
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="GST on interest" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="GST on Interest" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="MetricInterestGst" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
                             </Grid>
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Interest round off" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="Round-off Adjustment" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                 <TextBlock x:Name="MetricInterestRound" Grid.Column="1" FontWeight="SemiBold" Text="—"/>
                             </Grid>
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Interest including GST" FontWeight="SemiBold"/>
+                                <TextBlock Text="Total Debit Note Value" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="MetricInterestTotal" Grid.Column="1" FontWeight="Bold" Text="—"/>
                             </Grid>
 

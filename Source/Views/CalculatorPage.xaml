@@ -8,6 +8,7 @@
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="SaveAccelerator_Invoked"/>
+        <KeyboardAccelerator Key="F10" Invoked="SaveAccelerator_Invoked"/>
         <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="PrintAccelerator_Invoked"/>
         <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="NewAccelerator_Invoked"/>
     </Page.KeyboardAccelerators>

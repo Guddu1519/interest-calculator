@@ -157,6 +157,101 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(typeof(RegisterPage));
     }
 
+    private bool _isSwitchDialogOpen;
+
+    private async void SwitchCompanyAccelerator_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await ShowCompanySwitchDialogAsync();
+    }
+
+    public async Task ShowCompanySwitchDialogAsync()
+    {
+        if (App.Store is null || FirstRunOverlay.Visibility == Visibility.Visible || _isSwitchDialogOpen)
+            return;
+
+        _isSwitchDialogOpen = true;
+        try
+        {
+            var companies = App.Store.Data.Companies;
+            if (companies.Count == 0) return;
+
+            var list = new ListView
+            {
+                SelectionMode = ListViewSelectionMode.Single,
+                MaxHeight = 300,
+                MinWidth = 380
+            };
+            var selectedIdx = 0;
+            for (var i = 0; i < companies.Count; i++)
+            {
+                var comp = companies[i];
+                var isActive = comp.Id == App.Store.ActiveProfile.Id;
+                if (isActive) selectedIdx = i;
+
+                var panel = new StackPanel { Spacing = 2, Padding = new Thickness(4, 6, 4, 6) };
+                panel.Children.Add(new TextBlock
+                {
+                    Text = isActive ? $"{comp.DisplayName} (Active)" : comp.DisplayName,
+                    FontWeight = isActive ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.SemiBold,
+                    FontSize = 14
+                });
+                var gstPart = string.IsNullOrWhiteSpace(comp.Company.Gst) ? "" : $"GSTIN: {comp.Company.Gst} · ";
+                panel.Children.Add(new TextBlock
+                {
+                    Text = $"{gstPart}{comp.Register.Notes.Count} debit note(s)",
+                    FontSize = 12,
+                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                });
+                list.Items.Add(new ListViewItem { Content = panel, Tag = comp });
+            }
+            list.SelectedIndex = selectedIdx;
+
+            var dialog = new ContentDialog
+            {
+                Title = "Switch Company",
+                Content = list,
+                PrimaryButtonText = "Switch",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = RootGrid.XamlRoot
+            };
+            var confirmedByKeyOrTap = false;
+            list.DoubleTapped += (_, _) => { confirmedByKeyOrTap = true; dialog.Hide(); };
+            list.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Windows.System.VirtualKey.Enter && list.SelectedItem is ListViewItem)
+                {
+                    e.Handled = true;
+                    confirmedByKeyOrTap = true;
+                    dialog.Hide();
+                }
+            };
+            dialog.Opened += (_, _) => list.Focus(FocusState.Keyboard);
+
+            var result = await dialog.ShowAsync();
+            if (result != ContentDialogResult.Primary && !confirmedByKeyOrTap)
+                return;
+            if (list.SelectedItem is not ListViewItem { Tag: CompanyProfile chosen })
+                return;
+
+            if (chosen.Id != App.Store.ActiveProfile.Id)
+            {
+                App.Store.SwitchCompany(chosen.Id);
+                if (SettingsFrame.Visibility == Visibility.Visible && SettingsFrame.Content is SettingsPage sp)
+                    sp.RefreshIfNeeded();
+                else if (ContentFrame.Content is RegisterPage rp)
+                    rp.Refresh();
+                else if (ContentFrame.Content is CalculatorPage)
+                    ContentFrame.Navigate(typeof(CalculatorPage));
+            }
+        }
+        finally
+        {
+            _isSwitchDialogOpen = false;
+        }
+    }
+
     public async Task<ContentDialogResult> ShowModalDialogAsync(ContentDialog dialog)
     {
         UiMotion.SetBackgroundStageDimmed(NavView, true);

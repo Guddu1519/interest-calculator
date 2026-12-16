@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -227,19 +229,53 @@ public static class UiMotion
         sb.Begin();
     }
 
+    private static readonly ConditionalWeakTable<InfoBar, DispatcherQueueTimer> InfoBarTimers = new();
+
     /// <summary>
-    /// Collapses closed InfoBars so parent StackPanel Spacing does not add uneven trailing whitespace.
+    /// Collapses closed InfoBars so parent StackPanel Spacing does not add uneven trailing whitespace,
+    /// and automatically closes any open InfoBar after 3 seconds.
     /// </summary>
     public static void BindInfoBars(params InfoBar[] bars)
     {
         foreach (var bar in bars)
         {
             bar.Visibility = bar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+
+            void ResetAutoClose(InfoBar ib)
+            {
+                if (!InfoBarTimers.TryGetValue(ib, out var timer))
+                {
+                    var dq = ib.DispatcherQueue ?? DispatcherQueue.GetForCurrentThread();
+                    if (dq is null) return;
+                    timer = dq.CreateTimer();
+                    timer.Interval = TimeSpan.FromSeconds(3);
+                    timer.IsRepeating = false;
+                    timer.Tick += (_, _) => ib.IsOpen = false;
+                    InfoBarTimers.Add(ib, timer);
+                }
+
+                timer.Stop();
+                if (ib.IsOpen)
+                    timer.Start();
+            }
+
             bar.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (sender, _) =>
             {
                 if (sender is InfoBar ib)
+                {
                     ib.Visibility = ib.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+                    ResetAutoClose(ib);
+                }
             });
+
+            bar.RegisterPropertyChangedCallback(InfoBar.MessageProperty, (sender, _) =>
+            {
+                if (sender is InfoBar { IsOpen: true } ib)
+                    ResetAutoClose(ib);
+            });
+
+            if (bar.IsOpen)
+                ResetAutoClose(bar);
         }
     }
 

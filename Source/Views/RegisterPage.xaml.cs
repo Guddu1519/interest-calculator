@@ -46,7 +46,7 @@ public sealed partial class RegisterPage : Page
     private static decimal DisplayAmount(NoteRecord n) =>
         n.CombinedOutstanding > 0m ? n.CombinedOutstanding : n.EffectiveDebitNoteValue;
 
-    private void Refresh()
+    public void Refresh()
     {
         var allNotes = Store.Data.Register.Notes;
         var totalBilled = allNotes.Where(n => !n.IsCancelled).Sum(DisplayAmount);
@@ -157,31 +157,34 @@ public sealed partial class RegisterPage : Page
             actions.Children.Add(pdfBtn);
             actions.Children.Add(delBtn);
 
+            var flyout = new MenuFlyout();
+            if (!note.IsCancelled && note.OutstandingInterestBalance > 0m)
+            {
+                var payItem = new MenuFlyoutItem { Text = "Record Interest Payment", Icon = new SymbolIcon(Symbol.Add) };
+                payItem.Click += async (_, _) => await RecordPaymentAsync(note);
+                flyout.Items.Add(payItem);
+            }
+            var transferItem = new MenuFlyoutItem { Text = "Transfer to Company...", Icon = new SymbolIcon(Symbol.Switch) };
+            transferItem.Click += async (_, _) => await TransferNoteAsync(note);
+            flyout.Items.Add(transferItem);
             if (!note.IsCancelled)
             {
-                var flyout = new MenuFlyout();
-                if (note.OutstandingInterestBalance > 0m)
-                {
-                    var payItem = new MenuFlyoutItem { Text = "Record Interest Payment", Icon = new SymbolIcon(Symbol.Add) };
-                    payItem.Click += async (_, _) => await RecordPaymentAsync(note);
-                    flyout.Items.Add(payItem);
-                }
                 var cancelItem = new MenuFlyoutItem { Text = "Cancel Debit Note", Icon = new SymbolIcon(Symbol.Cancel) };
                 cancelItem.Click += async (_, _) => await CancelNoteAsync(note);
                 flyout.Items.Add(cancelItem);
-
-                var moreBtn = new Button
-                {
-                    Content = new SymbolIcon(Symbol.More),
-                    Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                    BorderThickness = new Thickness(0),
-                    CornerRadius = UiMotion.ConcentricRadius(7, 0, 12, 4),
-                    Padding = new Thickness(8, 7, 8, 7),
-                    Flyout = flyout
-                };
-                ToolTipService.SetToolTip(moreBtn, "More actions (Record Payment / Cancel)");
-                actions.Children.Add(moreBtn);
             }
+
+            var moreBtn = new Button
+            {
+                Content = new SymbolIcon(Symbol.More),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                CornerRadius = UiMotion.ConcentricRadius(7, 0, 12, 4),
+                Padding = new Thickness(8, 7, 8, 7),
+                Flyout = flyout
+            };
+            ToolTipService.SetToolTip(moreBtn, "More actions (Transfer / Record Payment / Cancel)");
+            actions.Children.Add(moreBtn);
 
             Grid.SetColumn(rowCheck, 0);
             Grid.SetColumn(numText, 1);
@@ -600,6 +603,83 @@ public sealed partial class RegisterPage : Page
             _selectedIds.Remove(note.Id);
             RegisterStatusBar.Message = $"Moved {note.Number} to Trash (recoverable in Settings).";
             RegisterStatusBar.Severity = InfoBarSeverity.Informational;
+            RegisterStatusBar.IsOpen = true;
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            RegisterStatusBar.Message = ex.Message;
+            RegisterStatusBar.Severity = InfoBarSeverity.Error;
+            RegisterStatusBar.IsOpen = true;
+        }
+    }
+
+    private async Task TransferNoteAsync(NoteRecord note)
+    {
+        var others = Store.Data.Companies.Where(c => c.Id != Store.ActiveProfile.Id).ToList();
+        if (others.Count == 0)
+        {
+            RegisterStatusBar.Message = "Add another company in Settings before transferring a debit note.";
+            RegisterStatusBar.Severity = InfoBarSeverity.Warning;
+            RegisterStatusBar.IsOpen = true;
+            return;
+        }
+
+        var list = new ListView
+        {
+            SelectionMode = ListViewSelectionMode.Single,
+            MaxHeight = 260,
+            Margin = new Thickness(0, 8, 0, 0)
+        };
+        foreach (var comp in others)
+        {
+            var (_, _, nextNo) = DataStore.PreviewNextNumberFor(comp, note.FinancialYear, note.Data);
+            var rowPanel = new StackPanel { Spacing = 2, Padding = new Thickness(4, 6, 4, 6) };
+            rowPanel.Children.Add(new TextBlock
+            {
+                Text = comp.DisplayName,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                FontSize = 14
+            });
+            var gstin = string.IsNullOrWhiteSpace(comp.Company.Gst) ? "" : $"GSTIN: {comp.Company.Gst} · ";
+            rowPanel.Children.Add(new TextBlock
+            {
+                Text = $"{gstin}Will be assigned: {nextNo}",
+                FontSize = 12,
+                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+            });
+            list.Items.Add(new ListViewItem { Content = rowPanel, Tag = comp });
+        }
+        list.SelectedIndex = 0;
+
+        var content = new StackPanel { Spacing = 8, MinWidth = 380 };
+        content.Children.Add(new TextBlock
+        {
+            Text = $"Move {note.Number} ({note.Buyer}, {Format.Money(note.EffectiveDebitNoteValue)}) from {Store.ActiveProfile.DisplayName} to:",
+            TextWrapping = TextWrapping.Wrap
+        });
+        content.Children.Add(list);
+
+        var dialog = new ContentDialog
+        {
+            Title = $"Transfer {note.Number}",
+            Content = content,
+            PrimaryButtonText = "Transfer",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+        list.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = list.SelectedItem is ListViewItem;
+
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
+        if (list.SelectedItem is not ListViewItem { Tag: CompanyProfile target }) return;
+
+        try
+        {
+            var (oldNo, newNo, targetName) = Store.TransferNoteToCompany(note.Id, target.Id);
+            _selectedIds.Remove(note.Id);
+            RegisterStatusBar.Message = $"Transferred {oldNo} to {targetName} as {newNo}.";
+            RegisterStatusBar.Severity = InfoBarSeverity.Success;
             RegisterStatusBar.IsOpen = true;
             Refresh();
         }

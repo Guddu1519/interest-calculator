@@ -271,14 +271,17 @@ public sealed class DataStore
         });
     }
 
-    public int NextAvailableNumber(string? financialYear = null)
+    public int NextAvailableNumber(string? financialYear = null) =>
+        NextAvailableNumberFor(ActiveProfile, financialYear);
+
+    public static int NextAvailableNumberFor(CompanyProfile profile, string? financialYear = null)
     {
-        if (Data.Company.UseFinancialYearReset && !string.IsNullOrWhiteSpace(financialYear))
+        if (profile.Company.UseFinancialYearReset && !string.IsNullOrWhiteSpace(financialYear))
         {
-            var maxFy = Data.Register.Notes
+            var maxFy = profile.Register.Notes
                 .Where(n => string.Equals(n.FinancialYear, financialYear, StringComparison.OrdinalIgnoreCase))
                 .Select(n => n.Id)
-                .Concat(Data.Register.Deleted
+                .Concat(profile.Register.Deleted
                     .Where(d => string.Equals(d.FinancialYear, financialYear, StringComparison.OrdinalIgnoreCase))
                     .Select(d => d.Id))
                 .DefaultIfEmpty(0)
@@ -286,11 +289,61 @@ public sealed class DataStore
             return maxFy + 1;
         }
 
-        var maxExisting = Data.Register.Notes.Select(note => note.Id)
-            .Concat(Data.Register.Deleted.Select(deleted => deleted.Id))
+        var maxExisting = profile.Register.Notes.Select(note => note.Id)
+            .Concat(profile.Register.Deleted.Select(deleted => deleted.Id))
             .DefaultIfEmpty(0)
             .Max();
-        return Math.Max(Data.Register.Next, maxExisting + 1);
+        return Math.Max(profile.Register.Next, maxExisting + 1);
+    }
+
+    public static (int Id, string FinancialYear, string FormattedNumber) PreviewNextNumberFor(CompanyProfile profile, string? existingFy, NoteSnapshot snapshot)
+    {
+        var issueDate = snapshot.Fields.TryGetValue("noteDate", out var rawDate) && DateOnly.TryParseExact(rawDate.Trim(), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedDate)
+            ? parsedDate
+            : DateOnly.FromDateTime(DateTime.Now);
+        var fy = string.IsNullOrWhiteSpace(existingFy) ? Format.FinancialYear(issueDate) : existingFy;
+        var nextId = NextAvailableNumberFor(profile, fy);
+        var prefix = profile.Company.NormalizedPrefix;
+        var formatted = profile.Company.UseFinancialYearReset ? $"{prefix}{fy}/{nextId}" : $"{prefix}{nextId}";
+        return (nextId, fy, formatted);
+    }
+
+    public (string OldNumber, string NewNumber, string TargetCompanyName) TransferNoteToCompany(int noteId, string targetCompanyId)
+    {
+        var note = ActiveProfile.Register.Notes.FirstOrDefault(n => n.Id == noteId)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        var target = Data.Companies.FirstOrDefault(c => c.Id == targetCompanyId)
+            ?? throw new InvalidOperationException("Selected company was not found.");
+        if (target.Id == ActiveProfile.Id)
+            throw new InvalidOperationException("Please select a different company.");
+
+        var oldId = note.Id;
+        var oldNumber = note.Number;
+        var (newId, fy, newNumber) = PreviewNextNumberFor(target, note.FinancialYear, note.Data);
+
+        note.Id = newId;
+        note.FinancialYear = fy;
+        note.Data ??= new NoteSnapshot();
+        note.Data.Fields["noteNo"] = newNumber;
+        note.AuditTrail ??= [];
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Transferred from {ActiveProfile.DisplayName} ({oldNumber}) to {target.DisplayName} ({newNumber})");
+
+        ActiveProfile.Register.Notes.Remove(note);
+        if (!ActiveProfile.Company.UseFinancialYearReset && ActiveProfile.Register.Next == oldId + 1)
+        {
+            var maxRemaining = ActiveProfile.Register.Notes.Select(n => n.Id)
+                .Concat(ActiveProfile.Register.Deleted.Select(d => d.Id))
+                .DefaultIfEmpty(0)
+                .Max();
+            ActiveProfile.Register.Next = Math.Max(1, maxRemaining + 1);
+        }
+
+        target.Register.Notes.Add(note);
+        if (!target.Company.UseFinancialYearReset)
+            target.Register.Next = Math.Max(target.Register.Next, newId + 1);
+
+        Save();
+        return (oldNumber, newNumber, target.DisplayName);
     }
 
     public NoteRecord SaveNote(int? existingId, NoteSnapshot snapshot, decimal debitNoteValue, int? desiredId = null, CalculationResult? result = null)

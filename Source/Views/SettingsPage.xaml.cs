@@ -316,6 +316,12 @@ public sealed partial class SettingsPage : Page
         CompanyNameBox.Focus(FocusState.Programmatic);
     }
 
+    private void OpenLayoutDesignerClicked(object sender, RoutedEventArgs e)
+    {
+        var win = new PrintLayoutDesignerWindow(Store);
+        win.Activate();
+    }
+
     private void CancelCompanyEditClicked(object sender, RoutedEventArgs e)
     {
         CompanyStatusBar.IsOpen = false;

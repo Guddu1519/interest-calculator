@@ -3,7 +3,7 @@ using PdfSharp.Pdf;
 
 namespace InterestCalculatorNative;
 
-public static class PdfRenderer
+public static partial class PdfRenderer
 {
     private const double A4Width = 595.28;
     private const double A4Height = 841.89;
@@ -16,6 +16,17 @@ public static class PdfRenderer
     private static readonly XPen Rule = new(XColor.FromArgb(45, 58, 75), 0.9);
     private static readonly XPen LightRule = new(XColor.FromArgb(208, 213, 219), 0.6);
     private static readonly XPen CutPen = new(XColor.FromArgb(148, 163, 184), 0.6) { DashStyle = XDashStyle.Dash };
+    private static readonly XColor DesignCNavy = XColor.FromArgb(20, 38, 74);      // #14264A
+    private static readonly XColor DesignCSlate = XColor.FromArgb(59, 80, 102);    // #3B5066
+    private static readonly XColor DesignCStripBg = XColor.FromArgb(238, 242, 247); // #EEF2F7
+    private static readonly XColor DesignCDivider = XColor.FromArgb(203, 213, 225); // #CBD5E1
+    private static readonly XPen DesignCNavyRule = new(DesignCNavy, 0.78);
+    private static readonly XPen DesignCFineRule = new(DesignCDivider, 0.55);
+    private static readonly XBrush DesignCNavyBrush = new XSolidBrush(DesignCNavy);
+    private static readonly XBrush DesignCSlateBrush = new XSolidBrush(DesignCSlate);
+    private static readonly XBrush DesignCStripBrush = new XSolidBrush(DesignCStripBg);
+
+    static PdfRenderer() => PlexFontResolver.EnsureRegistered();
     private static readonly XBrush Ink = new XSolidBrush(XColor.FromArgb(20, 28, 38));
     private static readonly XBrush Muted = new XSolidBrush(XColor.FromArgb(82, 96, 112));
     private static readonly XBrush TableHeadBg = new XSolidBrush(XColor.FromArgb(239, 242, 245));
@@ -38,6 +49,9 @@ public static class PdfRenderer
         public required XFont SubText { get; init; }
         public required XFont SubBold { get; init; }
         public required XFont Footer { get; init; }
+        public required XFont BankHead { get; init; }
+        public required XFont BankBody { get; init; }
+        public required XFont LabelSmall { get; init; }
         public required double BodyLineH { get; init; }
         public required double SubLineH { get; init; }
         public required double TableRowH { get; init; }
@@ -48,52 +62,58 @@ public static class PdfRenderer
 
         public static PdfTypography ForA4() => new()
         {
-            Company = new("Arial", 20.5, XFontStyleEx.Bold, UnicodeFontOpts),
-            CompanySub = new("Arial", 10.5, XFontStyleEx.Regular, UnicodeFontOpts),
-            DocTitle = new("Arial", 16.0, XFontStyleEx.Bold, UnicodeFontOpts),
-            CustomerName = new("Arial", 13.0, XFontStyleEx.Bold, UnicodeFontOpts),
-            Section = new("Arial", 11.5, XFontStyleEx.Bold, UnicodeFontOpts),
-            Body = new("Arial", 11.2, XFontStyleEx.Regular, UnicodeFontOpts),
-            BodyBold = new("Arial", 11.2, XFontStyleEx.Bold, UnicodeFontOpts),
-            TableHead = new("Arial", 10.8, XFontStyleEx.Bold, UnicodeFontOpts),
-            Table = new("Arial", 11.0, XFontStyleEx.Regular, UnicodeFontOpts),
-            TableBold = new("Arial", 11.0, XFontStyleEx.Bold, UnicodeFontOpts),
-            DnValue = new("Arial", 13.5, XFontStyleEx.Bold, UnicodeFontOpts),
-            TotalPayable = new("Arial", 15.5, XFontStyleEx.Bold, UnicodeFontOpts),
-            SubText = new("Arial", 10.5, XFontStyleEx.Regular, UnicodeFontOpts),
-            SubBold = new("Arial", 10.5, XFontStyleEx.Bold, UnicodeFontOpts),
-            Footer = new("Arial", 9.2, XFontStyleEx.Regular, UnicodeFontOpts),
+            Company = SafeFont("IBM Plex Sans", 20.5, XFontStyleEx.Bold),
+            CompanySub = SafeFont("IBM Plex Sans", 10.5, XFontStyleEx.Regular),
+            DocTitle = SafeFont("IBM Plex Sans", 16.0, XFontStyleEx.Bold),
+            CustomerName = SafeFont("IBM Plex Sans", 12.0, XFontStyleEx.Bold),
+            Section = SafeFont("IBM Plex Sans", 12.0, XFontStyleEx.Bold),
+            Body = SafeFont("IBM Plex Sans", 10.5, XFontStyleEx.Regular),
+            BodyBold = SafeFont("IBM Plex Sans", 10.5, XFontStyleEx.Bold),
+            TableHead = SafeFont("IBM Plex Sans", 10.2, XFontStyleEx.Bold),
+            Table = SafeFont("IBM Plex Sans", 10.5, XFontStyleEx.Regular),
+            TableBold = SafeFont("IBM Plex Sans", 10.5, XFontStyleEx.Bold),
+            DnValue = SafeFont("IBM Plex Sans", 11.0, XFontStyleEx.Bold),
+            TotalPayable = SafeFont("IBM Plex Sans", 18.0, XFontStyleEx.Bold),
+            SubText = SafeFont("IBM Plex Sans", 9.8, XFontStyleEx.Regular),
+            SubBold = SafeFont("IBM Plex Sans", 9.8, XFontStyleEx.Bold),
+            Footer = SafeFont("IBM Plex Sans", 9.2, XFontStyleEx.Regular),
+            BankHead = new("Arial", 11.5, XFontStyleEx.Bold, UnicodeFontOpts),
+            BankBody = new("Arial", 11.2, XFontStyleEx.Regular, UnicodeFontOpts),
+            LabelSmall = SafeFont("IBM Plex Sans", 8.5, XFontStyleEx.Bold),
             BodyLineH = 14.2,
             SubLineH = 13.0,
-            TableRowH = 17.5,
-            TableHeadH = 19.0,
-            SummaryRowH = 15.5,
-            SectionGap = 6.5,
+            TableRowH = 22.0,
+            TableHeadH = 22.0,
+            SummaryRowH = 17.0,
+            SectionGap = 10.0,
             IsCompact = false
         };
 
         public static PdfTypography ForA5() => new()
         {
-            Company = new("Arial", 15.5, XFontStyleEx.Bold, UnicodeFontOpts),
-            CompanySub = new("Arial", 9.2, XFontStyleEx.Regular, UnicodeFontOpts),
-            DocTitle = new("Arial", 13.0, XFontStyleEx.Bold, UnicodeFontOpts),
-            CustomerName = new("Arial", 11.2, XFontStyleEx.Bold, UnicodeFontOpts),
-            Section = new("Arial", 10.2, XFontStyleEx.Bold, UnicodeFontOpts),
-            Body = new("Arial", 10.0, XFontStyleEx.Regular, UnicodeFontOpts),
-            BodyBold = new("Arial", 10.0, XFontStyleEx.Bold, UnicodeFontOpts),
-            TableHead = new("Arial", 9.5, XFontStyleEx.Bold, UnicodeFontOpts),
-            Table = new("Arial", 9.8, XFontStyleEx.Regular, UnicodeFontOpts),
-            TableBold = new("Arial", 9.8, XFontStyleEx.Bold, UnicodeFontOpts),
-            DnValue = new("Arial", 11.8, XFontStyleEx.Bold, UnicodeFontOpts),
-            TotalPayable = new("Arial", 13.0, XFontStyleEx.Bold, UnicodeFontOpts),
-            SubText = new("Arial", 9.2, XFontStyleEx.Regular, UnicodeFontOpts),
-            SubBold = new("Arial", 9.2, XFontStyleEx.Bold, UnicodeFontOpts),
-            Footer = new("Arial", 8.5, XFontStyleEx.Regular, UnicodeFontOpts),
-            BodyLineH = 12.8,
-            SubLineH = 11.6,
-            TableRowH = 16.5,
-            TableHeadH = 18.5,
-            SummaryRowH = 14.5,
+            Company = SafeFont("IBM Plex Sans", 15.5, XFontStyleEx.Bold),
+            CompanySub = SafeFont("IBM Plex Sans", 9.2, XFontStyleEx.Regular),
+            DocTitle = SafeFont("IBM Plex Sans", 13.0, XFontStyleEx.Bold),
+            CustomerName = SafeFont("IBM Plex Sans", 10.2, XFontStyleEx.Bold),
+            Section = SafeFont("IBM Plex Sans", 10.0, XFontStyleEx.Bold),
+            Body = SafeFont("IBM Plex Sans", 8.8, XFontStyleEx.Regular),
+            BodyBold = SafeFont("IBM Plex Sans", 8.8, XFontStyleEx.Bold),
+            TableHead = SafeFont("IBM Plex Sans", 8.5, XFontStyleEx.Bold),
+            Table = SafeFont("IBM Plex Sans", 8.8, XFontStyleEx.Regular),
+            TableBold = SafeFont("IBM Plex Sans", 8.8, XFontStyleEx.Bold),
+            DnValue = SafeFont("IBM Plex Sans", 9.5, XFontStyleEx.Bold),
+            TotalPayable = SafeFont("IBM Plex Sans", 13.5, XFontStyleEx.Bold),
+            SubText = SafeFont("IBM Plex Sans", 8.2, XFontStyleEx.Regular),
+            SubBold = SafeFont("IBM Plex Sans", 8.2, XFontStyleEx.Bold),
+            Footer = SafeFont("IBM Plex Sans", 8.5, XFontStyleEx.Regular),
+            BankHead = new("Arial", 10.2, XFontStyleEx.Bold, UnicodeFontOpts),
+            BankBody = new("Arial", 10.0, XFontStyleEx.Regular, UnicodeFontOpts),
+            LabelSmall = SafeFont("IBM Plex Sans", 7.4, XFontStyleEx.Bold),
+            BodyLineH = 12.0,
+            SubLineH = 11.0,
+            TableRowH = 17.0,
+            TableHeadH = 17.5,
+            SummaryRowH = 13.5,
             SectionGap = 7.0,
             IsCompact = true
         };
@@ -168,20 +188,45 @@ public static class PdfRenderer
         }
 
         // Native A5 Landscape pages composed 2-up onto A4 Portrait with cutting guide
-        var tempPath = Path.Combine(Path.GetTempPath(), $"pdn_a5_{Guid.NewGuid():N}.pdf");
+        if (copies.Length == 1)
+        {
+            var tempPath = Path.Combine(Path.GetTempPath(), $"pdn_a5_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                using (var srcPdf = new PdfDocument())
+                {
+                    RenderDocumentIntoPdf(srcPdf, note, result, company, copies[0], documentKind, PrintLayoutMode.A5Landscape, unpaidPreviousNotes);
+                    srcPdf.Save(tempPath);
+                }
+                ComposeDualA5OnA4(tempPath, path);
+            }
+            finally
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            }
+            return;
+        }
+
+        var custPath = Path.Combine(Path.GetTempPath(), $"pdn_a5_c_{Guid.NewGuid():N}.pdf");
+        var offPath = Path.Combine(Path.GetTempPath(), $"pdn_a5_o_{Guid.NewGuid():N}.pdf");
         try
         {
-            using (var srcPdf = new PdfDocument())
+            using (var cPdf = new PdfDocument())
             {
-                foreach (var copy in copies)
-                    RenderDocumentIntoPdf(srcPdf, note, result, company, copy, documentKind, PrintLayoutMode.A5Landscape, unpaidPreviousNotes);
-                srcPdf.Save(tempPath);
+                RenderDocumentIntoPdf(cPdf, note, result, company, copies[0], documentKind, PrintLayoutMode.A5Landscape, unpaidPreviousNotes);
+                cPdf.Save(custPath);
             }
-            ComposeDualA5OnA4(tempPath, path);
+            using (var oPdf = new PdfDocument())
+            {
+                RenderDocumentIntoPdf(oPdf, note, result, company, copies[1], documentKind, PrintLayoutMode.A5Landscape, unpaidPreviousNotes);
+                oPdf.Save(offPath);
+            }
+            ComposeDualA5OnA4Paired(custPath, offPath, path);
         }
         finally
         {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { if (File.Exists(custPath)) File.Delete(custPath); } catch { }
+            try { if (File.Exists(offPath)) File.Delete(offPath); } catch { }
         }
     }
 
@@ -204,23 +249,27 @@ public static class PdfRenderer
             return;
         }
 
-        var tempPath = Path.Combine(Path.GetTempPath(), $"pdn_batch_a5_{Guid.NewGuid():N}.pdf");
+        var custPath = Path.Combine(Path.GetTempPath(), $"pdn_batch_c_{Guid.NewGuid():N}.pdf");
+        var offPath = Path.Combine(Path.GetTempPath(), $"pdn_batch_o_{Guid.NewGuid():N}.pdf");
         try
         {
-            using (var srcPdf = new PdfDocument())
+            using (var cPdf = new PdfDocument())
+            using (var oPdf = new PdfDocument())
             {
                 foreach (var (note, result) in items)
                 {
-                    foreach (var copy in new[] { "CUSTOMER COPY", "OFFICE COPY" })
-                        RenderDocumentIntoPdf(srcPdf, note, result, company, copy, DocumentKind.InterestDebitNote, PrintLayoutMode.A5Landscape, 0m);
+                    RenderDocumentIntoPdf(cPdf, note, result, company, "CUSTOMER COPY", DocumentKind.InterestDebitNote, PrintLayoutMode.A5Landscape, 0m);
+                    RenderDocumentIntoPdf(oPdf, note, result, company, "OFFICE COPY", DocumentKind.InterestDebitNote, PrintLayoutMode.A5Landscape, 0m);
                 }
-                srcPdf.Save(tempPath);
+                cPdf.Save(custPath);
+                oPdf.Save(offPath);
             }
-            ComposeDualA5OnA4(tempPath, path);
+            ComposeDualA5OnA4Paired(custPath, offPath, path);
         }
         finally
         {
-            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            try { if (File.Exists(custPath)) File.Delete(custPath); } catch { }
+            try { if (File.Exists(offPath)) File.Delete(offPath); } catch { }
         }
     }
 
@@ -244,6 +293,35 @@ public static class PdfRenderer
             {
                 form.PageNumber = i + 2;
                 g.DrawImage(form, 0, halfH + 2, A4Width, halfH - 2);
+            }
+        }
+        outPdf.Save(outputPath);
+    }
+
+    private static void ComposeDualA5OnA4Paired(string customerA5Path, string officeA5Path, string outputPath)
+    {
+        using var custForm = XPdfForm.FromFile(customerA5Path);
+        using var offForm = XPdfForm.FromFile(officeA5Path);
+        using var outPdf = new PdfDocument();
+        var count = Math.Max(custForm.PageCount, offForm.PageCount);
+        for (var i = 0; i < count; i++)
+        {
+            var page = outPdf.AddPage();
+            page.Width = XUnit.FromPoint(A4Width);
+            page.Height = XUnit.FromPoint(A4Height);
+            using var g = XGraphics.FromPdfPage(page);
+
+            var halfH = A4Height / 2.0;
+            if (i < custForm.PageCount)
+            {
+                custForm.PageNumber = i + 1;
+                g.DrawImage(custForm, 0, 0, A4Width, halfH - 2);
+            }
+            g.DrawLine(CutPen, 16, halfH, A4Width - 16, halfH);
+            if (i < offForm.PageCount)
+            {
+                offForm.PageNumber = i + 1;
+                g.DrawImage(offForm, 0, halfH + 2, A4Width, halfH - 2);
             }
         }
         outPdf.Save(outputPath);
@@ -390,7 +468,7 @@ public static class PdfRenderer
         var pageH = isA5 ? A5LandHeight : A4Height;
         var defLR = isA5 ? 22.0 : 28.0;
         var defTop = isA5 ? 16.0 : 24.0;
-        var defBot = isA5 ? 24.0 : 34.0;
+        var defBot = isA5 ? 18.0 : 25.0;
 
         var left = company.LetterheadMode ? Math.Max(18, company.LetterheadLeftMm * MmToPt) : defLR;
         var right = pageW - (company.LetterheadMode ? Math.Max(18, company.LetterheadRightMm * MmToPt) : defLR);
@@ -423,6 +501,9 @@ public static class PdfRenderer
         PrintLayoutMode layout,
         decimal unpaidPreviousNotes)
     {
+        if (TryRenderCustomDebitNote(pdf, note, result, company, copyLabel, kind, layout, unpaidPreviousNotes))
+            return;
+
         var title = kind == DocumentKind.CalculationStatement ? "INTEREST CALCULATION STATEMENT" : "INTEREST DEBIT NOTE";
         var ctx = CreateContext(pdf, company, title, copyLabel, layout);
         ctx.NewPage(drawHeader: true);
@@ -438,13 +519,15 @@ public static class PdfRenderer
 
         // --- CUSTOMER-FIRST INTEREST DEBIT NOTE ---
         var t = ctx.T;
-        var colSplit = ctx.Left + ctx.Width * 0.54;
-        var leftW = colSplit - ctx.Left - 12;
-        var rightX = colSplit + 12;
+        var col1X = ctx.Left + ctx.Width * 0.54;
+        var col2X = ctx.Left + ctx.Width * 0.78;
+        var leftW = col1X - ctx.Left - 14;
         var leftY = ctx.Y;
         var rightY = ctx.Y;
 
-        leftY = DrawWrapped(ctx.G, F(f, "buyer"), ctx.Left, leftY, leftW, t.CustomerName, t.BodyLineH + 1);
+        ctx.G.DrawString("BILLED TO", t.LabelSmall, Muted, ctx.Left, leftY + t.LabelSmall.Size);
+        leftY += t.LabelSmall.Size + 5;
+        leftY = DrawWrapped(ctx.G, F(f, "buyer"), ctx.Left, leftY, leftW, t.CustomerName, t.BodyLineH + 1, DesignCNavyBrush);
         if (F(f, "buyerAddress").Length > 0)
             leftY = DrawWrapped(ctx.G, F(f, "buyerAddress"), ctx.Left, leftY, leftW, t.Body, t.BodyLineH);
         if (F(f, "buyerCityState").Length > 0)
@@ -455,35 +538,34 @@ public static class PdfRenderer
         var issueDate = DateOnly.TryParseExact(F(f, "noteDate"), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsedIssue)
             ? parsedIssue : DateOnly.FromDateTime(DateTime.Now);
 
-        ctx.G.DrawString("Debit Note No.: " + F(f, "noteNo"), t.BodyBold, Ink, rightX, rightY + 11); rightY += t.BodyLineH;
-        ctx.G.DrawString("Debit Note Date: " + Format.PdfDate(issueDate), t.Body, Ink, rightX, rightY + 11); rightY += t.BodyLineH;
+        ctx.G.DrawString("DEBIT NOTE NO.", t.LabelSmall, Muted, col1X, rightY + t.LabelSmall.Size);
+        ctx.G.DrawString("DEBIT NOTE DATE", t.LabelSmall, Muted, new XRect(col2X, rightY + 1, ctx.Right - col2X, t.LabelSmall.Size + 4), XStringFormats.TopRight);
+        rightY += t.LabelSmall.Size + 5;
+
+        var noteValFont = SafeFont("IBM Plex Sans", t.IsCompact ? 9.8 : 11.5, XFontStyleEx.Bold);
+        ctx.G.DrawString(F(f, "noteNo"), noteValFont, DesignCNavyBrush, col1X, rightY + noteValFont.Size);
+        ctx.G.DrawString(Format.PdfDate(issueDate), noteValFont, DesignCNavyBrush, new XRect(col2X, rightY + 1, ctx.Right - col2X, noteValFont.Size + 4), XStringFormats.TopRight);
+        rightY += noteValFont.Size + 6;
+
         if (F(f, "placeOfSupply").Length > 0)
         {
-            ctx.G.DrawString("Place of Supply: " + F(f, "placeOfSupply"), t.Body, Ink, rightX, rightY + 11);
-            rightY += t.BodyLineH;
+            ctx.G.DrawString("Place of Supply: " + F(f, "placeOfSupply"), t.SubText, Ink, col1X, rightY + t.SubText.Size);
+            rightY += t.SubLineH;
         }
         if (!string.IsNullOrWhiteSpace(company.HsnCode))
         {
-            ctx.G.DrawString("HSN / SAC: " + company.HsnCode.Trim(), t.Body, Ink, rightX, rightY + 11);
-            rightY += t.BodyLineH;
+            ctx.G.DrawString("HSN / SAC: " + company.HsnCode.Trim(), t.SubText, Ink, col1X, rightY + t.SubText.Size);
+            rightY += t.SubLineH;
         }
         if (F(f, "irn").Length > 0)
         {
-            ctx.G.DrawString("IRN: " + Truncate(F(f, "irn"), 32), t.SubText, Ink, rightX, rightY + 10);
+            ctx.G.DrawString("IRN: " + Truncate(F(f, "irn"), 32), t.SubText, Muted, col1X, rightY + t.SubText.Size);
             rightY += t.SubLineH;
         }
 
-        var blockBottom = Math.Max(leftY, rightY) + 4;
-        ctx.G.DrawLine(LightRule, colSplit, ctx.Y, colSplit, blockBottom);
+        var blockBottom = Math.Max(leftY, rightY) + 6;
         ctx.G.DrawLine(LightRule, ctx.Left, blockBottom, ctx.Right, blockBottom);
         ctx.Y = blockBottom + t.SectionGap;
-
-        var explanation = result.PrincipalDue <= 0m
-            ? "Interest has been charged for payments received after the applicable credit period."
-            : result.TotalPayments <= 0m
-                ? $"Interest has been calculated on the outstanding invoice amount up to {Format.PdfDate(result.CalculatedUpTo)}."
-                : $"Interest has been charged on overdue payments and the remaining unpaid invoice balance up to {Format.PdfDate(result.CalculatedUpTo)}.";
-        ctx.Y = DrawWrapped(ctx.G, explanation, ctx.Left, ctx.Y, ctx.Width, t.Body, t.BodyLineH) + t.SectionGap;
 
         if (!isMulti)
             DrawSimpleSingleInvoiceSection(ctx, result, f);
@@ -516,100 +598,143 @@ public static class PdfRenderer
         var t = ctx.T;
         var s = ctx.Width / 539.28;
 
-        g.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
+        var cutoffPhrase = result.PrincipalDue <= 0m
+            ? $"Interest on overdue payments through {Format.PdfDate(result.CalculatedUpTo)}"
+            : $"Interest on overdue balances through {Format.PdfDate(result.CalculatedUpTo)}";
+
+        g.DrawString("Invoice details", t.Section, DesignCNavyBrush, ctx.Left, ctx.Y + t.Section.Size);
+        g.DrawString(cutoffPhrase, t.SubText, Muted, new XRect(ctx.Left + 140 * s, ctx.Y + 2, ctx.Width - 140 * s, 16), XStringFormats.TopRight);
+        ctx.Y += t.Section.Size + 6;
         g.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
-        g.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
-        g.DrawString("INVOICE DETAILS", t.Section, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 13 : 15));
-        ctx.Y += t.TableHeadH + 6;
+        ctx.Y += 8;
 
-        var leftLblX = ctx.Left + 8;
-        var leftValX = ctx.Left + 162 * s;
-        var rightLblX = ctx.Left + ctx.Width * 0.52 + 8;
-        var rightValX = ctx.Left + ctx.Width * 0.52 + 148 * s;
-        var rowStep = t.BodyLineH + 3.5;
+        var colGap = t.IsCompact ? 16.0 : 28.0;
+        var colW = (ctx.Width - colGap) / 2.0;
+        var leftX = ctx.Left;
+        var rightX = ctx.Left + colW + colGap;
+        var rowStep = t.IsCompact ? 15.0 : 19.0;
 
-        void DrawPair(double lx, double vx, string label, string value, bool boldValue = false)
+        var invNumbers = result.Bills.Count > 0
+            ? string.Join(", ", result.Bills.Select(b => b.Number.Trim()).Where(n => n.Length > 0))
+            : F(f, "invoice");
+        var isPluralInv = result.Bills.Count > 1 || invNumbers.Contains(',');
+        var invLabel = isPluralInv ? "Invoice nos." : "Invoice no.";
+
+        void DrawPair(double x, string label, string value)
         {
-            g.DrawString(label, t.Body, Muted, lx, ctx.Y + 11);
-            g.DrawString(value, boldValue ? t.BodyBold : t.Body, Ink, vx, ctx.Y + 11);
+            g.DrawString(label, t.BodyBold, Muted, x, ctx.Y + t.Body.Size);
+            g.DrawString(value, t.Body, Ink, new XRect(x + colW * 0.45, ctx.Y + 1, colW * 0.55, rowStep), XStringFormats.TopRight);
         }
 
-        DrawPair(leftLblX, leftValX, "Invoice No.", F(f, "invoice"));
-        DrawPair(rightLblX, rightValX, "Invoice Amount", Format.Money(result.Gross));
+        var invValW = colW * 0.55;
+        var invLines = WrapTextLines(g, invNumbers, invValW, t.Body);
+        var firstRowH = Math.Max(rowStep, invLines.Count * t.BodyLineH + 3.0);
+
+        g.DrawString(invLabel, t.BodyBold, Muted, leftX, ctx.Y + t.Body.Size);
+        for (var li = 0; li < invLines.Count; li++)
+            g.DrawString(invLines[li], t.Body, Ink, new XRect(leftX + colW * 0.45, ctx.Y + 1 + li * t.BodyLineH, invValW, t.BodyLineH), XStringFormats.TopRight);
+        DrawPair(rightX, "Invoice amount", Format.Money(result.Gross));
+        ctx.Y += firstRowH;
+
+        DrawPair(leftX, "Invoice date", ToPdfDateStr(F(f, "bill")));
+        DrawPair(rightX, "Credit period", $"{result.GraceDays} days");
         ctx.Y += rowStep;
 
-        DrawPair(leftLblX, leftValX, "Invoice Date", ToPdfDateStr(F(f, "bill")));
-        DrawPair(rightLblX, rightValX, "Credit Period", $"{result.GraceDays} days");
-        ctx.Y += rowStep;
-
-        DrawPair(leftLblX, leftValX, "Due Date", Format.PdfDate(result.DueDate));
-        DrawPair(rightLblX, rightValX, "Interest Rate", $"{result.AnnualRatePercent:0.##}% p.a.");
-        ctx.Y += rowStep;
-
-        DrawPair(leftLblX, leftValX, "Interest Calculated Up To", Format.PdfDate(result.CalculatedUpTo));
-        DrawPair(rightLblX, rightValX, "Outstanding Principal", Format.Money(result.PrincipalDue), boldValue: true);
-        ctx.Y += rowStep + 4;
-
-        g.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
-        ctx.Y += t.SectionGap;
+        DrawPair(leftX, "Due date", Format.PdfDate(result.DueDate));
+        DrawPair(rightX, "Interest rate", $"{result.AnnualRatePercent:0.##}% p.a.");
+        ctx.Y += rowStep + t.SectionGap;
 
         var paymentRows = result.Rows.Where(r => r.Payment > 0m).ToList();
-        if (paymentRows.Count > 0)
+        ctx.EnsureSpace(54);
+        g.DrawString("Payment history", t.Section, DesignCNavyBrush, ctx.Left, ctx.Y + t.Section.Size);
+        var totLbl = "Total received  ";
+        var totVal = Format.Money(result.TotalPayments);
+        var valW = g.MeasureString(totVal, t.BodyBold).Width;
+        g.DrawString(totVal, t.BodyBold, DesignCNavyBrush, new XRect(ctx.Right - valW - 2, ctx.Y + 1, valW + 2, 16), XStringFormats.TopRight);
+        g.DrawString(totLbl, t.SubText, Muted, new XRect(ctx.Left + 140 * s, ctx.Y + 2, ctx.Width - 140 * s - valW - 4, 16), XStringFormats.TopRight);
+        ctx.Y += t.Section.Size + 6;
+
+        if (paymentRows.Count == 0)
         {
-            ctx.EnsureSpace(54);
-            g.DrawString("PAYMENT DETAILS", t.Section, Ink, ctx.Left, ctx.Y + 11);
-            ctx.Y += t.BodyLineH + 2;
-
-            void DrawSimplePayHeader()
-            {
-                ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
-                ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
-                ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
-                ctx.G.DrawString("Payment Date", t.TableHead, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 13 : 15));
-                ctx.G.DrawString("Amount Received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 180 * s, ctx.Y + 5, 150 * s, 14), XStringFormats.TopRight);
-                ctx.G.DrawString("Remaining Principal (₹)", t.TableHead, Ink, new XRect(ctx.Left + 340 * s, ctx.Y + 5, ctx.Width - 348 * s, 14), XStringFormats.TopRight);
-                ctx.Y += t.TableHeadH + 1;
-            }
-
-            DrawSimplePayHeader();
-            foreach (var pr in paymentRows)
-            {
-                ctx.EnsureSpace(t.TableRowH + 4, DrawSimplePayHeader);
-                ctx.G.DrawString(Format.PdfDate(pr.To), t.Table, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 12 : 14));
-                ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 180 * s, ctx.Y + 4, 150 * s, 14), XStringFormats.TopRight);
-                ctx.G.DrawString(FormatMoneyPlain(pr.Closing), t.Table, Ink, new XRect(ctx.Left + 340 * s, ctx.Y + 4, ctx.Width - 348 * s, 14), XStringFormats.TopRight);
-                ctx.Y += t.TableRowH;
-                ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
-            }
-
-            ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
-            ctx.G.DrawString("Total Payments Received", t.TableHead, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 13 : 15));
-            ctx.G.DrawString(Format.Money(result.TotalPayments), t.TableBold, Ink, new XRect(ctx.Left + 180 * s, ctx.Y + 5, 150 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString(Format.Money(result.PrincipalDue), t.TableBold, Ink, new XRect(ctx.Left + 340 * s, ctx.Y + 5, ctx.Width - 348 * s, 14), XStringFormats.TopRight);
-            ctx.Y += t.TableHeadH + t.SectionGap;
+            g.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
+            ctx.Y += 6;
+            g.DrawString("No payments received against this invoice.", t.Body, Muted, ctx.Left, ctx.Y + t.Body.Size);
+            ctx.Y += t.BodyLineH + t.SectionGap;
+            return;
         }
+
+        void DrawSimplePayHeader()
+        {
+            ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
+            ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
+            ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
+            var hPad = (t.TableHeadH - t.TableHead.Size) * 0.45;
+            ctx.G.DrawString("Payment date", t.TableHead, Ink, ctx.Left + 8, ctx.Y + hPad + t.TableHead.Size * 0.88);
+            ctx.G.DrawString("Amount received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 180 * s, ctx.Y + hPad, 150 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.G.DrawString("Principal remaining (₹)", t.TableHead, Ink, new XRect(ctx.Left + 340 * s, ctx.Y + hPad, ctx.Width - 348 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.Y += t.TableHeadH;
+        }
+
+        DrawSimplePayHeader();
+        for (var i = 0; i < paymentRows.Count; i++)
+        {
+            var pr = paymentRows[i];
+            var isLast = i == paymentRows.Count - 1;
+            ctx.EnsureSpace(t.TableRowH + 4, DrawSimplePayHeader);
+            var rPad = (t.TableRowH - t.Table.Size) * 0.45;
+            ctx.G.DrawString(Format.PdfDate(pr.To), t.Table, Ink, ctx.Left + 8, ctx.Y + rPad + t.Table.Size * 0.88);
+            ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 180 * s, ctx.Y + rPad, 150 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.G.DrawString(FormatMoneyPlain(pr.Closing), isLast ? t.TableBold : t.Table, Ink, new XRect(ctx.Left + 340 * s, ctx.Y + rPad, ctx.Width - 348 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.Y += t.TableRowH;
+            ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
+        }
+        ctx.Y += t.SectionGap + 4;
     }
 
     private static void DrawSimpleMultiInvoiceSection(PageContext ctx, CalculationResult result)
     {
         var t = ctx.T;
         var s = ctx.Width / 539.28;
-        ctx.G.DrawString($"INVOICE DETAILS (Credit Period: {result.GraceDays} days  |  Rate: {result.AnnualRatePercent:0.##}% p.a.  |  Calculated Up To: {Format.PdfDate(result.CalculatedUpTo)})", t.Section, Ink, ctx.Left, ctx.Y + 11);
-        ctx.Y += t.BodyLineH + 2;
+        var cutoffPhrase = result.PrincipalDue <= 0m
+            ? $"Interest on overdue payments through {Format.PdfDate(result.CalculatedUpTo)} ({result.GraceDays}d | {result.AnnualRatePercent:0.##}% p.a.)"
+            : $"Interest on overdue balances through {Format.PdfDate(result.CalculatedUpTo)} ({result.GraceDays}d | {result.AnnualRatePercent:0.##}% p.a.)";
+
+        ctx.G.DrawString("Invoice details", t.Section, DesignCNavyBrush, ctx.Left, ctx.Y + t.Section.Size);
+        ctx.G.DrawString(cutoffPhrase, t.SubText, Muted, new XRect(ctx.Left + 140 * s, ctx.Y + 2, ctx.Width - 140 * s, 16), XStringFormats.TopRight);
+        ctx.Y += t.Section.Size + 6;
+        ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
+        ctx.Y += 6;
+
+        if (result.Bills.Count > 0)
+        {
+            var invNums = string.Join(", ", result.Bills.Select(b => b.Number.Trim()).Where(n => n.Length > 0));
+            var invLbl = result.Bills.Count > 1 ? "Invoice nos. " : "Invoice no. ";
+            var lblW = ctx.G.MeasureString(invLbl, t.BodyBold).Width;
+            var firstW = Math.Max(60.0, ctx.Width - lblW);
+            var lines = WrapTextLines(ctx.G, invNums, firstW, t.Body);
+            ctx.G.DrawString(invLbl, t.BodyBold, Muted, ctx.Left, ctx.Y + t.Body.Size);
+            for (var li = 0; li < lines.Count; li++)
+            {
+                ctx.G.DrawString(lines[li], t.Body, Ink, ctx.Left + lblW, ctx.Y + t.Body.Size);
+                ctx.Y += t.BodyLineH;
+            }
+            ctx.Y += 4;
+        }
 
         void DrawSimpleBillHeader()
         {
             ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
             ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
             ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
-            ctx.G.DrawString("Inv. No.", t.TableHead, Ink, ctx.Left + 5, ctx.Y + (t.IsCompact ? 13 : 15));
-            ctx.G.DrawString("Inv. Date", t.TableHead, Ink, ctx.Left + 62 * s, ctx.Y + (t.IsCompact ? 13 : 15));
-            ctx.G.DrawString("Due Date", t.TableHead, Ink, ctx.Left + 132 * s, ctx.Y + (t.IsCompact ? 13 : 15));
-            ctx.G.DrawString("Invoice Amt", t.TableHead, Ink, new XRect(ctx.Left + 202 * s, ctx.Y + 5, 80 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString("Payments", t.TableHead, Ink, new XRect(ctx.Left + 286 * s, ctx.Y + 5, 80 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString("Outstanding", t.TableHead, Ink, new XRect(ctx.Left + 370 * s, ctx.Y + 5, 82 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString("Interest (₹)", t.TableHead, Ink, new XRect(ctx.Left + 456 * s, ctx.Y + 5, ctx.Width - 460 * s, 14), XStringFormats.TopRight);
-            ctx.Y += t.TableHeadH + 1;
+            var hPad = (t.TableHeadH - t.TableHead.Size) * 0.45;
+            ctx.G.DrawString("Inv. no.", t.TableHead, Ink, ctx.Left + 5, ctx.Y + hPad + t.TableHead.Size * 0.88);
+            ctx.G.DrawString("Inv. date", t.TableHead, Ink, ctx.Left + 62 * s, ctx.Y + hPad + t.TableHead.Size * 0.88);
+            ctx.G.DrawString("Due date", t.TableHead, Ink, ctx.Left + 132 * s, ctx.Y + hPad + t.TableHead.Size * 0.88);
+            ctx.G.DrawString("Invoice amt", t.TableHead, Ink, new XRect(ctx.Left + 202 * s, ctx.Y + hPad, 80 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.G.DrawString("Payments", t.TableHead, Ink, new XRect(ctx.Left + 286 * s, ctx.Y + hPad, 80 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.G.DrawString("Outstanding", t.TableHead, Ink, new XRect(ctx.Left + 370 * s, ctx.Y + hPad, 82 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.G.DrawString("Interest (₹)", t.TableHead, Ink, new XRect(ctx.Left + 456 * s, ctx.Y + hPad, ctx.Width - 460 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.Y += t.TableHeadH;
         }
 
         DrawSimpleBillHeader();
@@ -617,57 +742,62 @@ public static class PdfRenderer
         {
             ctx.EnsureSpace(t.TableRowH + 4, DrawSimpleBillHeader);
             var allocated = Math.Max(0m, bill.Amount - bill.PrincipalDue);
-            ctx.G.DrawString(Truncate(bill.Number, 10), t.Table, Ink, ctx.Left + 5, ctx.Y + (t.IsCompact ? 12 : 14));
-            ctx.G.DrawString(Format.PdfDate(bill.Date), t.Table, Ink, ctx.Left + 62 * s, ctx.Y + (t.IsCompact ? 12 : 14));
-            ctx.G.DrawString(Format.PdfDate(bill.Due), t.Table, Ink, ctx.Left + 132 * s, ctx.Y + (t.IsCompact ? 12 : 14));
-            ctx.G.DrawString(FormatMoneyPlain(bill.Amount), t.Table, Ink, new XRect(ctx.Left + 202 * s, ctx.Y + 4, 80 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString(FormatMoneyPlain(allocated), t.Table, Ink, new XRect(ctx.Left + 286 * s, ctx.Y + 4, 80 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString(FormatMoneyPlain(bill.PrincipalDue), t.Table, Ink, new XRect(ctx.Left + 370 * s, ctx.Y + 4, 82 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString(FormatMoneyPlain(bill.Interest), t.Table, Ink, new XRect(ctx.Left + 456 * s, ctx.Y + 4, ctx.Width - 460 * s, 14), XStringFormats.TopRight);
+            var rPad = (t.TableRowH - t.Table.Size) * 0.45;
+            ctx.G.DrawString(Truncate(bill.Number, 10), t.Table, Ink, ctx.Left + 5, ctx.Y + rPad + t.Table.Size * 0.88);
+            ctx.G.DrawString(Format.PdfDate(bill.Date), t.Table, Ink, ctx.Left + 62 * s, ctx.Y + rPad + t.Table.Size * 0.88);
+            ctx.G.DrawString(Format.PdfDate(bill.Due), t.Table, Ink, ctx.Left + 132 * s, ctx.Y + rPad + t.Table.Size * 0.88);
+            ctx.G.DrawString(FormatMoneyPlain(bill.Amount), t.Table, Ink, new XRect(ctx.Left + 202 * s, ctx.Y + rPad, 80 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.G.DrawString(FormatMoneyPlain(allocated), t.Table, Ink, new XRect(ctx.Left + 286 * s, ctx.Y + rPad, 80 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.G.DrawString(FormatMoneyPlain(bill.PrincipalDue), t.Table, Ink, new XRect(ctx.Left + 370 * s, ctx.Y + rPad, 82 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.G.DrawString(FormatMoneyPlain(bill.Interest), t.Table, Ink, new XRect(ctx.Left + 456 * s, ctx.Y + rPad, ctx.Width - 460 * s, t.TableRowH), XStringFormats.TopRight);
             ctx.Y += t.TableRowH;
             ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
         }
 
         ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
-        ctx.G.DrawString("Total", t.TableHead, Ink, ctx.Left + 5, ctx.Y + (t.IsCompact ? 13 : 15));
-        ctx.G.DrawString(FormatMoneyPlain(result.Gross), t.TableBold, Ink, new XRect(ctx.Left + 202 * s, ctx.Y + 5, 80 * s, 14), XStringFormats.TopRight);
-        ctx.G.DrawString(FormatMoneyPlain(Math.Max(0m, result.Gross - result.PrincipalDue)), t.TableBold, Ink, new XRect(ctx.Left + 286 * s, ctx.Y + 5, 80 * s, 14), XStringFormats.TopRight);
-        ctx.G.DrawString(FormatMoneyPlain(result.PrincipalDue), t.TableBold, Ink, new XRect(ctx.Left + 370 * s, ctx.Y + 5, 82 * s, 14), XStringFormats.TopRight);
-        ctx.G.DrawString(FormatMoneyPlain(result.InterestBeforeGst), t.TableBold, Ink, new XRect(ctx.Left + 456 * s, ctx.Y + 5, ctx.Width - 460 * s, 14), XStringFormats.TopRight);
+        var tPad = (t.TableHeadH - t.TableHead.Size) * 0.45;
+        ctx.G.DrawString("Total", t.TableHead, Ink, ctx.Left + 5, ctx.Y + tPad + t.TableHead.Size * 0.88);
+        ctx.G.DrawString(FormatMoneyPlain(result.Gross), t.TableBold, Ink, new XRect(ctx.Left + 202 * s, ctx.Y + tPad, 80 * s, t.TableHeadH), XStringFormats.TopRight);
+        ctx.G.DrawString(FormatMoneyPlain(Math.Max(0m, result.Gross - result.PrincipalDue)), t.TableBold, Ink, new XRect(ctx.Left + 286 * s, ctx.Y + tPad, 80 * s, t.TableHeadH), XStringFormats.TopRight);
+        ctx.G.DrawString(FormatMoneyPlain(result.PrincipalDue), t.TableBold, Ink, new XRect(ctx.Left + 370 * s, ctx.Y + tPad, 82 * s, t.TableHeadH), XStringFormats.TopRight);
+        ctx.G.DrawString(FormatMoneyPlain(result.InterestBeforeGst), t.TableBold, Ink, new XRect(ctx.Left + 456 * s, ctx.Y + tPad, ctx.Width - 460 * s, t.TableHeadH), XStringFormats.TopRight);
         ctx.Y += t.TableHeadH + t.SectionGap;
 
         var paymentRows = result.Rows.Where(r => r.Payment > 0m).ToList();
         if (paymentRows.Count > 0)
         {
             ctx.EnsureSpace(54);
-            ctx.G.DrawString("PAYMENT DETAILS", t.Section, Ink, ctx.Left, ctx.Y + 11);
-            ctx.Y += t.BodyLineH + 2;
+            ctx.G.DrawString("Payment history", t.Section, DesignCNavyBrush, ctx.Left, ctx.Y + t.Section.Size);
+            var totVal = Format.Money(result.TotalPayments);
+            var valW = ctx.G.MeasureString(totVal, t.BodyBold).Width;
+            ctx.G.DrawString(totVal, t.BodyBold, DesignCNavyBrush, new XRect(ctx.Right - valW - 2, ctx.Y + 1, valW + 2, 16), XStringFormats.TopRight);
+            ctx.G.DrawString("Total received  ", t.SubText, Muted, new XRect(ctx.Left + 140 * s, ctx.Y + 2, ctx.Width - 140 * s - valW - 4, 16), XStringFormats.TopRight);
+            ctx.Y += t.Section.Size + 6;
 
             void DrawSimpleMultiPayHeader()
             {
                 ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
                 ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
                 ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
-                ctx.G.DrawString("Payment Date", t.TableHead, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 13 : 15));
-                ctx.G.DrawString("Invoice Adjusted", t.TableHead, Ink, ctx.Left + 130 * s, ctx.Y + (t.IsCompact ? 13 : 15));
-                ctx.G.DrawString("Amount Received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 330 * s, ctx.Y + 5, ctx.Width - 338 * s, 14), XStringFormats.TopRight);
-                ctx.Y += t.TableHeadH + 1;
+                var hPad = (t.TableHeadH - t.TableHead.Size) * 0.45;
+                ctx.G.DrawString("Payment date", t.TableHead, Ink, ctx.Left + 8, ctx.Y + hPad + t.TableHead.Size * 0.88);
+                ctx.G.DrawString("Invoice adjusted", t.TableHead, Ink, ctx.Left + 130 * s, ctx.Y + hPad + t.TableHead.Size * 0.88);
+                ctx.G.DrawString("Amount received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 330 * s, ctx.Y + hPad, ctx.Width - 338 * s, t.TableHeadH), XStringFormats.TopRight);
+                ctx.Y += t.TableHeadH;
             }
 
             DrawSimpleMultiPayHeader();
             foreach (var pr in paymentRows)
             {
                 ctx.EnsureSpace(t.TableRowH + 4, DrawSimpleMultiPayHeader);
-                ctx.G.DrawString(Format.PdfDate(pr.To), t.Table, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 12 : 14));
-                ctx.G.DrawString(pr.Bill, t.Table, Ink, ctx.Left + 130 * s, ctx.Y + (t.IsCompact ? 12 : 14));
-                ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 330 * s, ctx.Y + 4, ctx.Width - 338 * s, 14), XStringFormats.TopRight);
+                var rPad = (t.TableRowH - t.Table.Size) * 0.45;
+                ctx.G.DrawString(Format.PdfDate(pr.To), t.Table, Ink, ctx.Left + 8, ctx.Y + rPad + t.Table.Size * 0.88);
+                ctx.G.DrawString(pr.Bill, t.Table, Ink, ctx.Left + 130 * s, ctx.Y + rPad + t.Table.Size * 0.88);
+                ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 330 * s, ctx.Y + rPad, ctx.Width - 338 * s, t.TableRowH), XStringFormats.TopRight);
                 ctx.Y += t.TableRowH;
                 ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
             }
-            ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
-            ctx.G.DrawString("Total Payments Received", t.TableHead, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 13 : 15));
-            ctx.G.DrawString(Format.Money(result.TotalPayments), t.TableBold, Ink, new XRect(ctx.Left + 330 * s, ctx.Y + 5, ctx.Width - 338 * s, 14), XStringFormats.TopRight);
-            ctx.Y += t.TableHeadH + t.SectionGap;
+            ctx.Y += t.SectionGap + 4;
         }
     }
 
@@ -675,103 +805,134 @@ public static class PdfRenderer
     {
         var g = ctx.G;
         var t = ctx.T;
-        var gap = 14.0;
+        var gap = t.IsCompact ? 14.0 : 22.0;
         var boxW = (ctx.Width - gap) / 2.0;
         var leftX = ctx.Left;
         var rightX = ctx.Left + boxW + gap;
         var startY = ctx.Y;
 
-        var rowsA = new List<(string Label, string Value, bool IsBold)>();
-        if (result.PrincipalDue > 0m && result.InterestUpToLastPayment > 0m && result.AdditionalInterestOnPrincipal > 0m)
+        var rowsA = new List<(string Label, string Value, bool BoldLbl, bool BoldVal, bool RuleAbove)>();
+        var paymentRows = result.Rows.Where(r => r.Payment > 0m).ToList();
+        var hasPeriodSplit = false;
+        if (paymentRows.Count > 0 && result.InterestUpToLastPayment > 0m)
         {
-            rowsA.Add(("Interest up to Last Payment", Format.Money(result.InterestUpToLastPayment), false));
-            rowsA.Add(("Interest on Unpaid Principal", Format.Money(result.AdditionalInterestOnPrincipal), false));
+            var lastPayDate = paymentRows.Max(r => r.To);
+            rowsA.Add(($"Through last payment ({Format.PdfDate(lastPayDate)})", Format.Money(result.InterestUpToLastPayment), false, false, false));
+            hasPeriodSplit = true;
+            if (result.PrincipalDue > 0m && result.AdditionalInterestOnPrincipal > 0m)
+            {
+                var addRow = result.Rows.LastOrDefault(r => r.Payment == 0m && r.Interest > 0m);
+                var addFrom = addRow is not null ? addRow.From : lastPayDate.AddDays(1);
+                rowsA.Add(($"{Format.PdfDate(addFrom)} to {Format.PdfDate(result.CalculatedUpTo)}", Format.Money(result.AdditionalInterestOnPrincipal), false, false, false));
+            }
         }
-        rowsA.Add(("Total Interest (Excl. GST)", Format.Money(result.InterestBeforeGst), false));
+        else if (result.PrincipalDue > 0m && result.TotalPayments <= 0m && result.InterestBeforeGst > 0m)
+        {
+            var firstUnpaid = result.Rows.FirstOrDefault(r => r.Interest > 0m);
+            var fromDt = firstUnpaid is not null ? firstUnpaid.From : result.DueDate.AddDays(1);
+            rowsA.Add(($"{Format.PdfDate(fromDt)} to {Format.PdfDate(result.CalculatedUpTo)}", Format.Money(result.InterestBeforeGst), false, false, false));
+            hasPeriodSplit = true;
+        }
+
+        rowsA.Add(("Interest before GST", Format.Money(result.InterestBeforeGst), false, false, hasPeriodSplit));
 
         if (result.PreviouslyChargedInterest > 0m)
         {
-            rowsA.Add(("Less: Previously Charged", "-" + Format.Money(result.PreviouslyChargedInterest), false));
-            rowsA.Add(("Net Taxable Interest", Format.Money(Math.Max(0m, result.InterestBeforeGst - result.PreviouslyChargedInterest)), false));
+            rowsA.Add(("Less: Previously charged", "−" + Format.Money(result.PreviouslyChargedInterest), false, false, false));
+            rowsA.Add(("Net taxable interest", Format.Money(Math.Max(0m, result.InterestBeforeGst - result.PreviouslyChargedInterest)), false, true, false));
         }
 
         if (result.TaxBreakdowns.Count > 1)
         {
             foreach (var tb in result.TaxBreakdowns.Where(tb => tb.TotalTax > 0m))
-                rowsA.Add((tb.TaxTreatment == TaxTreatments.Igst ? $"IGST @ {tb.IgstRate:0.##}%" : $"CGST + SGST @ {tb.GstPercent:0.##}%", Format.Money(tb.TotalTax), false));
+                rowsA.Add((tb.TaxTreatment == TaxTreatments.Igst ? $"IGST at {tb.IgstRate:0.##}%" : $"CGST + SGST at {tb.GstPercent:0.##}%", Format.Money(tb.TotalTax), false, false, false));
         }
         else if (result.TaxTreatment == TaxTreatments.Igst && result.IgstAmount > 0m)
         {
-            rowsA.Add(($"IGST @ {result.IgstRate:0.##}%", Format.Money(result.IgstAmount), false));
+            rowsA.Add(($"IGST at {result.IgstRate:0.##}%", Format.Money(result.IgstAmount), false, false, false));
         }
         else if (result.GstOnInterest > 0m)
         {
-            rowsA.Add(($"CGST @ {result.CgstRate:0.##}%", Format.Money(result.CgstAmount), false));
-            rowsA.Add(($"SGST @ {result.SgstRate:0.##}%", Format.Money(result.SgstAmount), false));
+            rowsA.Add(($"CGST at {result.CgstRate:0.##}%", Format.Money(result.CgstAmount), false, false, false));
+            rowsA.Add(($"SGST at {result.SgstRate:0.##}%", Format.Money(result.SgstAmount), false, false, false));
         }
 
         if (result.InterestRoundOff != 0m)
-            rowsA.Add(("Round-off Adjustment", FormatSignedMoney(result.InterestRoundOff), false));
+            rowsA.Add(("Round-off adjustment", FormatSignedMoney(result.InterestRoundOff), false, false, false));
+
+        var dnLabel = result.GstOnInterest > 0m ? "Debit note including GST" : "Debit note value";
+        rowsA.Add((dnLabel, Format.Money(result.InterestIncludingGst), true, true, true));
 
         var totalPayable = result.PrincipalDue + unpaidPreviousNotes + result.InterestDue;
-        var rowsB = new List<(string Label, string Value, bool IsBold)>
+        var rowsB = new List<(string Label, string Value, bool BoldLbl, bool BoldVal, bool RuleAbove)>
         {
-            ("Outstanding Principal", Format.Money(result.PrincipalDue), true),
-            ("Interest Payable", Format.Money(result.InterestDue), false)
+            ("Invoice amount", Format.Money(result.Gross), false, false, false)
         };
+        if (result.TotalPayments > 0m)
+            rowsB.Add(("Payments received", "−" + Format.Money(result.TotalPayments), false, false, false));
+        rowsB.Add(("Outstanding principal", Format.Money(result.PrincipalDue), false, true, result.TotalPayments > 0m));
         if (unpaidPreviousNotes > 0m)
-            rowsB.Insert(1, ("Prev. Unpaid Debit Notes", Format.Money(unpaidPreviousNotes), false));
+            rowsB.Add(("Prev. unpaid debit notes", "+" + Format.Money(unpaidPreviousNotes), false, false, false));
+        rowsB.Add((dnLabel, "+" + Format.Money(result.InterestDue), false, false, false));
         if (result.InterestReceived > 0m)
-            rowsB.Add(("Less: Excess Credit", "-" + Format.Money(result.InterestReceived), false));
+            rowsB.Add(("Less: Interest paid / credit", "−" + Format.Money(result.InterestReceived), false, false, false));
         if (result.ExcessCredit > 0m)
-            rowsB.Add(("Excess Credit Balance", Format.Money(result.ExcessCredit), false));
+            rowsB.Add(("Excess credit balance", Format.Money(result.ExcessCredit), false, false, false));
 
-        var headH = t.TableHeadH;
-        var footH = t.IsCompact ? 24.0 : 28.0;
-        var maxRows = Math.Max(rowsA.Count, rowsB.Count);
-        var boxH = headH + 8 + maxRows * t.SummaryRowH + footH;
+        g.DrawString("Interest breakdown", t.Section, DesignCNavyBrush, leftX, startY + t.Section.Size);
+        g.DrawString("Balance summary", t.Section, DesignCNavyBrush, rightX, startY + t.Section.Size);
+        var headLineY = startY + t.Section.Size + 6;
+        g.DrawLine(LightRule, leftX, headLineY, leftX + boxW, headLineY);
+        g.DrawLine(LightRule, rightX, headLineY, rightX + boxW, headLineY);
 
-        g.DrawRectangle(LightRule, XBrushes.White, leftX, startY, boxW, boxH);
-        g.DrawRectangle(TableHeadBg, leftX, startY, boxW, headH);
-        g.DrawLine(LightRule, leftX, startY + headH, leftX + boxW, startY + headH);
-        g.DrawString("INTEREST SUMMARY", t.Section, Ink, leftX + 8, startY + (t.IsCompact ? 13 : 15));
-
-        g.DrawRectangle(LightRule, XBrushes.White, rightX, startY, boxW, boxH);
-        g.DrawRectangle(TableHeadBg, rightX, startY, boxW, headH);
-        g.DrawLine(LightRule, rightX, startY + headH, rightX + boxW, startY + headH);
-        g.DrawString("AMOUNT PAYABLE", t.Section, Ink, rightX + 8, startY + (t.IsCompact ? 13 : 15));
-
-        var ay = startY + headH + 6;
-        foreach (var (lbl, val, isB) in rowsA)
+        var ay = headLineY + 7;
+        foreach (var (lbl, val, bLbl, bVal, ruleAbove) in rowsA)
         {
-            var font = isB ? t.BodyBold : t.Body;
-            g.DrawString(lbl, font, Ink, leftX + 8, ay + 11);
-            g.DrawString(val, font, Ink, new XRect(leftX + 8, ay + 2, boxW - 16, 14), XStringFormats.TopRight);
+            if (ruleAbove)
+            {
+                g.DrawLine(LightRule, leftX, ay - 2, leftX + boxW, ay - 2);
+                ay += 4;
+            }
+            var lf = bLbl ? t.BodyBold : t.Body;
+            var vf = bVal ? (lbl == dnLabel ? t.DnValue : t.BodyBold) : t.Body;
+            g.DrawString(lbl, lf, bLbl ? DesignCNavyBrush : Ink, leftX, ay + lf.Size);
+            g.DrawString(val, vf, bLbl ? DesignCNavyBrush : Ink, new XRect(leftX + boxW * 0.42, ay + 1, boxW * 0.58, t.SummaryRowH), XStringFormats.TopRight);
             ay += t.SummaryRowH;
         }
+        ay += 3;
+        ay = DrawWrapped(g, NumberToWords.Rupees(result.InterestIncludingGst), leftX, ay, boxW, t.SubText, t.SubLineH, Muted);
 
-        var by = startY + headH + 6;
-        foreach (var (lbl, val, isB) in rowsB)
+        var by = headLineY + 7;
+        foreach (var (lbl, val, bLbl, bVal, ruleAbove) in rowsB)
         {
-            var font = isB ? t.BodyBold : t.Body;
-            g.DrawString(lbl, font, Ink, rightX + 8, by + 11);
-            g.DrawString(val, font, Ink, new XRect(rightX + 8, by + 2, boxW - 16, 14), XStringFormats.TopRight);
+            if (ruleAbove)
+            {
+                g.DrawLine(LightRule, rightX, by - 2, rightX + boxW, by - 2);
+                by += 4;
+            }
+            var lf = bLbl ? t.BodyBold : t.Body;
+            var vf = bVal ? t.BodyBold : t.Body;
+            g.DrawString(lbl, lf, Ink, rightX, by + lf.Size);
+            g.DrawString(val, vf, Ink, new XRect(rightX + boxW * 0.42, by + 1, boxW * 0.58, t.SummaryRowH), XStringFormats.TopRight);
             by += t.SummaryRowH;
         }
 
-        var footY = startY + boxH - footH;
-        g.DrawRectangle(SubtleBg, leftX + 1, footY, boxW - 2, footH - 1);
-        g.DrawLine(Rule, leftX, footY, leftX + boxW, footY);
-        g.DrawString("Interest Debit Note Value", t.BodyBold, Ink, leftX + 8, footY + (t.IsCompact ? 16 : 18));
-        g.DrawString(Format.Money(result.InterestIncludingGst), t.DnValue, Ink, new XRect(leftX + 8, footY + (t.IsCompact ? 5 : 6), boxW - 16, 18), XStringFormats.TopRight);
+        by += 6;
+        var payPadH = t.IsCompact ? 8.0 : 10.0;
+        var payPadV = t.IsCompact ? 5.0 : 6.0;
+        var payBoxH = t.IsCompact ? 30.0 : 38.0;
+        var totalStr = Format.Money(totalPayable);
+        var lblW = g.MeasureString("TOTAL AMOUNT PAYABLE", t.LabelSmall).Width;
+        var valW = g.MeasureString(totalStr, t.TotalPayable).Width;
+        var payBoxW = Math.Min(boxW, Math.Max(lblW, valW) + payPadH * 2.0 + 4.0);
+        var payBoxX = rightX + boxW - payBoxW;
+        g.DrawRectangle(DesignCStripBrush, payBoxX, by, payBoxW, payBoxH);
+        g.DrawLine(DesignCNavyRule, payBoxX, by, payBoxX + payBoxW, by);
+        g.DrawString("TOTAL AMOUNT PAYABLE", t.LabelSmall, DesignCNavyBrush, new XRect(payBoxX + payPadH, by + payPadV, payBoxW - payPadH * 2, 11), XStringFormats.TopRight);
+        g.DrawString(totalStr, t.TotalPayable, DesignCNavyBrush, new XRect(payBoxX + payPadH, by + payPadV + (t.IsCompact ? 9 : 11), payBoxW - payPadH * 2, payBoxH - payPadV), XStringFormats.TopRight);
+        by += payBoxH;
 
-        g.DrawRectangle(SubtleBg, rightX + 1, footY, boxW - 2, footH - 1);
-        g.DrawLine(Rule, rightX, footY, rightX + boxW, footY);
-        g.DrawString("Total Amount Payable", t.BodyBold, Ink, rightX + 8, footY + (t.IsCompact ? 16 : 18));
-        g.DrawString(Format.Money(totalPayable), t.TotalPayable, Ink, new XRect(rightX + 8, footY + (t.IsCompact ? 4 : 5), boxW - 16, 20), XStringFormats.TopRight);
-
-        ctx.Y = startY + boxH + 8;
-        ctx.Y = DrawWrapped(g, "Debit Note Value in Words: " + NumberToWords.Rupees(result.InterestIncludingGst), ctx.Left, ctx.Y, ctx.Width, t.SubBold, t.SubLineH) + 6;
+        ctx.Y = Math.Max(ay, by) + t.SectionGap + 4;
     }
 
     private static void RenderCalculationStatementBody(
@@ -937,58 +1098,50 @@ public static class PdfRenderer
 
         var t = ctx.T;
         var s = ctx.Width / 539.28;
-        var rowH = t.TableRowH + 2.0;
-        var boxH = t.TableHeadH + accounts.Count * rowH + 4.0;
+        var bankHeadH = t.IsCompact ? 18.5 : 19.0;
+        var rowH = (t.IsCompact ? 16.5 : 17.5) + 2.0;
+        var boxH = bankHeadH + accounts.Count * rowH + 4.0;
         ctx.EnsureSpace(boxH + 6);
 
         var g = ctx.G;
-        g.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
+        g.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, bankHeadH);
         g.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
-        g.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
-        g.DrawString("BANK DETAILS", t.Section, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 13 : 15));
+        g.DrawLine(LightRule, ctx.Left, ctx.Y + bankHeadH, ctx.Right, ctx.Y + bankHeadH);
+        g.DrawString("BANK DETAILS", t.BankHead, Ink, ctx.Left + 8, ctx.Y + (t.IsCompact ? 13 : 15));
 
-        var ry = ctx.Y + t.TableHeadH + 2.0;
+        var ry = ctx.Y + bankHeadH + 2.0;
         var logoSz = t.IsCompact ? 11.0 : 13.0;
         var textOffsetY = t.IsCompact ? 13.0 : 14.5;
 
-        var groups = accounts
-            .GroupBy(b => (b.BankName ?? "").Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        for (var gi = 0; gi < groups.Count; gi++)
+        for (var ai = 0; ai < accounts.Count; ai++)
         {
-            var groupAccounts = groups[gi].ToList();
-            for (var ai = 0; ai < groupAccounts.Count; ai++)
+            var b = accounts[ai];
+            if (!string.IsNullOrWhiteSpace(b.BankName))
             {
-                var b = groupAccounts[ai];
-                if (ai == 0)
+                try
                 {
-                    if (!string.IsNullOrWhiteSpace(b.BankName))
-                    {
-                        try
-                        {
-                            var logoBytes = IndianBanks.CreateLogoPngBytes(b.BankName, 64);
-                            using var ms = new MemoryStream(logoBytes);
-                            using var logoImg = XImage.FromStream(ms);
-                            g.DrawImage(logoImg, ctx.Left + 8, ry + (rowH - logoSz) / 2.0, logoSz, logoSz);
-                        }
-                        catch { }
-                    }
-
-                    g.DrawString(Truncate(b.BankName, 22), t.Body, Ink, ctx.Left + 8 + logoSz + 6, ry + textOffsetY);
+                    var logoBytes = IndianBanks.CreateLogoPngBytes(b.BankName, 64);
+                    using var ms = new MemoryStream(logoBytes);
+                    using var logoImg = XImage.FromStream(ms);
+                    var sc = Math.Min(logoSz / logoImg.PixelWidth, logoSz / logoImg.PixelHeight);
+                    var lw = logoImg.PixelWidth * sc;
+                    var lh = logoImg.PixelHeight * sc;
+                    g.DrawImage(logoImg, ctx.Left + 8 + (logoSz - lw) / 2.0, ry + (rowH - lh) / 2.0, lw, lh);
                 }
-
-                if (!string.IsNullOrWhiteSpace(b.AccountNumber))
-                    g.DrawString($"A/C: {b.AccountNumber}", t.Body, Ink, ctx.Left + 175 * s, ry + textOffsetY);
-                if (!string.IsNullOrWhiteSpace(b.IfscCode))
-                    g.DrawString($"IFSC: {b.IfscCode}", t.Body, Ink, ctx.Left + 348 * s, ry + textOffsetY);
-                if (!string.IsNullOrWhiteSpace(b.Branch))
-                    g.DrawString(Truncate(b.Branch, 12), t.Body, Muted, new XRect(ctx.Left + 455 * s, ry + 4, ctx.Width - 463 * s, 16), XStringFormats.TopRight);
-
-                ry += rowH;
+                catch { }
             }
 
-            if (gi < groups.Count - 1)
+            g.DrawString(Truncate(b.BankName, 22), t.BankBody, Ink, ctx.Left + 8 + logoSz + 6, ry + textOffsetY);
+
+            if (!string.IsNullOrWhiteSpace(b.AccountNumber))
+                g.DrawString($"A/C: {b.AccountNumber}", t.BankBody, Ink, ctx.Left + 175 * s, ry + textOffsetY);
+            if (!string.IsNullOrWhiteSpace(b.IfscCode))
+                g.DrawString($"IFSC: {b.IfscCode}", t.BankBody, Ink, ctx.Left + 348 * s, ry + textOffsetY);
+            if (!string.IsNullOrWhiteSpace(b.Branch))
+                g.DrawString(Truncate(b.Branch, 12), t.BankBody, Muted, new XRect(ctx.Left + 455 * s, ry + 4, ctx.Width - 463 * s, 16), XStringFormats.TopRight);
+
+            ry += rowH;
+            if (ai < accounts.Count - 1 && !string.Equals(accounts[ai].BankName?.Trim(), accounts[ai + 1].BankName?.Trim(), StringComparison.OrdinalIgnoreCase))
                 g.DrawLine(LightRule, ctx.Left, ry, ctx.Right, ry);
         }
 
@@ -1000,22 +1153,29 @@ public static class PdfRenderer
     {
         var g = ctx.G;
         var t = ctx.T;
-        var blockH = t.IsCompact ? 52.0 : 68.0;
-        var sigY = Math.Max(ctx.Y, ctx.Bottom - blockH - 16);
-        var labelOffset = t.IsCompact ? 39.0 : 54.0;
+        var s = t.IsCompact ? 0.82 : 1.0;
+        var blockH = 54.0 * s;
+        var sigY = ctx.Bottom - blockH;
 
-        if (showAck)
-            g.DrawString("Customer Acknowledgement", t.SubText, Ink, ctx.Left, sigY + labelOffset);
+        var forFont = SafeFont("IBM Plex Sans", 9.55 * s, XFontStyleEx.Bold);
+        var authFont = SafeFont("IBM Plex Sans", 9.55 * s, XFontStyleEx.Bold);
+        var forText = "For " + ctx.Company.Name;
+        var authText = "Authorised Signatory";
+        var textMaxW = Math.Max(g.MeasureString(forText, forFont).Width, g.MeasureString(authText, authFont).Width);
+        var sigW = Math.Max(148.0 * s, Math.Min(ctx.Width * 0.44, textMaxW + 4.0 * s));
+        var sigX = ctx.Right - sigW;
+        var centerX = sigX + sigW / 2.0;
 
-        g.DrawString("For " + ctx.Company.Name, t.SubBold, Ink, new XRect(ctx.Left + ctx.Width * 0.45, sigY, ctx.Width * 0.55, 14), XStringFormats.TopRight);
+        g.DrawString(forText, forFont, DesignCNavyBrush, new XRect(sigX, sigY, sigW, 12 * s), XStringFormats.TopCenter);
+
         if (ctx.Company.PrintSignatureImage)
-            DrawSignature(g, ctx.Company, sigY, ctx.Right, t.IsCompact);
+            DrawSignature(g, ctx.Company, sigY + 13.0 * s, centerX, s);
 
-        var sigLabel = string.IsNullOrWhiteSpace(ctx.Company.SignatoryName)
-            ? (string.IsNullOrWhiteSpace(ctx.Company.SignatoryDesignation) ? "Authorised Signatory" : ctx.Company.SignatoryDesignation)
-            : $"{ctx.Company.SignatoryName} ({(string.IsNullOrWhiteSpace(ctx.Company.SignatoryDesignation) ? "Authorised Signatory" : ctx.Company.SignatoryDesignation)})";
-        g.DrawString(sigLabel, t.SubText, Ink, new XRect(ctx.Left + ctx.Width * 0.45, sigY + labelOffset, ctx.Width * 0.55, 14), XStringFormats.TopRight);
-        ctx.Y = sigY + blockH;
+        var lineY = sigY + 40.0 * s;
+        var sigPen = new XPen(XColor.FromArgb(148, 163, 184), 0.6);
+        g.DrawLine(sigPen, sigX, lineY, ctx.Right, lineY);
+        g.DrawString(authText, authFont, DesignCNavyBrush, new XRect(sigX, lineY + 3.0 * s, sigW, 12 * s), XStringFormats.TopCenter);
+        ctx.Y = ctx.Bottom;
     }
 
     private static void DrawCompanyHeader(PageContext ctx)
@@ -1025,90 +1185,171 @@ public static class PdfRenderer
         var g = ctx.G;
         var t = ctx.T;
         var c = ctx.Company;
-        var textX = ctx.Left;
+        var s = t.IsCompact ? 0.80 : 1.0;
+
+        var logoMaxH = 42.0 * s;
+        var titleFont = SafeFont("IBM Plex Sans", 12.4 * s, XFontStyleEx.Bold);
+        var copyFont = SafeFont("IBM Plex Sans", 9.3 * s, XFontStyleEx.Regular);
+        var nameFont = SafeFont("IBM Plex Sans", 18.85 * s, XFontStyleEx.Bold);
+        var addrFont = SafeFont("IBM Plex Sans", 10.4 * s, XFontStyleEx.Regular);
+
+        var measuredTitleW = g.MeasureString(ctx.DocTitle, titleFont).Width;
+        var measuredCopyW = g.MeasureString(ctx.CopyLabel, copyFont).Width;
+        var sideW = Math.Clamp(Math.Ceiling(Math.Max(measuredTitleW, measuredCopyW)) + 2.0 * s, 110.0 * s, ctx.Width * 0.28);
+        var gap = 6.0 * s;
+        var centerX = ctx.Left + sideW + gap;
+        var centerW = Math.Max(80.0, ctx.Width - 2.0 * (sideW + gap));
+        var titleX = ctx.Right - sideW;
+
+        var upperName = (c.Name ?? "").ToUpperInvariant();
+        var addrText = (c.Address ?? "").Trim();
+
+        byte[]? logoBytes = null;
+        double logoW = 0, logoH = 0;
         if (!string.IsNullOrWhiteSpace(c.Logo))
         {
             try
             {
                 var comma = c.Logo.IndexOf(',');
-                var bytes = Convert.FromBase64String(c.Logo[(comma + 1)..]);
-                using var ms = new MemoryStream(bytes);
+                logoBytes = Convert.FromBase64String(c.Logo[(comma + 1)..]);
+                using var ms = new MemoryStream(logoBytes);
                 using var img = XImage.FromStream(ms);
-                var maxW = t.IsCompact ? 76.0 : 96.0;
-                var maxH = t.IsCompact ? 34.0 : 44.0;
-                var scale = Math.Min(maxW / img.PixelWidth, maxH / img.PixelHeight);
-                var logoW = img.PixelWidth * scale;
-                var logoH = img.PixelHeight * scale;
-                g.DrawImage(img, ctx.Left, ctx.Y + 2, logoW, logoH);
-                textX = ctx.Left + logoW + 10;
+                if (img.PixelWidth > 0 && img.PixelHeight > 0)
+                {
+                    var scale = Math.Min(logoMaxH / img.PixelHeight, sideW / img.PixelWidth);
+                    logoW = img.PixelWidth * scale;
+                    logoH = img.PixelHeight * scale;
+                }
+            }
+            catch { logoBytes = null; logoW = 0; logoH = 0; }
+        }
+
+        // Measure heights of all three sections to vertically centre relative to overall header height
+        var nameLines = WrapTextLines(g, upperName, centerW, nameFont);
+        var nameLineH = 22.0 * s;
+        var addrLineH = 13.5 * s;
+        var addrLines = string.IsNullOrWhiteSpace(addrText) ? [] : WrapTextLines(g, addrText, centerW, addrFont);
+        var centerH = nameLines.Count * nameLineH + (addrLines.Count > 0 ? 2.5 * s + addrLines.Count * addrLineH : 0.0);
+
+        var titleLineH = 15.0 * s;
+        var copyLineH = 12.0 * s;
+        var rightH = titleLineH + 3.0 * s + copyLineH;
+
+        var headerH = Math.Max(logoMaxH, Math.Max(logoH, Math.Max(centerH, rightH)));
+        var headerTop = ctx.Y;
+
+        // 1. Left section — Company logo at left printable margin, vertically centred
+        if (logoBytes is not null && logoW > 0 && logoH > 0)
+        {
+            try
+            {
+                using var ms = new MemoryStream(logoBytes);
+                using var img = XImage.FromStream(ms);
+                var logoY = headerTop + (headerH - logoH) / 2.0;
+                g.DrawImage(img, ctx.Left, logoY, logoW, logoH);
             }
             catch { }
         }
 
-        var titleRightW = t.IsCompact ? 185.0 : 230.0;
-        var centerW = ctx.Right - titleRightW - textX - 10;
-        var hy = ctx.Y;
-        g.DrawString(c.Name, t.Company, Ink, textX, hy + (t.IsCompact ? 14 : 18));
-        hy += t.IsCompact ? 18 : 23;
+        // 2. Centre section — Company name & address horizontally centred to entire printable width, vertically centred
+        var cy = headerTop + (headerH - centerH) / 2.0;
+        foreach (var nl in nameLines)
+        {
+            g.DrawString(nl, nameFont, DesignCNavyBrush, new XRect(centerX, cy, centerW, nameLineH), XStringFormats.TopCenter);
+            cy += nameLineH;
+        }
+        if (addrLines.Count > 0)
+        {
+            cy += 2.5 * s;
+            foreach (var al in addrLines)
+            {
+                g.DrawString(al, addrFont, Ink, new XRect(centerX, cy, centerW, addrLineH), XStringFormats.TopCenter);
+                cy += addrLineH;
+            }
+        }
 
-        if (!string.IsNullOrWhiteSpace(c.Address))
-            hy = DrawWrapped(g, c.Address, textX, hy, centerW, t.CompanySub, t.SubLineH);
+        // 3. Right section — Document title & copy label aligned with right printable margin, vertically centred
+        var ry = headerTop + (headerH - rightH) / 2.0;
+        g.DrawString(ctx.DocTitle, titleFont, DesignCNavyBrush, new XRect(titleX, ry, sideW, titleLineH), XStringFormats.TopCenter);
+        g.DrawString(ctx.CopyLabel, copyFont, DesignCSlateBrush, new XRect(titleX, ry + titleLineH + 3.0 * s, sideW, copyLineH), XStringFormats.TopCenter);
 
-        var taxLineParts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(c.Gst)) taxLineParts.Add($"GSTIN: {c.Gst}");
-        if (!string.IsNullOrWhiteSpace(c.StateName))
-            taxLineParts.Add(string.IsNullOrWhiteSpace(c.StateCode) ? $"State: {c.StateName}" : $"State: {c.StateName} (Code: {c.StateCode})");
-        if (taxLineParts.Count > 0)
-            hy = DrawWrapped(g, string.Join("  |  ", taxLineParts), textX, hy, centerW, t.CompanySub, t.SubLineH);
+        var stripY = headerTop + headerH + 8.0 * s;
 
+        // Single 9.3 pt contact strip beneath logo & title
+        var stripH = 19.0 * s;
+        g.DrawLine(DesignCFineRule, ctx.Left, stripY, ctx.Right, stripY);
+        DrawDesignCContactRow(g, c, ctx.Left, stripY, ctx.Width, stripH, 9.3 * s);
+        g.DrawLine(DesignCNavyRule, ctx.Left, stripY + stripH, ctx.Right, stripY + stripH);
+
+        ctx.Y = stripY + stripH + t.SectionGap;
+    }
+
+    private static void DrawDesignCContactRow(XGraphics g, CompanyData c, double x, double y, double width, double height, double fontSize)
+    {
+        var boldF = SafeFont("IBM Plex Sans", fontSize, XFontStyleEx.Bold);
+        var regF = SafeFont("IBM Plex Sans", fontSize, XFontStyleEx.Regular);
+
+        var groups = new List<(string? Prefix, string Text)>();
+        if (!string.IsNullOrWhiteSpace(c.Gst))
+            groups.Add(("GSTIN ", c.Gst.Trim()));
         if (!string.IsNullOrWhiteSpace(c.Mobile))
-            hy = DrawWrapped(g, $"Tel: {c.Mobile.Trim()}", textX, hy, centerW, t.CompanySub, t.SubLineH);
+        {
+            var phones = c.Mobile.Split([',', '/', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (phones.Length > 0) groups.Add((null, string.Join("  ·  ", phones)));
+        }
         if (!string.IsNullOrWhiteSpace(c.Email))
-            hy = DrawWrapped(g, $"Email: {c.Email.Trim()}", textX, hy, centerW, t.CompanySub, t.SubLineH);
-
-        var titleY = ctx.Y + 2;
-        if (g.MeasureString(ctx.DocTitle, t.DocTitle).Width > titleRightW && ctx.DocTitle.Contains(' '))
         {
-            var words = ctx.DocTitle.Split(' ');
-            var mid = words.Length / 2;
-            var line1 = string.Join(" ", words.Take(mid));
-            var line2 = string.Join(" ", words.Skip(mid));
-            g.DrawString(line1, t.DocTitle, Ink, new XRect(ctx.Right - titleRightW, titleY, titleRightW, 18), XStringFormats.TopRight);
-            titleY += t.IsCompact ? 14 : 18;
-            g.DrawString(line2, t.DocTitle, Ink, new XRect(ctx.Right - titleRightW, titleY, titleRightW, 18), XStringFormats.TopRight);
-            titleY += t.IsCompact ? 16 : 20;
+            var emails = c.Email.Split(['|', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (emails.Length > 0) groups.Add((null, string.Join("  ·  ", emails)));
         }
-        else
-        {
-            g.DrawString(ctx.DocTitle, t.DocTitle, Ink, new XRect(ctx.Right - titleRightW, titleY, titleRightW, 20), XStringFormats.TopRight);
-            titleY += t.IsCompact ? 16 : 21;
-        }
-        g.DrawString(ctx.CopyLabel, t.SubBold, Muted, new XRect(ctx.Right - titleRightW, titleY, titleRightW, 14), XStringFormats.TopRight);
+        if (groups.Count == 0) return;
 
-        var headerBottom = Math.Max(hy + 4, ctx.Y + (t.IsCompact ? 44 : 56));
-        g.DrawLine(Rule, ctx.Left, headerBottom, ctx.Right, headerBottom);
-        ctx.Y = headerBottom + t.SectionGap;
+        var widths = groups.Select(grp =>
+            (grp.Prefix is not null ? g.MeasureString(grp.Prefix, boldF).Width : 0.0) +
+            g.MeasureString(grp.Text, regF).Width).ToList();
+
+        var totalTextW = widths.Sum();
+        var gapsCount = Math.Max(0, groups.Count - 1);
+        var gap = gapsCount > 0 ? Math.Clamp((width - totalTextW) / (gapsCount + 1), 10.0, 26.0) : 0.0;
+
+        var cx = x + 2.0;
+        var baseY = y + height * 0.68;
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var (prefix, text) = groups[i];
+            if (prefix is not null)
+            {
+                g.DrawString(prefix, boldF, DesignCNavyBrush, cx, baseY);
+                cx += g.MeasureString(prefix, boldF).Width;
+            }
+            g.DrawString(text, regF, Ink, cx, baseY);
+            cx += g.MeasureString(text, regF).Width;
+
+            if (i < groups.Count - 1)
+            {
+                var divX = cx + gap / 2.0;
+                g.DrawLine(DesignCFineRule, divX, y + 3.5, divX, y + height - 3.5);
+                cx += gap;
+            }
+        }
     }
 
     private static void StampFooters(PageContext ctx, DocumentKind kind)
     {
         var total = ctx.Pages.Count;
-        var t = ctx.T;
+        var s = ctx.T.IsCompact ? 0.82 : 1.0;
+        var pageF = SafeFont("IBM Plex Sans", 9.3 * s, XFontStyleEx.Regular);
+        var textY = ctx.Bottom - 11.0 * s;
+
         for (var i = 0; i < total; i++)
         {
             var isLast = i == total - 1;
             using var g = isLast ? ctx.G : XGraphics.FromPdfPage(ctx.Pages[i]);
-            var footerY = ctx.Bottom - 12;
-            g.DrawLine(LightRule, ctx.Left, footerY - 4, ctx.Right, footerY - 4);
-            var leftNote = kind == DocumentKind.CalculationStatement
-                ? "Interest Calculation Statement — Issued for verification only"
-                : ctx.Company.Name;
-            g.DrawString(leftNote, t.Footer, Muted, ctx.Left, footerY + 8);
-            g.DrawString($"Page {i + 1} of {total}", t.Footer, Muted, new XRect(ctx.Left, footerY, ctx.Width, 14), XStringFormats.TopRight);
+            g.DrawString($"Page {i + 1} of {total}", pageF, Ink, new XRect(ctx.Left, textY, ctx.Width, 12.0 * s), XStringFormats.TopCenter);
         }
     }
 
-    private static void DrawSignature(XGraphics g, CompanyData company, double signatureY, double right, bool isCompact)
+    private static void DrawSignature(XGraphics g, CompanyData company, double sigTopY, double centerX, double scaleFactor)
     {
         if (string.IsNullOrWhiteSpace(company.SignatureImage)) return;
         try
@@ -1117,20 +1358,20 @@ public static class PdfRenderer
             var bytes = Convert.FromBase64String(company.SignatureImage[(comma + 1)..]);
             using var ms = new MemoryStream(bytes);
             using var img = XImage.FromStream(ms);
-            var maxW = isCompact ? 105.0 : 135.0;
-            var maxH = isCompact ? 21.0 : 30.0;
+            var maxW = 60.0 * scaleFactor;
+            var maxH = 26.0 * scaleFactor;
             var scale = Math.Min(maxW / img.PixelWidth, maxH / img.PixelHeight);
             var w = img.PixelWidth * scale;
             var h = img.PixelHeight * scale;
-            var x = Math.Min(right - w, right - 41 - w / 2.0);
-            g.DrawImage(img, x, signatureY + 14 + (maxH - h) / 2.0, w, h);
+            g.DrawImage(img, centerX - w / 2.0, sigTopY + (maxH - h) / 2.0, w, h);
         }
         catch { }
     }
 
-    private static double DrawWrapped(XGraphics g, string text, double x, double y, double width, XFont font, double lineHeight)
+    private static List<string> WrapTextLines(XGraphics g, string text, double width, XFont font)
     {
-        if (string.IsNullOrWhiteSpace(text)) return y;
+        var lines = new List<string>();
+        if (string.IsNullOrWhiteSpace(text)) return [""];
         var words = text.Replace("\r", "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var line = "";
         foreach (var word in words)
@@ -1138,7 +1379,30 @@ public static class PdfRenderer
             var test = line.Length > 0 ? $"{line} {word}" : word;
             if (g.MeasureString(test, font).Width > width && line.Length > 0)
             {
-                g.DrawString(line, font, Ink, x, y + lineHeight - 3);
+                lines.Add(line);
+                line = word;
+            }
+            else
+            {
+                line = test;
+            }
+        }
+        if (line.Length > 0) lines.Add(line);
+        return lines.Count > 0 ? lines : [""];
+    }
+
+    private static double DrawWrapped(XGraphics g, string text, double x, double y, double width, XFont font, double lineHeight, XBrush? brush = null)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return y;
+        var b = brush ?? Ink;
+        var words = text.Replace("\r", "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var line = "";
+        foreach (var word in words)
+        {
+            var test = line.Length > 0 ? $"{line} {word}" : word;
+            if (g.MeasureString(test, font).Width > width && line.Length > 0)
+            {
+                g.DrawString(line, font, b, x, y + lineHeight - 3);
                 y += lineHeight;
                 line = word;
             }
@@ -1149,7 +1413,7 @@ public static class PdfRenderer
         }
         if (line.Length > 0)
         {
-            g.DrawString(line, font, Ink, x, y + lineHeight - 3);
+            g.DrawString(line, font, b, x, y + lineHeight - 3);
             y += lineHeight;
         }
         return y;

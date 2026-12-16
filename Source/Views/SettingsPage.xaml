@@ -182,6 +182,7 @@
                                 <Button x:Name="EditCompanyButton" Content="Edit Company Settings" Click="EditCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="240"/>
                                 <Button x:Name="SaveCompanyButton" Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="220" Visibility="Collapsed"/>
                                 <Button x:Name="CancelCompanyEditButton" Content="Cancel" Click="CancelCompanyEditClicked" Style="{StaticResource ApplePillButtonStyle}" MinHeight="42" Padding="20,10" Visibility="Collapsed"/>
+                                <Button Content="Customize Print Layout" Click="OpenLayoutDesignerClicked" Style="{StaticResource ApplePillButtonStyle}" MinHeight="42" Padding="20,10"/>
                             </StackPanel>
                             <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
                         </StackPanel>

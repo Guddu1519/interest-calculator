@@ -80,6 +80,72 @@ public sealed class CompanyData
     public double LetterheadLeftMm { get; set; } = 10;
     public double LetterheadRightMm { get; set; } = 10;
     public List<BankAccountData> BankAccounts { get; set; } = [];
+    public PrintLayoutTemplate? CustomA4Layout { get; set; }
+    public PrintLayoutTemplate? CustomA5Layout { get; set; }
+    public PrintLayoutTemplate? CustomA4LayoutBackup { get; set; }
+    public PrintLayoutTemplate? CustomA5LayoutBackup { get; set; }
+}
+
+public sealed class PrintLayoutTemplate
+{
+    public int SchemaVersion { get; set; } = 2;
+    public bool IsEnabled { get; set; }
+    public double PageWidth { get; set; } = 595.28;
+    public double PageHeight { get; set; } = 841.89;
+    public List<PrintLayoutElement> Elements { get; set; } = [];
+}
+
+public sealed class PrintTableColumn
+{
+    public string Key { get; set; } = "";
+    public string Header { get; set; } = "";
+    public double Width { get; set; } = 70;
+    public string Align { get; set; } = "Left";
+    public bool IsVisible { get; set; } = true;
+}
+
+public sealed class PrintTextStyle
+{
+    public string FontFamily { get; set; } = "Arial";
+    public double FontSize { get; set; } = 10.5;
+    public bool IsBold { get; set; }
+    public bool IsItalic { get; set; }
+    public string TextColorHex { get; set; } = "#141C26";
+    public string FillColorHex { get; set; } = "Transparent";
+    public string BorderColorHex { get; set; } = "#D0D5DB";
+    public double BorderThickness { get; set; } = 0.6;
+}
+
+public sealed class PrintLayoutElement
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Kind { get; set; } = "Block"; // "Block", "Text", "Line", "Box"
+    public string BindingKey { get; set; } = "";
+    public string Label { get; set; } = "";
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public double FontSize { get; set; } = 10.5;
+    public string FontFamily { get; set; } = "Arial";
+    public bool IsBold { get; set; }
+    public bool IsItalic { get; set; }
+    public string TextAlign { get; set; } = "Left";
+    public string TextColorHex { get; set; } = "#141C26";
+    public string BorderColorHex { get; set; } = "#D0D5DB";
+    public string FillColorHex { get; set; } = "Transparent";
+    public double BorderThickness { get; set; }
+    public bool IsVisible { get; set; } = true;
+    public string AnchorMode { get; set; } = "Fixed"; // "Fixed" | "Flow"
+    public double FlowGap { get; set; } = 8.0;
+    public string GroupId { get; set; } = "";
+    public bool IsLocked { get; set; }
+    public double Padding { get; set; } = 6.0;
+    public double RowSpacing { get; set; } = 4.0;
+    public List<PrintLayoutElement> SubElements { get; set; } = [];
+    public List<PrintTableColumn> Columns { get; set; } = [];
+    public PrintTextStyle? HeaderStyle { get; set; }
+    public PrintTextStyle? BodyStyle { get; set; }
 }
 
 public sealed class BankAccountData

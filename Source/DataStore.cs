@@ -68,6 +68,26 @@ public sealed class DataStore
         Data.Company = active.Company;
         Data.Register = active.Register;
         ActiveProfile = active;
+        MigrateActiveDesignC();
+    }
+
+    private void MigrateActiveDesignC()
+    {
+        var c = ActiveProfile.Company;
+        var changed = false;
+        if (c.CustomA4Layout is { SchemaVersion: < 8 } a4)
+        {
+            c.CustomA4LayoutBackup ??= JsonSerializer.Deserialize<PrintLayoutTemplate>(JsonSerializer.Serialize(a4));
+            PdfRenderer.EnsureTemplateDefaults(a4, false);
+            changed = true;
+        }
+        if (c.CustomA5Layout is { SchemaVersion: < 8 } a5)
+        {
+            c.CustomA5LayoutBackup ??= JsonSerializer.Deserialize<PrintLayoutTemplate>(JsonSerializer.Serialize(a5));
+            PdfRenderer.EnsureTemplateDefaults(a5, true);
+            changed = true;
+        }
+        if (changed) Save();
     }
 
     public void SwitchCompany(string companyId)

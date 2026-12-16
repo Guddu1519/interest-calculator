@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="InterestCalculatorNative.PrintLayoutDesignerWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Print Layout Designer — All-Time Format">
+
+    <Grid Background="#F3F4F6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Top Toolbar (2 clean rows) -->
+        <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,8">
+            <StackPanel Spacing="6">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ComboBox x:Name="LayoutModeBox" Width="125" SelectionChanged="LayoutModeBox_SelectionChanged" CornerRadius="8">
+                            <ComboBoxItem Content="A4 Portrait" Tag="A4"/>
+                            <ComboBoxItem Content="A5 Landscape" Tag="A5"/>
+                        </ComboBox>
+
+                        <ToggleSwitch x:Name="EnableCustomToggle" Header="" OnContent="Custom Active" OffContent="Default Layout" Toggled="EnableCustomToggle_Toggled" MinWidth="0" Margin="2,0"/>
+
+                        <Border Width="1" Height="20" Background="#E2E8F0" Margin="2,0"/>
+
+                        <Button x:Name="UndoBtn" Content="Undo" Click="Undo_Click" IsEnabled="False" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="10,4" ToolTipService.ToolTip="Ctrl+Z"/>
+                        <Button x:Name="RedoBtn" Content="Redo" Click="Redo_Click" IsEnabled="False" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="10,4" ToolTipService.ToolTip="Ctrl+Y"/>
+
+                        <Border Width="1" Height="20" Background="#E2E8F0" Margin="2,0"/>
+
+                        <ToggleButton x:Name="SnapToggle" Content="Snap" IsChecked="True" CornerRadius="16" MinHeight="30" Padding="10,4"/>
+                        <ComboBox x:Name="ZoomBox" Width="88" SelectionChanged="ZoomBox_SelectionChanged" CornerRadius="8">
+                            <ComboBoxItem Content="75%" Tag="0.75"/>
+                            <ComboBoxItem Content="100%" Tag="1.0"/>
+                            <ComboBoxItem Content="125%" Tag="1.25"/>
+                            <ComboBoxItem Content="150%" Tag="1.5"/>
+                        </ComboBox>
+                        <Button Content="Fit Page" Click="FitPage_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="10,4"/>
+
+                        <Border Width="1" Height="20" Background="#E2E8F0" Margin="2,0"/>
+                        <Button x:Name="PrevPageBtn" Content="&lt;" Click="PrevPage_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="9,4"/>
+                        <TextBlock x:Name="PageIndicatorText" Text="Page 1 of 1" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Margin="2,0"/>
+                        <Button x:Name="NextPageBtn" Content="&gt;" Click="NextPage_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="9,4"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock x:Name="DesignerStatusText" VerticalAlignment="Center" Foreground="#116149" FontWeight="SemiBold" FontSize="12" Margin="0,0,4,0"/>
+                        <Button x:Name="RestorePrevBtn" Content="Restore Previous" Click="RestorePrevious_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="10,4"/>
+                        <Button Content="Reset Original" Click="Reset_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="10,4"/>
+                        <Button Content="Cancel" Click="Cancel_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="30" Padding="10,4"/>
+                        <Button Content="Save as Default" Click="Save_Click" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="32" Padding="14,5"/>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Content="+ Text" Click="AddText_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="+ H-Line" Click="AddHLine_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="+ V-Line" Click="AddVLine_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="+ Box" Click="AddBox_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Border Width="1" Height="18" Background="#E2E8F0" Margin="2,0"/>
+                    <Button Content="Duplicate" Click="Duplicate_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="Delete / Hide" Click="Delete_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Border Width="1" Height="18" Background="#E2E8F0" Margin="2,0"/>
+                    <Button x:Name="LockBtn" Content="Lock" Click="ToggleLock_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="Group" Click="Group_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="Ungroup" Click="Ungroup_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="Align Left" Click="AlignLeft_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="Space Evenly" Click="SpaceEvenly_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="Forward" Click="BringForward_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                    <Button Content="Backward" Click="SendBackward_Click" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Layout Fit Validation Banner -->
+        <InfoBar x:Name="ValidationBanner" Grid.Row="1" IsOpen="False" IsClosable="False" Severity="Warning"/>
+
+        <!-- Main Workspace: Real PDF Canvas + Properties Inspector -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="340"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Scrollable Page Desk -->
+            <ScrollViewer x:Name="DeskScroll"
+                          Grid.Column="0"
+                          Background="#E2E8F0"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="28">
+                <Grid HorizontalAlignment="Center" VerticalAlignment="Top">
+                    <Border x:Name="PageContainer"
+                            Background="White"
+                            BorderBrush="#CBD5E1"
+                            BorderThickness="1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top">
+                        <Grid x:Name="ZoomedRoot">
+                            <!-- Real in-memory PDFsharp + Windows.Data.Pdf rendered page -->
+                            <Image x:Name="PdfPreviewImage" Stretch="Fill" IsHitTestVisible="False"/>
+                            <!-- Transparent WinUI overlay for selection, handles, drag outline & snap guides -->
+                            <Canvas x:Name="OverlayCanvas" Background="Transparent" PointerPressed="OverlayCanvas_PointerPressed"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- Right Properties Inspector -->
+            <Border Grid.Column="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                    <StackPanel Spacing="10">
+                        <ComboBox x:Name="ElementPickerBox"
+                                  Header="Element / Sub-Element"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="ElementPickerBox_SelectionChanged"
+                                  CornerRadius="8"/>
+
+                        <Button x:Name="BackToParentBtn"
+                                Content="← Back to Parent Section"
+                                Click="BackToParent_Click"
+                                Visibility="Collapsed"
+                                Style="{StaticResource ApplePillButtonStyle}"
+                                HorizontalAlignment="Stretch"/>
+
+                        <StackPanel x:Name="PropsPanel" Spacing="9" Visibility="Collapsed">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="PropVisibleCheck" Content="Show on Print" Checked="PropCheck_Changed" Unchecked="PropCheck_Changed"/>
+                                <TextBlock x:Name="PropModeBadge" Grid.Column="1" VerticalAlignment="Center" FontSize="11" Foreground="#64748B"/>
+                            </Grid>
+
+                            <Grid x:Name="AnchorGrid" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="105"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="PropAnchorBox" Header="Position Mode" HorizontalAlignment="Stretch" SelectionChanged="PropAnchor_Changed" CornerRadius="8">
+                                    <ComboBoxItem Content="Fixed on Page" Tag="Fixed"/>
+                                    <ComboBoxItem Content="Follow Preceding (Flow)" Tag="Flow"/>
+                                </ComboBox>
+                                <NumberBox x:Name="PropFlowGapBox" Grid.Column="1" Header="Gap (mm)" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                            </Grid>
+
+                            <TextBox x:Name="PropTextBox" Header="Text / Label / Tokens" LostFocus="PropText_LostFocus" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="72"/>
+
+                            <!-- Exact X, Y, W, H in mm -->
+                            <Grid ColumnSpacing="8" RowSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <NumberBox x:Name="PropXMmBox" Header="X (mm)" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                                <NumberBox x:Name="PropYMmBox" Grid.Column="1" Header="Y (mm)" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                                <NumberBox x:Name="PropWMmBox" Grid.Row="1" Header="Width (mm)" Minimum="1" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                                <NumberBox x:Name="PropHMmBox" Grid.Row="1" Grid.Column="1" Header="Height (mm)" Minimum="0.3" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                            </Grid>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="96"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="PropFontBox" Header="Font Family" HorizontalAlignment="Stretch" SelectionChanged="PropCombo_Changed" CornerRadius="8">
+                                    <ComboBoxItem Content="IBM Plex Sans"/>
+                                    <ComboBoxItem Content="Arial"/>
+                                    <ComboBoxItem Content="Segoe UI"/>
+                                    <ComboBoxItem Content="Calibri"/>
+                                    <ComboBoxItem Content="Times New Roman"/>
+                                    <ComboBoxItem Content="Georgia"/>
+                                    <ComboBoxItem Content="Consolas"/>
+                                </ComboBox>
+                                <NumberBox x:Name="PropFontSizeBox" Grid.Column="1" Header="Size (pt)" Minimum="5" Maximum="48" SmallChange="0.1" SpinButtonPlacementMode="Compact" ValueChanged="PropFont_Changed"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ToggleButton x:Name="PropBoldBtn" Content="B" FontWeight="Bold" Width="36" Checked="PropCheck_Changed" Unchecked="PropCheck_Changed"/>
+                                <ToggleButton x:Name="PropItalicBtn" Content="I" FontStyle="Italic" Width="36" Checked="PropCheck_Changed" Unchecked="PropCheck_Changed"/>
+                                <ComboBox x:Name="PropAlignBox" Width="110" SelectionChanged="PropCombo_Changed" CornerRadius="8">
+                                    <ComboBoxItem Content="Left"/>
+                                    <ComboBoxItem Content="Center"/>
+                                    <ComboBoxItem Content="Right"/>
+                                </ComboBox>
+                            </StackPanel>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <NumberBox x:Name="PropPaddingBox" Header="Padding (pt)" Minimum="0" Maximum="24" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                                <NumberBox x:Name="PropRowSpacingBox" Grid.Column="1" Header="Row Spacing (pt)" Minimum="0" Maximum="20" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                            </Grid>
+
+                            <!-- Colors + Picker -->
+                            <Grid ColumnSpacing="6" RowSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBox x:Name="PropTextColorBox" Header="Text Color" LostFocus="PropColor_LostFocus" CornerRadius="8"/>
+                                <Button Grid.Column="1" Content="..." VerticalAlignment="Bottom" Click="PickTextColor_Click" Padding="8,6"/>
+                                <TextBox x:Name="PropBorderColorBox" Grid.Column="2" Header="Border / Line" LostFocus="PropColor_LostFocus" CornerRadius="8"/>
+                                <Button Grid.Column="3" Content="..." VerticalAlignment="Bottom" Click="PickBorderColor_Click" Padding="8,6"/>
+                                <TextBox x:Name="PropFillColorBox" Grid.Row="1" Header="Fill Color" LostFocus="PropColor_LostFocus" CornerRadius="8"/>
+                                <Button Grid.Row="1" Grid.Column="1" Content="..." VerticalAlignment="Bottom" Click="PickFillColor_Click" Padding="8,6"/>
+                                <NumberBox x:Name="PropThicknessBox" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Header="Thickness (pt)" Minimum="0" Maximum="12" SmallChange="0.2" SpinButtonPlacementMode="Compact" ValueChanged="PropMm_Changed"/>
+                            </Grid>
+
+                            <!-- Table Column & Style Editor (InvoiceDetails / PaymentDetails) -->
+                            <StackPanel x:Name="TableEditorPanel" Spacing="8" Visibility="Collapsed" Margin="0,6,0,0">
+                                <Border Height="1" Background="#E2E8F0"/>
+                                <TextBlock Text="Table Header &amp; Body Styles" FontWeight="SemiBold" FontSize="12"/>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <NumberBox x:Name="TblHeadSizeBox" Header="Header Font (pt)" Minimum="5" Maximum="24" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="TableStyle_Changed"/>
+                                    <NumberBox x:Name="TblBodySizeBox" Grid.Column="1" Header="Body Font (pt)" Minimum="5" Maximum="24" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="TableStyle_Changed"/>
+                                </Grid>
+                                <CheckBox x:Name="TblHeadBoldCheck" Content="Bold Header" Checked="TableStyleCheck_Changed" Unchecked="TableStyleCheck_Changed"/>
+                                <TextBlock Text="Columns (Order, Width, Visibility)" FontWeight="SemiBold" FontSize="12"/>
+                                <StackPanel x:Name="TableColumnsList" Spacing="6"/>
+                            </StackPanel>
+
+                            <TextBlock Text="Tip: Single-click selects a section. Double-click Bank Details or Summaries to edit individual fields. Ctrl+Click for multi-select."
+                                       TextWrapping="Wrap"
+                                       FontSize="11"
+                                       Foreground="#64748B"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

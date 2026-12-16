@@ -932,6 +932,13 @@ public sealed partial class CalculatorPage : Page
     }
 
     private void AddPaymentClicked(object sender, RoutedEventArgs e) => AddPayment();
+
+    private void OpenLayoutDesignerClicked(object sender, RoutedEventArgs e)
+    {
+        var startA5 = SelectedPrintLayout() != PrintLayoutMode.A4Portrait;
+        var win = new PrintLayoutDesignerWindow(Store, Snapshot(), _calculation, startA5);
+        win.Activate();
+    }
     private void AddInvoiceClicked(object sender, RoutedEventArgs e) => AddBill();
     private void NewClicked(object sender, RoutedEventArgs e) => NewNote();
 

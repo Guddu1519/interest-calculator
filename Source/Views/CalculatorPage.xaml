@@ -279,11 +279,18 @@
 
                     <!-- Action Buttons (standalone Apple pill buttons, no white wrapper) -->
                     <StackPanel Spacing="8">
-                        <ComboBox x:Name="PrintLayoutBox" Header="Print / PDF Layout" HorizontalAlignment="Stretch" SelectedIndex="0" CornerRadius="8">
-                            <ComboBoxItem Content="A4 Portrait" Tag="A4Portrait"/>
-                            <ComboBoxItem Content="A5 Landscape" Tag="A5Landscape"/>
-                            <ComboBoxItem Content="2× A5 on A4 Portrait" Tag="DualA5OnA4Portrait"/>
-                        </ComboBox>
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="PrintLayoutBox" Header="Print / PDF Layout" HorizontalAlignment="Stretch" SelectedIndex="0" CornerRadius="8">
+                                <ComboBoxItem Content="A4 Portrait" Tag="A4Portrait"/>
+                                <ComboBoxItem Content="A5 Landscape" Tag="A5Landscape"/>
+                                <ComboBoxItem Content="2× A5 on A4 Portrait" Tag="DualA5OnA4Portrait"/>
+                            </ComboBox>
+                            <Button Grid.Column="1" Content="Edit Layout" Click="OpenLayoutDesignerClicked" Style="{StaticResource ApplePillButtonStyle}" VerticalAlignment="Bottom" MinHeight="34" Padding="12,6" ToolTipService.ToolTip="Open All-Time Print Layout Designer"/>
+                        </Grid>
                         <Button x:Name="SaveButton" Content="Issue Debit Note" Click="SaveClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
                         <Button x:Name="StatementButton" Content="Export Calculation Statement (PDF)" Click="StatementClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                         <Button x:Name="PrintButton" Content="Print Both Copies" Click="PrintClicked" Visibility="Collapsed" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>

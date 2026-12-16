@@ -113,6 +113,8 @@ public sealed partial class CalculatorPage : Page
         ActiveCompanyLabel.Text = companyName;
         ActiveCompanyBadge.Visibility = companyName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         CancelEditButton.Visibility = _activeId is not null ? Visibility.Visible : Visibility.Collapsed;
+        ClearAllButton.Visibility = _activeId is null ? Visibility.Visible : Visibility.Collapsed;
+        NewPdnButton.Visibility = _activeId is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void AddPayment(string date = "", string amount = "")
@@ -602,6 +604,8 @@ public sealed partial class CalculatorPage : Page
         _activeId = id;
         RestoreSnapshot(note.Data);
         UpdateNoteNumber(preserveCustom: true);
+        SaveButton.Content = "Update Debit Note";
+        SaveButton.IsEnabled = true;
         SaveButton.Visibility = Visibility.Visible;
         PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
         ShowStatus($"Loaded {note.Number} for editing.", InfoBarSeverity.Informational);
@@ -620,6 +624,8 @@ public sealed partial class CalculatorPage : Page
             }
         });
         UpdateNoteNumber();
+        SaveButton.Content = "Issue Debit Note";
+        SaveButton.IsEnabled = true;
         SaveButton.Visibility = Visibility.Visible;
         PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
         StatusInfoBar.IsOpen = false;
@@ -628,6 +634,9 @@ public sealed partial class CalculatorPage : Page
 
     private async void SaveClicked(object sender, RoutedEventArgs e)
     {
+        var isUpdate = _activeId is not null;
+        SaveButton.IsEnabled = false;
+        SaveButton.Content = isUpdate ? "Updating Debit Note..." : "Issuing Debit Note...";
         try
         {
             Recalculate();
@@ -657,13 +666,17 @@ public sealed partial class CalculatorPage : Page
             var note = Store.SaveNote(_activeId, Snapshot(), _calculation.InterestIncludingGst, desiredId, _calculation);
             _activeId = note.Id;
             UpdateNoteNumber(preserveCustom: true);
-            ShowStatus($"{note.Number} issued.", InfoBarSeverity.Success);
-            await UiMotion.PulseConfirmAsync(SaveButton, $"{note.Number} Issued");
+            ShowStatus(isUpdate ? $"{note.Number} updated." : $"{note.Number} issued.", InfoBarSeverity.Success);
+            await UiMotion.PulseConfirmAsync(SaveButton, isUpdate ? $"{note.Number} Updated" : $"{note.Number} Issued");
+            SaveButton.Content = "Update Debit Note";
+            SaveButton.IsEnabled = true;
             SaveButton.Visibility = Visibility.Collapsed;
             PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
         }
         catch (Exception error)
         {
+            SaveButton.Content = _activeId is not null ? "Update Debit Note" : "Issue Debit Note";
+            SaveButton.IsEnabled = true;
             ShowStatus("Not saved: " + error.Message, InfoBarSeverity.Error);
         }
     }

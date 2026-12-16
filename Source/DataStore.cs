@@ -16,6 +16,7 @@ public sealed class DataStore
     public CalculatorData Data { get; private set; }
     public CompanyProfile ActiveProfile { get; private set; } = new();
     public List<string> MigrationLog { get; } = [];
+    public int Version { get; private set; }
 
     public DataStore(string? folder = null)
     {
@@ -115,6 +116,7 @@ public sealed class DataStore
 
     public void Save()
     {
+        Version++;
         Directory.CreateDirectory(Folder);
         var temp = Path.Combine(Folder, $".{Guid.NewGuid():N}.tmp");
         try

@@ -3,6 +3,7 @@
     x:Class="InterestCalculatorNative.CalculatorPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    KeyboardAcceleratorPlacementMode="Hidden"
     Background="{ThemeResource AppGroupedBackgroundBrush}">
 
     <Page.KeyboardAccelerators>
@@ -76,8 +77,8 @@
 
                     <Button x:Name="ImportLedgerButton" Content="Import Ledger" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="OpenLedgerImport_Click"/>
                     <Button x:Name="CancelEditButton" Content="Cancel Edit" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="CancelEditClicked" Visibility="Collapsed"/>
-                    <Button Content="Clear All" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="ClearAllClicked"/>
-                    <Button Content="New PDN" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="NewClicked"/>
+                    <Button x:Name="ClearAllButton" Content="Clear All" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="ClearAllClicked"/>
+                    <Button x:Name="NewPdnButton" Content="New PDN" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" Click="NewClicked"/>
                 </StackPanel>
             </Grid>
         </Border>
@@ -242,7 +243,7 @@
             </ScrollViewer>
 
             <!-- Right Sticky Summary Column -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
                 <StackPanel Spacing="14" Padding="0,0,0,24">
 
                     <!-- Hero Total Card (Apple Large Title scale + high-contrast >=4.5:1) -->

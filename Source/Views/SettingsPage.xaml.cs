@@ -33,6 +33,8 @@ public sealed partial class SettingsPage : Page
     private string _signatureDraft = "";
     private bool _loadingCompanies;
     private bool _isEditingCompany;
+    private int _loadedVersion = -1;
+    private string _loadedPath = "";
 
     private DataStore Store => App.Store ?? throw new InvalidOperationException("DataStore is not initialized.");
 
@@ -45,6 +47,18 @@ public sealed partial class SettingsPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        RefreshAll();
+    }
+
+    public void RefreshIfNeeded()
+    {
+        if (_loadedVersion == Store.Version && _loadedPath == Store.FilePath)
+            return;
+        RefreshAll();
+    }
+
+    private void RefreshAll()
+    {
         var ver = typeof(App).Assembly.GetName().Version;
         AboutVersionText.Text = ver is not null ? $"Interest Calculator v{ver.Major}.{ver.Minor}.{ver.Build}" : "Interest Calculator";
         SettingsDataPath.Text = Store.FilePath;
@@ -53,6 +67,8 @@ public sealed partial class SettingsPage : Page
         ShowCompany();
         RenderCustomers();
         RenderDeleted();
+        _loadedVersion = Store.Version;
+        _loadedPath = Store.FilePath;
     }
 
     private void RefreshCompanyList()
@@ -352,21 +368,30 @@ public sealed partial class SettingsPage : Page
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         foreach (var b in IndianBanks.All)
+            bankBox.Items.Add(new ComboBoxItem { Content = b.Name, Tag = b.Name });
+
+        var iconsPopulated = false;
+        bankBox.DropDownOpened += (_, _) =>
         {
-            var itemStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            if (IndianBanks.HasLogo(b.Name))
+            if (iconsPopulated) return;
+            iconsPopulated = true;
+            for (var idx = 0; idx < bankBox.Items.Count; idx++)
             {
-                itemStack.Children.Add(new Microsoft.UI.Xaml.Controls.Image
+                if (bankBox.Items[idx] is ComboBoxItem item && item.Tag is string bName && IndianBanks.HasLogo(bName))
                 {
-                    Source = IndianBanks.CreateLogoBitmapImage(b.Name, 24),
-                    Width = 20,
-                    Height = 20,
-                    Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform
-                });
+                    var itemStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                    itemStack.Children.Add(new Microsoft.UI.Xaml.Controls.Image
+                    {
+                        Source = IndianBanks.CreateLogoBitmapImage(bName, 24),
+                        Width = 20,
+                        Height = 20,
+                        Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform
+                    });
+                    itemStack.Children.Add(new TextBlock { Text = bName, VerticalAlignment = VerticalAlignment.Center });
+                    item.Content = itemStack;
+                }
             }
-            itemStack.Children.Add(new TextBlock { Text = b.Name, VerticalAlignment = VerticalAlignment.Center });
-            bankBox.Items.Add(new ComboBoxItem { Content = itemStack, Tag = b.Name });
-        }
+        };
 
         var selectedIdx = IndianBanks.All.Count - 1;
         var isCustomInitial = !string.IsNullOrWhiteSpace(bankName);
@@ -495,14 +520,9 @@ public sealed partial class SettingsPage : Page
             }
             var comma = dataUrl.IndexOf(',');
             var bytes = Convert.FromBase64String(dataUrl[(comma + 1)..]);
-            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-            using var writer = new Windows.Storage.Streams.DataWriter(stream);
-            writer.WriteBytes(bytes);
-            writer.StoreAsync().AsTask().GetAwaiter().GetResult();
-            writer.DetachStream();
-            stream.Seek(0);
+            using var ms = new MemoryStream(bytes);
             var image = new BitmapImage();
-            image.SetSource(stream);
+            image.SetSource(ms.AsRandomAccessStream());
             target.Source = image;
             target.Visibility = Visibility.Visible;
         }

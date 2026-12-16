@@ -37,7 +37,10 @@
                 <NavigationViewItem Content="Calculator" Tag="calculator" Icon="Calculator" ToolTipService.ToolTip="Calculator"/>
                 <NavigationViewItem Content="Register" Tag="register" Icon="Library" ToolTipService.ToolTip="Register"/>
             </NavigationView.MenuItems>
-            <Frame x:Name="ContentFrame"/>
+            <Grid>
+                <Frame x:Name="ContentFrame"/>
+                <Frame x:Name="SettingsFrame" Visibility="Collapsed"/>
+            </Grid>
         </NavigationView>
 
         <!-- First-time installation data folder setup overlay -->

@@ -503,7 +503,7 @@ public static class PdfRenderer
 
         DrawBankDetails(ctx, F(f, "noteNo"), kind);
 
-        ctx.EnsureSpace(t.IsCompact ? 50 : 60);
+        ctx.EnsureSpace(t.IsCompact ? 54 : 70);
         DrawSignatoryBlock(ctx, showAck: company.IncludeCustomerAcknowledgement);
 
         StampFooters(ctx, kind);
@@ -685,7 +685,7 @@ public static class PdfRenderer
         if (result.PrincipalDue > 0m && result.InterestUpToLastPayment > 0m && result.AdditionalInterestOnPrincipal > 0m)
         {
             rowsA.Add(("Interest up to Last Payment", Format.Money(result.InterestUpToLastPayment), false));
-            rowsA.Add(("Further Interest on Principal", Format.Money(result.AdditionalInterestOnPrincipal), false));
+            rowsA.Add(("Interest on Unpaid Principal", Format.Money(result.AdditionalInterestOnPrincipal), false));
         }
         rowsA.Add(("Total Interest (Excl. GST)", Format.Money(result.InterestBeforeGst), false));
 
@@ -739,7 +739,7 @@ public static class PdfRenderer
         g.DrawRectangle(LightRule, XBrushes.White, rightX, startY, boxW, boxH);
         g.DrawRectangle(TableHeadBg, rightX, startY, boxW, headH);
         g.DrawLine(LightRule, rightX, startY + headH, rightX + boxW, startY + headH);
-        g.DrawString("FINAL PAYMENT SUMMARY", t.Section, Ink, rightX + 8, startY + (t.IsCompact ? 13 : 15));
+        g.DrawString("AMOUNT PAYABLE", t.Section, Ink, rightX + 8, startY + (t.IsCompact ? 13 : 15));
 
         var ay = startY + headH + 6;
         foreach (var (lbl, val, isB) in rowsA)
@@ -771,7 +771,7 @@ public static class PdfRenderer
         g.DrawString(Format.Money(totalPayable), t.TotalPayable, Ink, new XRect(rightX + 8, footY + (t.IsCompact ? 4 : 5), boxW - 16, 20), XStringFormats.TopRight);
 
         ctx.Y = startY + boxH + 8;
-        ctx.Y = DrawWrapped(g, "Amount in Words: " + NumberToWords.Rupees(result.InterestIncludingGst), ctx.Left, ctx.Y, ctx.Width, t.SubBold, t.SubLineH) + 6;
+        ctx.Y = DrawWrapped(g, "Debit Note Value in Words: " + NumberToWords.Rupees(result.InterestIncludingGst), ctx.Left, ctx.Y, ctx.Width, t.SubBold, t.SubLineH) + 6;
     }
 
     private static void RenderCalculationStatementBody(
@@ -951,31 +951,44 @@ public static class PdfRenderer
         var logoSz = t.IsCompact ? 11.0 : 13.0;
         var textOffsetY = t.IsCompact ? 13.0 : 14.5;
 
-        for (var i = 0; i < accounts.Count; i++)
+        var groups = accounts
+            .GroupBy(b => (b.BankName ?? "").Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        for (var gi = 0; gi < groups.Count; gi++)
         {
-            var b = accounts[i];
-            if (!string.IsNullOrWhiteSpace(b.BankName))
+            var groupAccounts = groups[gi].ToList();
+            for (var ai = 0; ai < groupAccounts.Count; ai++)
             {
-                try
+                var b = groupAccounts[ai];
+                if (ai == 0)
                 {
-                    var logoBytes = IndianBanks.CreateLogoPngBytes(b.BankName, 64);
-                    using var ms = new MemoryStream(logoBytes);
-                    using var logoImg = XImage.FromStream(ms);
-                    g.DrawImage(logoImg, ctx.Left + 8, ry + (rowH - logoSz) / 2.0, logoSz, logoSz);
+                    if (!string.IsNullOrWhiteSpace(b.BankName))
+                    {
+                        try
+                        {
+                            var logoBytes = IndianBanks.CreateLogoPngBytes(b.BankName, 64);
+                            using var ms = new MemoryStream(logoBytes);
+                            using var logoImg = XImage.FromStream(ms);
+                            g.DrawImage(logoImg, ctx.Left + 8, ry + (rowH - logoSz) / 2.0, logoSz, logoSz);
+                        }
+                        catch { }
+                    }
+
+                    g.DrawString(Truncate(b.BankName, 22), t.Body, Ink, ctx.Left + 8 + logoSz + 6, ry + textOffsetY);
                 }
-                catch { }
+
+                if (!string.IsNullOrWhiteSpace(b.AccountNumber))
+                    g.DrawString($"A/C: {b.AccountNumber}", t.Body, Ink, ctx.Left + 175 * s, ry + textOffsetY);
+                if (!string.IsNullOrWhiteSpace(b.IfscCode))
+                    g.DrawString($"IFSC: {b.IfscCode}", t.Body, Ink, ctx.Left + 348 * s, ry + textOffsetY);
+                if (!string.IsNullOrWhiteSpace(b.Branch))
+                    g.DrawString(Truncate(b.Branch, 12), t.Body, Muted, new XRect(ctx.Left + 455 * s, ry + 4, ctx.Width - 463 * s, 16), XStringFormats.TopRight);
+
+                ry += rowH;
             }
 
-            g.DrawString(Truncate(b.BankName, 22), t.Body, Ink, ctx.Left + 8 + logoSz + 6, ry + textOffsetY);
-            if (!string.IsNullOrWhiteSpace(b.AccountNumber))
-                g.DrawString($"A/C: {b.AccountNumber}", t.Body, Ink, ctx.Left + 175 * s, ry + textOffsetY);
-            if (!string.IsNullOrWhiteSpace(b.IfscCode))
-                g.DrawString($"IFSC: {b.IfscCode}", t.Body, Ink, ctx.Left + 348 * s, ry + textOffsetY);
-            if (!string.IsNullOrWhiteSpace(b.Branch))
-                g.DrawString(Truncate(b.Branch, 12), t.Body, Muted, new XRect(ctx.Left + 455 * s, ry + 4, ctx.Width - 463 * s, 16), XStringFormats.TopRight);
-
-            ry += rowH;
-            if (i < accounts.Count - 1)
+            if (gi < groups.Count - 1)
                 g.DrawLine(LightRule, ctx.Left, ry, ctx.Right, ry);
         }
 
@@ -987,9 +1000,9 @@ public static class PdfRenderer
     {
         var g = ctx.G;
         var t = ctx.T;
-        var blockH = t.IsCompact ? 48.0 : 58.0;
+        var blockH = t.IsCompact ? 52.0 : 68.0;
         var sigY = Math.Max(ctx.Y, ctx.Bottom - blockH - 16);
-        var labelOffset = t.IsCompact ? 34.0 : 40.0;
+        var labelOffset = t.IsCompact ? 39.0 : 54.0;
 
         if (showAck)
             g.DrawString("Customer Acknowledgement", t.SubText, Ink, ctx.Left, sigY + labelOffset);
@@ -1048,11 +1061,10 @@ public static class PdfRenderer
         if (taxLineParts.Count > 0)
             hy = DrawWrapped(g, string.Join("  |  ", taxLineParts), textX, hy, centerW, t.CompanySub, t.SubLineH);
 
-        var contactParts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(c.Mobile)) contactParts.Add($"Tel: {c.Mobile}");
-        if (!string.IsNullOrWhiteSpace(c.Email)) contactParts.Add($"Email: {c.Email}");
-        if (contactParts.Count > 0)
-            hy = DrawWrapped(g, string.Join("  |  ", contactParts), textX, hy, centerW, t.CompanySub, t.SubLineH);
+        if (!string.IsNullOrWhiteSpace(c.Mobile))
+            hy = DrawWrapped(g, $"Tel: {c.Mobile.Trim()}", textX, hy, centerW, t.CompanySub, t.SubLineH);
+        if (!string.IsNullOrWhiteSpace(c.Email))
+            hy = DrawWrapped(g, $"Email: {c.Email.Trim()}", textX, hy, centerW, t.CompanySub, t.SubLineH);
 
         var titleY = ctx.Y + 2;
         if (g.MeasureString(ctx.DocTitle, t.DocTitle).Width > titleRightW && ctx.DocTitle.Contains(' '))
@@ -1106,12 +1118,12 @@ public static class PdfRenderer
             using var ms = new MemoryStream(bytes);
             using var img = XImage.FromStream(ms);
             var maxW = isCompact ? 105.0 : 135.0;
-            var maxH = isCompact ? 24.0 : 33.0;
+            var maxH = isCompact ? 21.0 : 30.0;
             var scale = Math.Min(maxW / img.PixelWidth, maxH / img.PixelHeight);
             var w = img.PixelWidth * scale;
             var h = img.PixelHeight * scale;
             var x = Math.Min(right - w, right - 41 - w / 2.0);
-            g.DrawImage(img, x, signatureY + 12 + (maxH - h) / 2.0, w, h);
+            g.DrawImage(img, x, signatureY + 14 + (maxH - h) / 2.0, w, h);
         }
         catch { }
     }

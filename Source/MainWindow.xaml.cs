@@ -102,6 +102,11 @@ public sealed partial class MainWindow : Window
         App.InitializeStore();
         NavView.SelectedItem = NavView.MenuItems[0];
         ContentFrame.Navigate(typeof(CalculatorPage));
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (SettingsFrame.Content is null)
+                SettingsFrame.Navigate(typeof(SettingsPage), null, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo());
+        });
     }
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -110,9 +115,17 @@ public sealed partial class MainWindow : Window
 
         if (args.IsSettingsSelected)
         {
-            ContentFrame.Navigate(typeof(SettingsPage));
+            if (SettingsFrame.Content is null)
+                SettingsFrame.Navigate(typeof(SettingsPage), null, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo());
+            else if (SettingsFrame.Content is SettingsPage sp)
+                sp.RefreshIfNeeded();
+            ContentFrame.Visibility = Visibility.Collapsed;
+            SettingsFrame.Visibility = Visibility.Visible;
             return;
         }
+
+        SettingsFrame.Visibility = Visibility.Collapsed;
+        ContentFrame.Visibility = Visibility.Visible;
 
         if (args.SelectedItem is NavigationViewItem item)
         {
@@ -130,12 +143,16 @@ public sealed partial class MainWindow : Window
 
     public void OpenCalculatorForNote(int? noteId)
     {
+        SettingsFrame.Visibility = Visibility.Collapsed;
+        ContentFrame.Visibility = Visibility.Visible;
         NavView.SelectedItem = NavView.MenuItems[0];
         ContentFrame.Navigate(typeof(CalculatorPage), noteId);
     }
 
     public void OpenRegister()
     {
+        SettingsFrame.Visibility = Visibility.Collapsed;
+        ContentFrame.Visibility = Visibility.Visible;
         NavView.SelectedItem = NavView.MenuItems[1];
         ContentFrame.Navigate(typeof(RegisterPage));
     }

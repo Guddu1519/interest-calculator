@@ -43,11 +43,14 @@ public sealed partial class RegisterPage : Page
         }
     }
 
+    private static decimal DisplayAmount(NoteRecord n) =>
+        n.CombinedOutstanding > 0m ? n.CombinedOutstanding : n.EffectiveDebitNoteValue;
+
     private void Refresh()
     {
         var allNotes = Store.Data.Register.Notes;
-        var totalBilled = allNotes.Where(n => !n.IsCancelled).Sum(n => n.EffectiveDebitNoteValue);
-        var pendingTotal = allNotes.Where(n => !n.IsCancelled).Sum(n => n.OutstandingInterestBalance);
+        var totalBilled = allNotes.Where(n => !n.IsCancelled).Sum(DisplayAmount);
+        var pendingTotal = allNotes.Where(n => !n.IsCancelled && !n.IsSettled).Sum(n => Math.Max(0m, DisplayAmount(n) - n.AmountReceived));
         TotalCountText.Text = allNotes.Count.ToString();
         TotalValueText.Text = Format.Money(pendingTotal);
         TotalBilledCaption.Text = $"Total billed: {Format.Money(totalBilled)}";
@@ -104,7 +107,10 @@ public sealed partial class RegisterPage : Page
             var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             var dateText = new TextBlock { Text = note.Date, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
             var buyerText = new TextBlock { Text = note.Buyer, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            var totalText = new TextBlock { Text = Format.Money(note.EffectiveDebitNoteValue), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var displayAmount = DisplayAmount(note);
+            var totalText = new TextBlock { Text = Format.Money(displayAmount), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            if (note.PrincipalOutstanding > 0m)
+                ToolTipService.SetToolTip(totalText, $"Principal: {Format.Money(note.PrincipalOutstanding)} + Interest DN: {Format.Money(note.EffectiveDebitNoteValue)}");
 
             var statusBtn = new Button
             {
@@ -144,7 +150,7 @@ public sealed partial class RegisterPage : Page
             openBtn.Click += (_, _) => App.MainAppWindow.OpenCalculatorForNote(note.Id);
             printBtn.Click += async (_, _) => await ReprintNoteAsync(note, printBtn);
             pdfBtn.Click += async (_, _) => await ExportNotePdfAsync(note, pdfBtn);
-            delBtn.Click += (_, _) => DeleteNote(note.Id);
+            delBtn.Click += async (_, _) => await DeleteNoteAsync(note);
 
             actions.Children.Add(openBtn);
             actions.Children.Add(printBtn);
@@ -574,13 +580,25 @@ public sealed partial class RegisterPage : Page
         RegisterStatusBar.IsOpen = true;
     }
 
-    private void DeleteNote(int id)
+    private async Task DeleteNoteAsync(NoteRecord note)
     {
+        var dialog = new ContentDialog
+        {
+            Title = $"Delete {note.Number}?",
+            Content = $"Are you sure you want to delete Debit Note {note.Number} ({note.Buyer})? It will be moved to Trash and can be restored from Settings.",
+            PrimaryButtonText = "Delete",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
+
         try
         {
-            Store.Delete(id);
-            _selectedIds.Remove(id);
-            RegisterStatusBar.Message = $"Moved note to Trash (recoverable in Settings).";
+            Store.Delete(note.Id);
+            _selectedIds.Remove(note.Id);
+            RegisterStatusBar.Message = $"Moved {note.Number} to Trash (recoverable in Settings).";
             RegisterStatusBar.Severity = InfoBarSeverity.Informational;
             RegisterStatusBar.IsOpen = true;
             Refresh();

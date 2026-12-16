@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -85,64 +86,73 @@ public static class IndianBanks
         return File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "BankLogos", $"{match.Code}.png"));
     }
 
+    private static readonly ConcurrentDictionary<(string Code, int Size), byte[]> _pngCache = new();
+    private static readonly Dictionary<(string Code, int Size), BitmapImage> _bitmapCache = new();
+
     public static byte[] CreateLogoPngBytes(string? bankName, int size = 64)
     {
         var bank = Find(bankName);
-        var assetPath = Path.Combine(AppContext.BaseDirectory, "Assets", "BankLogos", $"{bank.Code}.png");
-        if (File.Exists(assetPath))
-            return File.ReadAllBytes(assetPath);
-
-        var primary = ColorTranslator.FromHtml(bank.PrimaryHex);
-        var accent = ColorTranslator.FromHtml(bank.AccentHex);
-
-        using var bmp = new Bitmap(size, size);
-        using var g = Graphics.FromImage(bmp);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        g.Clear(Color.Transparent);
-
-        var rect = new RectangleF(1, 1, size - 2, size - 2);
-        using (var path = RoundedRect(rect, size * 0.22f))
-        using (var brush = new SolidBrush(primary))
+        return _pngCache.GetOrAdd((bank.Code, size), static key =>
         {
-            g.FillPath(brush, path);
-        }
+            var (code, sz) = key;
+            var info = All.FirstOrDefault(b => b.Code == code) ?? All[^1];
+            var assetPath = Path.Combine(AppContext.BaseDirectory, "Assets", "BankLogos", $"{code}.png");
+            if (File.Exists(assetPath))
+                return File.ReadAllBytes(assetPath);
 
-        // Accent stripe at bottom
-        using (var accentBrush = new SolidBrush(accent))
-        {
-            g.FillRectangle(accentBrush, size * 0.16f, size * 0.78f, size * 0.68f, Math.Max(2f, size * 0.08f));
-        }
+            var primary = ColorTranslator.FromHtml(info.PrimaryHex);
+            var accent = ColorTranslator.FromHtml(info.AccentHex);
 
-        // Bank short code centered
-        var fontSize = bank.Code.Length switch
-        {
-            <= 2 => size * 0.34f,
-            3 => size * 0.28f,
-            4 => size * 0.23f,
-            _ => size * 0.19f
-        };
-        using var font = new Font("Arial", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var textBrush = new SolidBrush(Color.White);
-        using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(bank.Code, font, textBrush, new RectangleF(0, size * 0.06f, size, size * 0.72f), sf);
+            using var bmp = new Bitmap(sz, sz);
+            using var g = Graphics.FromImage(bmp);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            g.Clear(Color.Transparent);
 
-        using var ms = new MemoryStream();
-        bmp.Save(ms, ImageFormat.Png);
-        return ms.ToArray();
+            var rect = new RectangleF(1, 1, sz - 2, sz - 2);
+            using (var path = RoundedRect(rect, sz * 0.22f))
+            using (var brush = new SolidBrush(primary))
+            {
+                g.FillPath(brush, path);
+            }
+
+            // Accent stripe at bottom
+            using (var accentBrush = new SolidBrush(accent))
+            {
+                g.FillRectangle(accentBrush, sz * 0.16f, sz * 0.78f, sz * 0.68f, Math.Max(2f, sz * 0.08f));
+            }
+
+            // Bank short code centered
+            var fontSize = code.Length switch
+            {
+                <= 2 => sz * 0.34f,
+                3 => sz * 0.28f,
+                4 => sz * 0.23f,
+                _ => sz * 0.19f
+            };
+            using var font = new Font("Arial", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var textBrush = new SolidBrush(Color.White);
+            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString(code, font, textBrush, new RectangleF(0, sz * 0.06f, sz, sz * 0.72f), sf);
+
+            using var ms = new MemoryStream();
+            bmp.Save(ms, ImageFormat.Png);
+            return ms.ToArray();
+        });
     }
 
     public static BitmapImage CreateLogoBitmapImage(string? bankName, int size = 48)
     {
+        var bank = Find(bankName);
+        var key = (bank.Code, size);
+        if (_bitmapCache.TryGetValue(key, out var cached))
+            return cached;
+
         var bytes = CreateLogoPngBytes(bankName, size);
-        using var stream = new InMemoryRandomAccessStream();
-        using var writer = new DataWriter(stream);
-        writer.WriteBytes(bytes);
-        writer.StoreAsync().AsTask().GetAwaiter().GetResult();
-        writer.DetachStream();
-        stream.Seek(0);
+        using var ms = new MemoryStream(bytes);
         var image = new BitmapImage();
-        image.SetSource(stream);
+        image.SetSource(ms.AsRandomAccessStream());
+        _bitmapCache[key] = image;
         return image;
     }
 

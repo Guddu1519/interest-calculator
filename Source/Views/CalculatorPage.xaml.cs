@@ -650,13 +650,8 @@ public sealed partial class CalculatorPage : Page
             var company = Store.Data.Company;
             if (string.IsNullOrWhiteSpace(company.Name))
                 throw new InvalidOperationException("Complete registered Company Name in Settings before issuing a formal Debit Note.");
-            if (string.IsNullOrWhiteSpace(BuyerAddressBox.Text) || string.IsNullOrWhiteSpace(BuyerCityBox.Text))
-                throw new InvalidOperationException("Enter Customer Billing Address and City/State/PIN before issuing a formal Debit Note (or export a Calculation Statement instead).");
-
-            var customer = Store.FindCustomer(BuyerBox.Text);
-            var isUnregistered = string.Equals(customer?.RegistrationStatus, "Unregistered", StringComparison.OrdinalIgnoreCase);
-            if (!isUnregistered && _calculation.GstOnInterest > 0m && string.IsNullOrWhiteSpace(BuyerGstBox.Text))
-                throw new InvalidOperationException("Enter Customer GSTIN (or mark customer Unregistered in Customer Master) before issuing a taxable Debit Note.");
+            if (string.IsNullOrWhiteSpace(BuyerCityBox.Text))
+                throw new InvalidOperationException("Enter Customer City before issuing a formal Debit Note (or export a Calculation Statement instead).");
 
             var fy = Format.FinancialYear(issueDate);
             if (string.IsNullOrWhiteSpace(NoteNumberBox.Text))

@@ -29,7 +29,7 @@ public static partial class PdfRenderer
         {
             var t = new PrintLayoutTemplate
             {
-                SchemaVersion = 8,
+                SchemaVersion = 9,
                 IsEnabled = false,
                 PageWidth = A5LandWidth,
                 PageHeight = A5LandHeight,
@@ -71,7 +71,7 @@ public static partial class PdfRenderer
 
         var a4 = new PrintLayoutTemplate
         {
-            SchemaVersion = 8,
+            SchemaVersion = 9,
             IsEnabled = false,
             PageWidth = A4Width,
             PageHeight = A4Height,
@@ -113,13 +113,15 @@ public static partial class PdfRenderer
 
     public static void EnsureTemplateDefaults(PrintLayoutTemplate template, bool isA5)
     {
-        if (template.SchemaVersion < 8 && template.Elements.Count > 0)
+        if (template.SchemaVersion < 9 && template.Elements.Count > 0)
         {
             var def = CreateDefaultTemplate(isA5);
             var headerIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logo", "cname", "caddr", "cgst", "ctel", "cemail", "title", "copy", "hline1", "cstrip" };
             var footerIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "forco", "sigimg", "sigline", "siglbl", "ack", "ackline", "sigtxt", "footl", "footr", "fstrip" };
             var oldBodyIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "btitle", "bname", "baddr", "bcity", "bgst", "nnolbl", "nno", "ndatelbl", "ndate", "pos", "hsn", "hline2", "exp", "inv", "pay", "sum", "paybox", "words" };
-            var newHeaders = def.Elements.Where(e => headerIds.Contains(e.Id)).ToList();
+            var newHeaders = template.SchemaVersion >= 8
+                ? template.Elements.Where(e => headerIds.Contains(e.Id)).ToList()
+                : def.Elements.Where(e => headerIds.Contains(e.Id)).ToList();
             var preservedLogoVis = template.Elements.FirstOrDefault(e => e.Id == "logo")?.IsVisible;
             if (preservedLogoVis.HasValue && newHeaders.FirstOrDefault(e => e.Id == "logo") is { } nl)
                 nl.IsVisible = preservedLogoVis.Value;
@@ -129,8 +131,10 @@ public static partial class PdfRenderer
             var preservedBody = template.SchemaVersion >= 4
                 ? template.Elements.Where(e => !headerIds.Contains(e.Id) && !footerIds.Contains(e.Id)).ToList()
                 : [.. def.Elements.Where(e => oldBodyIds.Contains(e.Id)), .. template.Elements.Where(e => !headerIds.Contains(e.Id) && !footerIds.Contains(e.Id) && !oldBodyIds.Contains(e.Id))];
+            if (preservedBody.FirstOrDefault(e => e.BindingKey == "PaymentDetails") is { } payEl)
+                payEl.Columns.Clear();
             template.Elements = [.. newHeaders, .. preservedBody, .. newFooters];
-            template.SchemaVersion = 8;
+            template.SchemaVersion = 9;
         }
         var baseBody = isA5 ? 8.8 : 10.5;
         var baseHead = isA5 ? 8.5 : 10.2;
@@ -202,10 +206,19 @@ public static partial class PdfRenderer
                     var s = el.Width / 539.28;
                     el.Columns =
                     [
-                        new() { Key = "PayDate", Header = "Payment date", Width = Math.Round(180 * s, 1), Align = "Left" },
-                        new() { Key = "PayAmount", Header = "Amount received (₹)", Width = Math.Round(170 * s, 1), Align = "Right" },
-                        new() { Key = "Remaining", Header = "Principal remaining (₹)", Width = Math.Round(189 * s, 1), Align = "Right" }
+                        new() { Key = "PayDate", Header = "Payment date", Width = Math.Round(130 * s, 1), Align = "Left" },
+                        new() { Key = "PayDays", Header = "Cleared in", Width = Math.Round(78 * s, 1), Align = "Right" },
+                        new() { Key = "PayAmount", Header = "Amount received (₹)", Width = Math.Round(155 * s, 1), Align = "Right" },
+                        new() { Key = "Remaining", Header = "Principal remaining (₹)", Width = Math.Round(176 * s, 1), Align = "Right" }
                     ];
+                }
+                else
+                {
+                    foreach (var col in el.Columns)
+                    {
+                        if (col.Key == "PayDays" && string.Equals(col.Header, "Days", StringComparison.OrdinalIgnoreCase))
+                            col.Header = "Cleared in";
+                    }
                 }
             }
         }
@@ -675,6 +688,7 @@ public static partial class PdfRenderer
         var bBoldFont = SafeFont(bStyle.FontFamily, bStyle.FontSize, XFontStyleEx.Bold);
         var secFont = SafeFont(el.FontFamily, isA5 ? 10.0 : 12.0, XFontStyleEx.Bold);
         var subFont = SafeFont(el.FontFamily, isA5 ? 8.2 : 9.8, XFontStyleEx.Regular);
+        var subBoldFont = SafeFont(el.FontFamily, isA5 ? 8.2 : 9.8, XFontStyleEx.Bold);
         var headH = Math.Max(isA5 ? 17.5 : 22.0, hFont.Size + pad * 1.8);
         var rowH = el.BindingKey == "PaymentDetails"
             ? Math.Max(isA5 ? 17.0 : 22.0, bFont.Size + rowGap * 1.9)
@@ -741,12 +755,23 @@ public static partial class PdfRenderer
         else
         {
             var payList = result.Rows.Where(r => r.Payment > 0m).ToList();
+            var singleBillDate = DateOnly.TryParseExact(F(note.Fields, "bill"), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var sbd)
+                ? sbd : result.DueDate.AddDays(-result.GraceDays);
+            var priorPartBills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var pi = 0; pi < payList.Count; pi++)
             {
                 var pr = payList[pi];
+                var billKey = pr.Bill.Trim();
+                var billMatch = isMulti ? result.Bills.FirstOrDefault(b => string.Equals(b.Number.Trim(), billKey, StringComparison.OrdinalIgnoreCase)) : null;
+                var refDate = billMatch?.Date ?? singleBillDate;
+                var clearDays = Math.Max(0, pr.To.DayNumber - refDate.DayNumber);
+                var payTag = GetPaymentStatusTag(pr.Closing, priorPartBills.Contains(billKey));
+                if (pr.Closing > 0m) priorPartBills.Add(billKey);
                 rows.Add((new()
                 {
-                    ["PayDate"] = Format.PdfDate(pr.To),
+                    ["PayDate"] = isMulti ? Format.PdfDate(pr.To) : $"{Format.PdfDate(pr.To)} ({payTag})",
+                    ["PayBill"] = string.IsNullOrEmpty(billKey) ? payTag : $"{billKey} ({payTag})",
+                    ["PayDays"] = $"{clearDays} days",
                     ["PayAmount"] = FormatMoneyPlain(pr.Payment),
                     ["Remaining"] = FormatMoneyPlain(pr.Closing)
                 }, pi == payList.Count - 1));
@@ -803,11 +828,14 @@ public static partial class PdfRenderer
                 {
                     if (el.BindingKey == "InvoiceDetails")
                     {
-                        var cutoffPhrase = result.PrincipalDue <= 0m
-                            ? $"Interest on overdue payments through {Format.PdfDate(result.CalculatedUpTo)} ({result.GraceDays}d | {result.AnnualRatePercent:0.##}% p.a.)"
-                            : $"Interest on overdue balances through {Format.PdfDate(result.CalculatedUpTo)} ({result.GraceDays}d | {result.AnnualRatePercent:0.##}% p.a.)";
+                        var cutoffPrefix = result.PrincipalDue <= 0m
+                            ? $"Interest on overdue payments through {Format.PdfDate(result.CalculatedUpTo)} "
+                            : $"Interest on overdue balances through {Format.PdfDate(result.CalculatedUpTo)} ";
+                        var cutoffSuffix = $"({result.GraceDays} days | {result.AnnualRatePercent:0.##}% p.a.)";
                         g.DrawString("Invoice details", secFont, DesignCNavyBrush, el.X, yDraw + secFont.Size);
-                        g.DrawString(cutoffPhrase, subFont, Muted, new XRect(el.X + 120, yDraw + 2, el.Width - 120, titleH), XStringFormats.TopRight);
+                        var sufW = g.MeasureString(cutoffSuffix, subBoldFont).Width;
+                        g.DrawString(cutoffSuffix, subBoldFont, Ink, new XRect(el.X + el.Width - sufW - 2, yDraw + 2, sufW + 2, titleH), XStringFormats.TopRight);
+                        g.DrawString(cutoffPrefix, subFont, Muted, new XRect(el.X + 100, yDraw + 2, el.Width - 100 - sufW - 2, titleH), XStringFormats.TopRight);
                         if (invListH > 0)
                         {
                             var bPen = new XPen(ParseXColor(bStyle.BorderColorHex, XColor.FromArgb(208, 213, 219)), Math.Max(0.4, bStyle.BorderThickness));
@@ -1082,6 +1110,7 @@ public static partial class PdfRenderer
         {
             return (el.Height, (g, dx, dy) =>
             {
+                if (int.TryParse(totalPagesToken, out var tp) && tp <= 1) return;
                 var pageF = SafeFont(string.IsNullOrWhiteSpace(el.FontFamily) ? "IBM Plex Sans" : el.FontFamily, el.FontSize > 0 ? el.FontSize : (isA5 ? 7.6 : 9.3), XFontStyleEx.Regular);
                 g.DrawString($"Page {pageNoToken} of {totalPagesToken}", pageF, Ink, new XRect(dx, dy, el.Width, el.Height), XStringFormats.TopCenter);
             }, subs);

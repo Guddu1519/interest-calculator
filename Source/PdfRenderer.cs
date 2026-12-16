@@ -82,10 +82,10 @@ public static partial class PdfRenderer
             LabelSmall = SafeFont("IBM Plex Sans", 8.5, XFontStyleEx.Bold),
             BodyLineH = 14.2,
             SubLineH = 13.0,
-            TableRowH = 22.0,
-            TableHeadH = 22.0,
-            SummaryRowH = 17.0,
-            SectionGap = 10.0,
+            TableRowH = 21.0,
+            TableHeadH = 21.0,
+            SummaryRowH = 16.0,
+            SectionGap = 8.0,
             IsCompact = false
         };
 
@@ -585,7 +585,7 @@ public static partial class PdfRenderer
 
         DrawBankDetails(ctx, F(f, "noteNo"), kind);
 
-        ctx.EnsureSpace(t.IsCompact ? 54 : 70);
+        ctx.EnsureSpace(t.IsCompact ? 46 : 56);
         DrawSignatoryBlock(ctx, showAck: company.IncludeCustomerAcknowledgement);
 
         StampFooters(ctx, kind);
@@ -663,6 +663,9 @@ public static partial class PdfRenderer
             return;
         }
 
+        var payBillDate = DateOnly.TryParseExact(F(f, "bill"), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var pbd)
+            ? pbd : result.DueDate.AddDays(-result.GraceDays);
+
         void DrawSimplePayHeader()
         {
             ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
@@ -670,37 +673,49 @@ public static partial class PdfRenderer
             ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
             var hPad = (t.TableHeadH - t.TableHead.Size) * 0.45;
             ctx.G.DrawString("Payment date", t.TableHead, Ink, ctx.Left + 8, ctx.Y + hPad + t.TableHead.Size * 0.88);
-            ctx.G.DrawString("Amount received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 180 * s, ctx.Y + hPad, 150 * s, t.TableHeadH), XStringFormats.TopRight);
-            ctx.G.DrawString("Principal remaining (₹)", t.TableHead, Ink, new XRect(ctx.Left + 340 * s, ctx.Y + hPad, ctx.Width - 348 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.G.DrawString("Cleared in", t.TableHead, Ink, new XRect(ctx.Left + 130 * s, ctx.Y + hPad, 70 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.G.DrawString("Amount received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 210 * s, ctx.Y + hPad, 145 * s, t.TableHeadH), XStringFormats.TopRight);
+            ctx.G.DrawString("Principal remaining (₹)", t.TableHead, Ink, new XRect(ctx.Left + 365 * s, ctx.Y + hPad, ctx.Width - 373 * s, t.TableHeadH), XStringFormats.TopRight);
             ctx.Y += t.TableHeadH;
         }
 
         DrawSimplePayHeader();
+        var hadPriorPart = false;
         for (var i = 0; i < paymentRows.Count; i++)
         {
             var pr = paymentRows[i];
             var isLast = i == paymentRows.Count - 1;
+            var clearDays = Math.Max(0, pr.To.DayNumber - payBillDate.DayNumber);
+            var payTag = GetPaymentStatusTag(pr.Closing, hadPriorPart);
+            if (pr.Closing > 0m) hadPriorPart = true;
             ctx.EnsureSpace(t.TableRowH + 4, DrawSimplePayHeader);
             var rPad = (t.TableRowH - t.Table.Size) * 0.45;
-            ctx.G.DrawString(Format.PdfDate(pr.To), t.Table, Ink, ctx.Left + 8, ctx.Y + rPad + t.Table.Size * 0.88);
-            ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 180 * s, ctx.Y + rPad, 150 * s, t.TableRowH), XStringFormats.TopRight);
-            ctx.G.DrawString(FormatMoneyPlain(pr.Closing), isLast ? t.TableBold : t.Table, Ink, new XRect(ctx.Left + 340 * s, ctx.Y + rPad, ctx.Width - 348 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.G.DrawString($"{Format.PdfDate(pr.To)} ({payTag})", t.Table, Ink, ctx.Left + 8, ctx.Y + rPad + t.Table.Size * 0.88);
+            ctx.G.DrawString($"{clearDays} days", t.Table, Muted, new XRect(ctx.Left + 130 * s, ctx.Y + rPad, 70 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 210 * s, ctx.Y + rPad, 145 * s, t.TableRowH), XStringFormats.TopRight);
+            ctx.G.DrawString(FormatMoneyPlain(pr.Closing), isLast ? t.TableBold : t.Table, Ink, new XRect(ctx.Left + 365 * s, ctx.Y + rPad, ctx.Width - 373 * s, t.TableRowH), XStringFormats.TopRight);
             ctx.Y += t.TableRowH;
             ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
         }
         ctx.Y += t.SectionGap + 4;
     }
 
+    internal static string GetPaymentStatusTag(decimal closing, bool hadPriorPart) =>
+        closing > 0m ? "Part" : (hadPriorPart ? "Cleared" : "Full");
+
     private static void DrawSimpleMultiInvoiceSection(PageContext ctx, CalculationResult result)
     {
         var t = ctx.T;
         var s = ctx.Width / 539.28;
-        var cutoffPhrase = result.PrincipalDue <= 0m
-            ? $"Interest on overdue payments through {Format.PdfDate(result.CalculatedUpTo)} ({result.GraceDays}d | {result.AnnualRatePercent:0.##}% p.a.)"
-            : $"Interest on overdue balances through {Format.PdfDate(result.CalculatedUpTo)} ({result.GraceDays}d | {result.AnnualRatePercent:0.##}% p.a.)";
+        var cutoffPrefix = result.PrincipalDue <= 0m
+            ? $"Interest on overdue payments through {Format.PdfDate(result.CalculatedUpTo)} "
+            : $"Interest on overdue balances through {Format.PdfDate(result.CalculatedUpTo)} ";
+        var cutoffSuffix = $"({result.GraceDays} days | {result.AnnualRatePercent:0.##}% p.a.)";
 
         ctx.G.DrawString("Invoice details", t.Section, DesignCNavyBrush, ctx.Left, ctx.Y + t.Section.Size);
-        ctx.G.DrawString(cutoffPhrase, t.SubText, Muted, new XRect(ctx.Left + 140 * s, ctx.Y + 2, ctx.Width - 140 * s, 16), XStringFormats.TopRight);
+        var sufW = ctx.G.MeasureString(cutoffSuffix, t.SubBold).Width;
+        ctx.G.DrawString(cutoffSuffix, t.SubBold, Ink, new XRect(ctx.Right - sufW - 2, ctx.Y + 2, sufW + 2, 16), XStringFormats.TopRight);
+        ctx.G.DrawString(cutoffPrefix, t.SubText, Muted, new XRect(ctx.Left + 110 * s, ctx.Y + 2, ctx.Width - 110 * s - sufW - 2, 16), XStringFormats.TopRight);
         ctx.Y += t.Section.Size + 6;
         ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
         ctx.Y += 6;
@@ -782,18 +797,27 @@ public static partial class PdfRenderer
                 var hPad = (t.TableHeadH - t.TableHead.Size) * 0.45;
                 ctx.G.DrawString("Payment date", t.TableHead, Ink, ctx.Left + 8, ctx.Y + hPad + t.TableHead.Size * 0.88);
                 ctx.G.DrawString("Invoice adjusted", t.TableHead, Ink, ctx.Left + 130 * s, ctx.Y + hPad + t.TableHead.Size * 0.88);
-                ctx.G.DrawString("Amount received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 330 * s, ctx.Y + hPad, ctx.Width - 338 * s, t.TableHeadH), XStringFormats.TopRight);
+                ctx.G.DrawString("Cleared in", t.TableHead, Ink, new XRect(ctx.Left + 260 * s, ctx.Y + hPad, 80 * s, t.TableHeadH), XStringFormats.TopRight);
+                ctx.G.DrawString("Amount received (₹)", t.TableHead, Ink, new XRect(ctx.Left + 350 * s, ctx.Y + hPad, ctx.Width - 358 * s, t.TableHeadH), XStringFormats.TopRight);
                 ctx.Y += t.TableHeadH;
             }
 
             DrawSimpleMultiPayHeader();
+            var priorPartBills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var pr in paymentRows)
             {
+                var billKey = pr.Bill.Trim();
+                var billMatch = result.Bills.FirstOrDefault(b => string.Equals(b.Number.Trim(), billKey, StringComparison.OrdinalIgnoreCase));
+                var daysTxt = billMatch is not null ? $"{Math.Max(0, pr.To.DayNumber - billMatch.Date.DayNumber)} days" : "-";
+                var payTag = GetPaymentStatusTag(pr.Closing, priorPartBills.Contains(billKey));
+                if (pr.Closing > 0m) priorPartBills.Add(billKey);
+                var billLabel = string.IsNullOrEmpty(billKey) ? payTag : $"{billKey} ({payTag})";
                 ctx.EnsureSpace(t.TableRowH + 4, DrawSimpleMultiPayHeader);
                 var rPad = (t.TableRowH - t.Table.Size) * 0.45;
                 ctx.G.DrawString(Format.PdfDate(pr.To), t.Table, Ink, ctx.Left + 8, ctx.Y + rPad + t.Table.Size * 0.88);
-                ctx.G.DrawString(pr.Bill, t.Table, Ink, ctx.Left + 130 * s, ctx.Y + rPad + t.Table.Size * 0.88);
-                ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 330 * s, ctx.Y + rPad, ctx.Width - 338 * s, t.TableRowH), XStringFormats.TopRight);
+                ctx.G.DrawString(billLabel, t.Table, Ink, ctx.Left + 130 * s, ctx.Y + rPad + t.Table.Size * 0.88);
+                ctx.G.DrawString(daysTxt, t.Table, Muted, new XRect(ctx.Left + 260 * s, ctx.Y + rPad, 80 * s, t.TableRowH), XStringFormats.TopRight);
+                ctx.G.DrawString(FormatMoneyPlain(pr.Payment), t.Table, Ink, new XRect(ctx.Left + 350 * s, ctx.Y + rPad, ctx.Width - 358 * s, t.TableRowH), XStringFormats.TopRight);
                 ctx.Y += t.TableRowH;
                 ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
             }
@@ -1337,6 +1361,7 @@ public static partial class PdfRenderer
     private static void StampFooters(PageContext ctx, DocumentKind kind)
     {
         var total = ctx.Pages.Count;
+        if (total <= 1) return;
         var s = ctx.T.IsCompact ? 0.82 : 1.0;
         var pageF = SafeFont("IBM Plex Sans", 9.3 * s, XFontStyleEx.Regular);
         var textY = ctx.Bottom - 11.0 * s;

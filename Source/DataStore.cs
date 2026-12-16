@@ -75,13 +75,13 @@ public sealed class DataStore
     {
         var c = ActiveProfile.Company;
         var changed = false;
-        if (c.CustomA4Layout is { SchemaVersion: < 8 } a4)
+        if (c.CustomA4Layout is { SchemaVersion: < 9 } a4)
         {
             c.CustomA4LayoutBackup ??= JsonSerializer.Deserialize<PrintLayoutTemplate>(JsonSerializer.Serialize(a4));
             PdfRenderer.EnsureTemplateDefaults(a4, false);
             changed = true;
         }
-        if (c.CustomA5Layout is { SchemaVersion: < 8 } a5)
+        if (c.CustomA5Layout is { SchemaVersion: < 9 } a5)
         {
             c.CustomA5LayoutBackup ??= JsonSerializer.Deserialize<PrintLayoutTemplate>(JsonSerializer.Serialize(a5));
             PdfRenderer.EnsureTemplateDefaults(a5, true);

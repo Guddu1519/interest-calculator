@@ -23,6 +23,21 @@ public sealed class AppConfig
 
     public static string ConfigFilePath => Path.Combine(ConfigDirectory, "app-config.json");
 
+    public static bool IsPackaged
+    {
+        get
+        {
+            try
+            {
+                return Windows.ApplicationModel.Package.Current is not null;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
     public static AppConfig Load()
     {
         try
@@ -37,6 +52,23 @@ public sealed class AppConfig
         catch
         {
             // Fall back to fresh default config if corrupted.
+        }
+
+        // Seamless EXE -> Microsoft Store (MSIX) migration:
+        // Documents\Interest Calculator Data is shared outside the MSIX LocalAppData container.
+        if (IsPackaged)
+        {
+            var sharedDataFile = Path.Combine(DefaultDataFolder, "interest-calculator-data.json");
+            if (File.Exists(sharedDataFile))
+            {
+                var migrated = new AppConfig
+                {
+                    DataFolder = DefaultDataFolder,
+                    SetupCompleted = true
+                };
+                try { migrated.Save(); } catch { }
+                return migrated;
+            }
         }
 
         return new AppConfig();

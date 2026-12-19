@@ -838,6 +838,15 @@ public sealed partial class SettingsPage : Page
 
     private async void CheckUpdatesClicked(object sender, RoutedEventArgs e)
     {
+        if (AppConfig.IsPackaged)
+        {
+            InstallUpdateButton.Visibility = Visibility.Collapsed;
+            UpdateStatusBar.Message = "This Microsoft Store edition receives updates automatically through Microsoft Store.";
+            UpdateStatusBar.Severity = InfoBarSeverity.Informational;
+            UpdateStatusBar.IsOpen = true;
+            return;
+        }
+
         CheckUpdatesButton.IsEnabled = false;
         CheckUpdatesButton.Content = "Checking GitHub...";
         InstallUpdateButton.Visibility = Visibility.Collapsed;

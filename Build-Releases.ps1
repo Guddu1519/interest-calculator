@@ -44,7 +44,7 @@ $issUpdated = $issText -replace '#define MyAppVersion "\d+\.\d+\.\d+"', "#define
 if ($issUpdated -ne $issText) { Set-Content $IssPath $issUpdated -NoNewline }
 
 $manifestText = Get-Content $ManifestPath -Raw
-$manifestUpdated = $manifestText -replace 'Version="\d+\.\d+\.\d+\.\d+"', "Version=`"$MsixVer`""
+$manifestUpdated = [regex]::Replace($manifestText, '(<Identity\b[^>]*?\bVersion=")\d+\.\d+\.\d+\.\d+(")', "`${1}$MsixVer`$2")
 if ($manifestUpdated -ne $manifestText) { Set-Content $ManifestPath $manifestUpdated -NoNewline }
 
 Write-Host "=== Interest Calculator Dual-Distribution Build v$AppVer ===" -ForegroundColor Cyan

@@ -63,7 +63,15 @@ if errorlevel 1 (
     echo [SUCCESS] GitHub Release %TAG% published with Setup EXE!
 )
 
-:: 4. Open Microsoft Store package folder and Partner Center for .msixupload submission
+:: 4. Ask user whether to open Microsoft Store upload window
+echo.
+choice /C YN /N /M "GitHub is uploaded. Do you want to upload this on Microsoft Store? (Y/N): "
+if errorlevel 2 (
+    echo Skipping Microsoft Store upload. Closing...
+    timeout /t 2 >nul
+    exit /b 0
+)
+
 echo.
 echo [4/4] Opening Microsoft Store package folder and Partner Center...
 explorer /select,"%STORE_FILE%"

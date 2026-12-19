@@ -252,6 +252,124 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public void ShowToast(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+
+        while (ToastHost.Children.Count >= 4)
+            ToastHost.Children.RemoveAt(0);
+
+        var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
+        var (bgColor, borderColor) = severity switch
+        {
+            InfoBarSeverity.Success => isDark
+                ? (Windows.UI.Color.FromArgb(255, 24, 41, 30), Windows.UI.Color.FromArgb(255, 46, 92, 62))
+                : (Windows.UI.Color.FromArgb(255, 232, 245, 233), Windows.UI.Color.FromArgb(255, 165, 214, 167)),
+            InfoBarSeverity.Warning => isDark
+                ? (Windows.UI.Color.FromArgb(255, 43, 36, 20), Windows.UI.Color.FromArgb(255, 94, 75, 30))
+                : (Windows.UI.Color.FromArgb(255, 255, 248, 225), Windows.UI.Color.FromArgb(255, 255, 224, 130)),
+            InfoBarSeverity.Error => isDark
+                ? (Windows.UI.Color.FromArgb(255, 46, 25, 27), Windows.UI.Color.FromArgb(255, 110, 44, 50))
+                : (Windows.UI.Color.FromArgb(255, 255, 235, 238), Windows.UI.Color.FromArgb(255, 239, 154, 154)),
+            _ => isDark
+                ? (Windows.UI.Color.FromArgb(255, 39, 39, 42), Windows.UI.Color.FromArgb(255, 63, 63, 70))
+                : (Windows.UI.Color.FromArgb(255, 255, 255, 255), Windows.UI.Color.FromArgb(255, 208, 213, 219))
+        };
+
+        var transform = new Microsoft.UI.Xaml.Media.TranslateTransform { X = 460 };
+        var toast = new InfoBar
+        {
+            Message = message,
+            Severity = severity,
+            IsOpen = true,
+            IsClosable = false,
+            CornerRadius = new CornerRadius(12),
+            MinWidth = 280,
+            MaxWidth = 440,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(bgColor),
+            BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(borderColor),
+            BorderThickness = new Thickness(1),
+            RenderTransform = transform,
+            Opacity = 0,
+            Shadow = new Microsoft.UI.Xaml.Media.ThemeShadow(),
+            Translation = new System.Numerics.Vector3(0, 0, 16)
+        };
+
+        ToastHost.Children.Add(toast);
+
+        var easeIn = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut };
+        var slideIn = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = 460,
+            To = 0,
+            Duration = TimeSpan.FromMilliseconds(240),
+            EasingFunction = easeIn
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(slideIn, transform);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(slideIn, "X");
+
+        var fadeIn = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = 0,
+            To = 1,
+            Duration = TimeSpan.FromMilliseconds(180)
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(fadeIn, toast);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(fadeIn, "Opacity");
+
+        var inSb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        inSb.Children.Add(slideIn);
+        inSb.Children.Add(fadeIn);
+        inSb.Begin();
+
+        var isDismissing = false;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(3);
+        timer.IsRepeating = false;
+
+        void DismissToast()
+        {
+            if (isDismissing) return;
+            isDismissing = true;
+            timer.Stop();
+
+            var easeOut = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseIn };
+            var slideOut = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+            {
+                To = 460,
+                Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = easeOut
+            };
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(slideOut, transform);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(slideOut, "X");
+
+            var fadeOut = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+            {
+                To = 0,
+                Duration = TimeSpan.FromMilliseconds(180)
+            };
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(fadeOut, toast);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(fadeOut, "Opacity");
+
+            var outSb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+            outSb.Children.Add(slideOut);
+            outSb.Children.Add(fadeOut);
+            outSb.Completed += (_, _) => ToastHost.Children.Remove(toast);
+            outSb.Begin();
+        }
+
+        timer.Tick += (_, _) => DismissToast();
+        toast.Closing += (_, args) =>
+        {
+            if (!isDismissing)
+            {
+                args.Cancel = true;
+                DismissToast();
+            }
+        };
+        timer.Start();
+    }
+
     public async Task<ContentDialogResult> ShowModalDialogAsync(ContentDialog dialog)
     {
         UiMotion.SetBackgroundStageDimmed(NavView, true);

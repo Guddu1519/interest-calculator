@@ -142,44 +142,12 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 02 Sales Invoices (Multi-Bill) -->
-                    <Border x:Name="MultiSection" Style="{StaticResource CardBorderStyle}" Visibility="Collapsed">
-                        <StackPanel Spacing="12">
-                            <Grid>
-                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
-                                        <TextBlock Text="02" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
-                                    </Border>
-                                    <TextBlock Text="Sales Invoices" Style="{StaticResource SectionHeadingStyle}"/>
-                                </StackPanel>
-                                <Button Content="+ Add Bill" Click="AddInvoiceClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
-                            </Grid>
-                            <StackPanel x:Name="InvoiceRows" Spacing="8" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Payments Received -->
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel Spacing="12">
-                            <Grid>
-                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
-                                        <TextBlock Text="02" x:Name="PaymentsStepLabel" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
-                                    </Border>
-                                    <TextBlock Text="Payments Received" Style="{StaticResource SectionHeadingStyle}"/>
-                                </StackPanel>
-                                <Button Content="+ Add Payment" Click="AddPaymentClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
-                            </Grid>
-                            <StackPanel x:Name="PaymentRows" Spacing="8" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-
                     <!-- Debit Note & Party Details -->
                     <Border Style="{StaticResource CardBorderStyle}">
                         <StackPanel Spacing="14">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                 <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
-                                    <TextBlock Text="03" x:Name="PartyStepLabel" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                    <TextBlock Text="02" x:Name="PartyStepLabel" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
                                 </Border>
                                 <TextBlock Text="Debit Note &amp; Party Details" Style="{StaticResource SectionHeadingStyle}"/>
                             </StackPanel>
@@ -197,7 +165,14 @@
 
                                 <TextBox x:Name="BuyerBox" Grid.Row="0" Grid.Column="0" Header="Customer Name" CornerRadius="8"/>
                                 <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Billing Address" CornerRadius="8"/>
-                                <TextBox x:Name="BuyerCityBox" Grid.Row="0" Grid.Column="2" Header="City, State &amp; PIN" CornerRadius="8"/>
+                                <Grid Grid.Row="0" Grid.Column="2" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="BuyerCityBox" Grid.Column="0" Header="City" PlaceholderText="Enter city" CornerRadius="8"/>
+                                    <ComboBox x:Name="BuyerStateBox" Grid.Column="1" Header="STATE" HorizontalAlignment="Stretch" CornerRadius="8"/>
+                                </Grid>
 
                                 <TextBox x:Name="BuyerGstBox" Grid.Row="1" Grid.Column="0" Header="Customer GSTIN" CornerRadius="8"/>
                                 <TextBox x:Name="InvoiceNumberBox" Grid.Row="1" Grid.Column="1" Header="Invoice No." CornerRadius="8"/>
@@ -226,6 +201,82 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 03 Sales Invoices (Multi-Bill) -->
+                    <Border x:Name="MultiSection" Style="{StaticResource CardBorderStyle}" Visibility="Collapsed">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
+                                        <TextBlock Text="03" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                    </Border>
+                                    <TextBlock Text="Sales Invoices" Style="{StaticResource SectionHeadingStyle}"/>
+                                </StackPanel>
+                                <Button Content="+ Add Bill" Click="AddInvoiceClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
+                            </Grid>
+                            <ItemsRepeater x:Name="InvoiceRepeater" Visibility="Collapsed" ElementPrepared="InvoiceRepeater_ElementPrepared" ElementClearing="Repeater_ElementClearing">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Spacing="8"/>
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" Header="Bill number"/>
+                                            <TextBox Grid.Column="1" Header="Bill date" PlaceholderText="dd-mm-yyyy"/>
+                                            <TextBox Grid.Column="2" Header="Amount incl. GST (₹)"/>
+                                            <Button Grid.Column="3" VerticalAlignment="Bottom" Padding="10,7,10,7" ToolTipService.ToolTip="Remove bill" AutomationProperties.Name="Remove bill">
+                                                <SymbolIcon Symbol="Delete"/>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <Button x:Name="ToggleBillsButton" Click="ToggleBillsClicked" HorizontalAlignment="Left" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Payments Received -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                    <Border Background="{ThemeResource AppTintedFillBrush}" CornerRadius="8" Padding="8,3">
+                                        <TextBlock Text="03" x:Name="PaymentsStepLabel" FontWeight="Bold" Foreground="{ThemeResource AppleAccentTextBrush}" FontSize="12"/>
+                                    </Border>
+                                    <TextBlock Text="Payments Received" Style="{StaticResource SectionHeadingStyle}"/>
+                                </StackPanel>
+                                <Button Content="+ Add Payment" Click="AddPaymentClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
+                            </Grid>
+                            <ItemsRepeater x:Name="PaymentRepeater" Visibility="Collapsed" ElementPrepared="PaymentRepeater_ElementPrepared" ElementClearing="Repeater_ElementClearing">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Spacing="8"/>
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnSpacing="10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" Header="Payment date" PlaceholderText="dd-mm-yyyy"/>
+                                            <TextBox Grid.Column="1" Header="Amount received (₹)" InputScope="Number"/>
+                                            <Button Grid.Column="2" VerticalAlignment="Bottom" Padding="10,7,10,7" ToolTipService.ToolTip="Remove payment" AutomationProperties.Name="Remove payment">
+                                                <SymbolIcon Symbol="Delete"/>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <Button x:Name="TogglePaymentsButton" Click="TogglePaymentsClicked" HorizontalAlignment="Left" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Interest Breakdown Table -->
                     <Border Style="{StaticResource CardBorderStyle}">
                         <StackPanel Spacing="10">
@@ -237,7 +288,28 @@
                             </StackPanel>
                             <TextBlock Text="Simple interest • Actual elapsed days / 365 • Payments reduce principal first • No compounding"
                                        Style="{StaticResource CaptionLabelStyle}"/>
-                            <StackPanel x:Name="BreakdownRows" Spacing="6" Visibility="Collapsed"/>
+                            <ItemsRepeater x:Name="BreakdownRepeater" Visibility="Collapsed" ElementPrepared="BreakdownRepeater_ElementPrepared">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Spacing="6"/>
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource SubtleCardStyle}" Padding="12,8">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                                <TextBlock Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <Button x:Name="ToggleBreakdownButton" Click="ToggleBreakdownClicked" HorizontalAlignment="Left" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -293,6 +365,15 @@
                             <Button Grid.Column="1" Content="Edit Layout" Click="OpenLayoutDesignerClicked" Style="{StaticResource ApplePillButtonStyle}" VerticalAlignment="Bottom" MinHeight="34" Padding="12,6" ToolTipService.ToolTip="Open All-Time Print Layout Designer"/>
                         </Grid>
                         <Button x:Name="SaveButton" Content="Issue Debit Note" Click="SaveClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
+                        <StackPanel x:Name="PdfProgressPanel" Spacing="4" Visibility="Collapsed" Margin="2,2,2,0">
+                            <Grid>
+                                <TextBlock x:Name="PdfProgressLabel" Text="Preparing document..." FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Left"/>
+                                <TextBlock x:Name="PdfProgressPercent" Text="0%" FontSize="11" FontWeight="SemiBold" Foreground="#16A34A" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Border Height="5" CornerRadius="2.5" Background="{ThemeResource ControlFillColorSecondaryBrush}">
+                                <Border x:Name="PdfProgressFill" Height="5" CornerRadius="2.5" Background="#16A34A" HorizontalAlignment="Left" Width="0"/>
+                            </Border>
+                        </StackPanel>
                         <Button x:Name="StatementButton" Content="Export Calculation Statement (PDF)" Click="StatementClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                         <Button x:Name="PrintButton" Content="Print Both Copies" Click="PrintClicked" Visibility="Collapsed" Style="{StaticResource ApplePrimaryPillButtonStyle}" CornerRadius="21" HorizontalAlignment="Stretch"/>
                         <Grid x:Name="PostSaveSecondaryRow" ColumnSpacing="8" Visibility="Collapsed">

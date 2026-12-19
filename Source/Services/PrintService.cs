@@ -29,95 +29,51 @@ public sealed class PrintService
         DocumentKind kind = DocumentKind.InterestDebitNote,
         PrintLayoutMode layout = PrintLayoutMode.A4Portrait,
         decimal unpaidPreviousNotes = 0m,
-        bool partyOnly = false)
+        bool partyOnly = false,
+        IProgress<(string Stage, int Percent)>? progress = null)
     {
         var docTitle = kind == DocumentKind.CalculationStatement
             ? $"Interest Calculation Statement - {note.Fields.GetValueOrDefault("buyer", "")}".Trim()
             : $"Interest Debit Note {note.Fields.GetValueOrDefault("noteNo", "")}".Trim();
-        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.Create(tempPdf, note, result, company, partyOnly, kind, layout, unpaidPreviousNotes));
+        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.Create(tempPdf, note, result, company, partyOnly, kind, layout, unpaidPreviousNotes), progress);
     }
 
-    public Task PrintBatchAsync(Window window, List<(NoteSnapshot Note, CalculationResult Result)> items, CompanyData company, PrintLayoutMode layout = PrintLayoutMode.A4Portrait)
+    public Task PrintBatchAsync(Window window, List<(NoteSnapshot Note, CalculationResult Result)> items, CompanyData company, PrintLayoutMode layout = PrintLayoutMode.A4Portrait, IProgress<(string Stage, int Percent)>? progress = null)
     {
         var docTitle = $"{items.Count} Interest Debit Notes";
-        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.CreateBatch(tempPdf, items, company, layout));
+        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.CreateBatch(tempPdf, items, company, layout), progress);
     }
 
-    private async Task PrintFromPdfAsync(string docTitle, PrintLayoutMode layout, Action<string> buildPdf)
+    private async Task PrintFromPdfAsync(string docTitle, PrintLayoutMode layout, Action<string> buildPdf, IProgress<(string Stage, int Percent)>? progress = null)
     {
         if (_isPrinting) return;
         _isPrinting = true;
 
         var tempPdf = Path.Combine(Path.GetTempPath(), $"InterestNote_{Guid.NewGuid():N}.pdf");
-        var pageImages = new List<Bitmap>();
-        var previewImages = new List<BitmapImage>();
 
         try
         {
+            progress?.Report(("Generating PDF...", 25));
             await Task.Run(() => buildPdf(tempPdf));
 
+            progress?.Report(("Finalising document...", 75));
             var file = await StorageFile.GetFileFromPathAsync(tempPdf);
             var pdfDoc = await PdfDocument.LoadFromFileAsync(file);
 
-            for (uint i = 0; i < pdfDoc.PageCount; i++)
-            {
-                using var page = pdfDoc.GetPage(i);
-                var opts = new PdfPageRenderOptions
-                {
-                    DestinationWidth = (uint)Math.Max(1, Math.Round(page.Size.Width * 200.0 / 96.0)),
-                    DestinationHeight = (uint)Math.Max(1, Math.Round(page.Size.Height * 200.0 / 96.0)),
-                    BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255)
-                };
-
-                using var stream = new InMemoryRandomAccessStream();
-                await page.RenderToStreamAsync(stream, opts);
-                stream.Seek(0);
-                using var netStream = stream.AsStreamForRead();
-                var bmpCopy = await Task.Run(() =>
-                {
-                    using var tempBmp = new Bitmap(netStream);
-                    return new Bitmap(tempBmp);
-                });
-                pageImages.Add(bmpCopy);
-                var pngBytes = await Task.Run(() => EncodePngBytes(bmpCopy));
-                previewImages.Add(BytesToPreviewImage(pngBytes));
-            }
-
-            if (pageImages.Count == 0)
+            if (pdfDoc.PageCount == 0)
                 throw new InvalidOperationException("No printable pages were generated.");
 
-            await ShowPreviewAndPrintAsync(docTitle, layout, previewImages, pageImages);
+            progress?.Report(("Opening print preview...", 100));
+            await ShowPreviewAndPrintAsync(docTitle, layout, pdfDoc);
         }
         finally
         {
-            foreach (var bmp in pageImages)
-                bmp.Dispose();
             try { if (File.Exists(tempPdf)) File.Delete(tempPdf); } catch { }
             _isPrinting = false;
         }
     }
 
-    private static byte[] EncodePngBytes(Bitmap bmp)
-    {
-        using var ms = new MemoryStream();
-        bmp.Save(ms, ImageFormat.Png);
-        return ms.ToArray();
-    }
-
-    private static BitmapImage BytesToPreviewImage(byte[] bytes)
-    {
-        using var ras = new InMemoryRandomAccessStream();
-        using var writer = new DataWriter(ras);
-        writer.WriteBytes(bytes);
-        writer.StoreAsync().AsTask().GetAwaiter().GetResult();
-        writer.DetachStream();
-        ras.Seek(0);
-        var img = new BitmapImage();
-        img.SetSource(ras);
-        return img;
-    }
-
-    private static Task ShowPreviewAndPrintAsync(string docTitle, PrintLayoutMode layout, List<BitmapImage> previewImages, List<Bitmap> pageImages)
+    private static Task ShowPreviewAndPrintAsync(string docTitle, PrintLayoutMode layout, PdfDocument pdfDoc)
     {
         var tcs = new TaskCompletionSource();
         var previewWindow = new Window { Title = $"Print Preview — {docTitle}" };
@@ -143,6 +99,7 @@ public sealed class PrintService
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        var totalPages = (int)pdfDoc.PageCount;
         var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
         titleStack.Children.Add(new TextBlock { Text = $"Print Preview — {docTitle}", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         var layoutLabel = layout switch
@@ -151,7 +108,7 @@ public sealed class PrintService
             PrintLayoutMode.DualA5OnA4Portrait => "2× A5 on A4 Portrait",
             _ => "A4 Portrait"
         };
-        titleStack.Children.Add(new TextBlock { Text = $"{pageImages.Count} page{(pageImages.Count == 1 ? "" : "s")} • {layoutLabel}", Style = (Style)Application.Current.Resources["CaptionLabelStyle"] });
+        titleStack.Children.Add(new TextBlock { Text = $"{totalPages} page{(totalPages == 1 ? "" : "s")} • {layoutLabel}", Style = (Style)Application.Current.Resources["CaptionLabelStyle"] });
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         var closeBtn = new Button
@@ -177,34 +134,91 @@ public sealed class PrintService
         headerGrid.Children.Add(actions);
         header.Child = headerGrid;
 
-        var pagesStack = new StackPanel
+        double aspectRatio = 1.4142;
+        using (var firstPage = pdfDoc.GetPage(0))
         {
-            Spacing = 18,
-            Padding = new Thickness(24),
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-        for (var i = 0; i < previewImages.Count; i++)
-        {
-            var pageCard = new Border
-            {
-                Background = new SolidColorBrush(Microsoft.UI.Colors.White),
-                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppSeparatorBrush"],
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                MaxWidth = 780,
-                Child = new Microsoft.UI.Xaml.Controls.Image
-                {
-                    Source = previewImages[i],
-                    Stretch = Stretch.Uniform
-                }
-            };
-            pagesStack.Children.Add(pageCard);
+            if (firstPage.Size.Width > 0)
+                aspectRatio = firstPage.Size.Height / firstPage.Size.Width;
         }
+        var cardWidth = 780.0;
+        var cardHeight = Math.Round(cardWidth * aspectRatio);
+
+        var renderGate = new SemaphoreSlim(1, 1);
+        var windowClosed = false;
+
+        var repeater = new ItemsRepeater
+        {
+            Margin = new Thickness(24),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Layout = new StackLayout { Spacing = 18 },
+            ItemsSource = Enumerable.Range(0, totalPages).ToList()
+        };
+
+        var cardBorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppSeparatorBrush"];
+        repeater.ElementPrepared += async (_, args) =>
+        {
+            if (windowClosed || args.Element is not Border card || card.Child is not Microsoft.UI.Xaml.Controls.Image img)
+                return;
+
+            card.BorderBrush = cardBorderBrush;
+            var pageIdx = args.Index;
+            card.Tag = pageIdx;
+            img.Source = null;
+
+            try
+            {
+                await renderGate.WaitAsync();
+                try
+                {
+                    if (windowClosed || card.Tag is not int currentIdx || currentIdx != pageIdx)
+                        return;
+
+                    using var page = pdfDoc.GetPage((uint)pageIdx);
+                    var opts = new PdfPageRenderOptions
+                    {
+                        DestinationWidth = (uint)Math.Max(1, Math.Round(page.Size.Width * 120.0 / 96.0)),
+                        DestinationHeight = (uint)Math.Max(1, Math.Round(page.Size.Height * 120.0 / 96.0)),
+                        BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255)
+                    };
+                    using var ras = new InMemoryRandomAccessStream();
+                    await page.RenderToStreamAsync(ras, opts);
+                    ras.Seek(0);
+
+                    if (windowClosed || card.Tag is not int afterIdx || afterIdx != pageIdx)
+                        return;
+
+                    var bmpImg = new BitmapImage();
+                    await bmpImg.SetSourceAsync(ras);
+                    if (!windowClosed && card.Tag is int finalIdx && finalIdx == pageIdx)
+                        img.Source = bmpImg;
+                }
+                finally
+                {
+                    renderGate.Release();
+                }
+            }
+            catch { }
+        };
+
+        repeater.ElementClearing += (_, args) =>
+        {
+            if (args.Element is Border card && card.Child is Microsoft.UI.Xaml.Controls.Image img)
+            {
+                card.Tag = -1;
+                img.Source = null;
+            }
+        };
+
+        repeater.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+            $"<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">" +
+            $"<Border Background=\"White\" BorderThickness=\"1\" CornerRadius=\"4\" Width=\"{cardWidth}\" Height=\"{cardHeight}\">" +
+            $"<Image Stretch=\"Uniform\"/>" +
+            $"</Border></DataTemplate>");
 
         var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = pagesStack
+            Content = repeater
         };
 
         Grid.SetRow(header, 0);
@@ -218,14 +232,15 @@ public sealed class PrintService
 
         Exception? printError = null;
         closeBtn.Click += (_, _) => previewWindow.Close();
-        printBtn.Click += (_, _) =>
+        printBtn.Click += async (_, _) =>
         {
+            if (!printBtn.IsEnabled) return;
             printBtn.IsEnabled = false;
             printBtn.Content = "Printing...";
             try
             {
                 var hwnd = WindowNative.GetWindowHandle(previewWindow);
-                if (PrintBitmapsWithClassicDialog(hwnd, docTitle, pageImages))
+                if (await PrintPdfWithClassicDialogAsync(hwnd, docTitle, pdfDoc, renderGate, (cur, tot) => printBtn.Content = $"Printing {cur}/{tot}..."))
                     previewWindow.Close();
             }
             catch (Exception ex)
@@ -242,6 +257,7 @@ public sealed class PrintService
 
         previewWindow.Closed += (_, _) =>
         {
+            windowClosed = true;
             if (printError is not null)
                 tcs.TrySetException(printError);
             else
@@ -252,7 +268,12 @@ public sealed class PrintService
         return tcs.Task;
     }
 
-    private static bool PrintBitmapsWithClassicDialog(IntPtr hwnd, string documentName, List<Bitmap> pages)
+    private static async Task<bool> PrintPdfWithClassicDialogAsync(
+        IntPtr hwnd,
+        string documentName,
+        PdfDocument pdfDoc,
+        SemaphoreSlim renderGate,
+        Action<int, int>? onPageProgress)
     {
         const int PD_USEDEVMODECOPIESANDCOLLATE = 0x00040000;
         const int PD_RETURNDC = 0x00000100;
@@ -261,15 +282,16 @@ public sealed class PrintService
         const int HORZRES = 8;
         const int VERTRES = 10;
 
+        var totalCount = (int)pdfDoc.PageCount;
         var pd = new PRINTDLGW
         {
             lStructSize = Marshal.SizeOf<PRINTDLGW>(),
             hwndOwner = hwnd,
             Flags = PD_RETURNDC | PD_NOSELECTION | PD_USEDEVMODECOPIESANDCOLLATE,
             nFromPage = 1,
-            nToPage = (ushort)pages.Count,
+            nToPage = (ushort)Math.Min(ushort.MaxValue, totalCount),
             nMinPage = 1,
-            nMaxPage = (ushort)pages.Count,
+            nMaxPage = (ushort)Math.Min(ushort.MaxValue, totalCount),
             nCopies = 1
         };
 
@@ -282,11 +304,11 @@ public sealed class PrintService
                 throw new InvalidOperationException("Could not acquire printer device context.");
 
             var startPage = (pd.Flags & PD_PAGENUMS) != 0 ? Math.Max(1, (int)pd.nFromPage) : 1;
-            var endPage = (pd.Flags & PD_PAGENUMS) != 0 ? Math.Min(pages.Count, (int)pd.nToPage) : pages.Count;
+            var endPage = (pd.Flags & PD_PAGENUMS) != 0 ? Math.Min(totalCount, (int)pd.nToPage) : totalCount;
             if (endPage < startPage)
             {
                 startPage = 1;
-                endPage = pages.Count;
+                endPage = totalCount;
             }
 
             var di = new DOCINFOW
@@ -302,30 +324,61 @@ public sealed class PrintService
             {
                 var printableW = GetDeviceCaps(pd.hDC, HORZRES);
                 var printableH = GetDeviceCaps(pd.hDC, VERTRES);
+                var pagesToPrint = endPage - startPage + 1;
 
                 for (var idx = startPage - 1; idx < endPage; idx++)
                 {
-                    if (StartPage(pd.hDC) <= 0)
-                        throw new InvalidOperationException("Failed to start print page.");
+                    onPageProgress?.Invoke(idx - (startPage - 1) + 1, pagesToPrint);
 
-                    using (var g = Graphics.FromHdc(pd.hDC))
+                    Bitmap? pageBmp = null;
+                    await renderGate.WaitAsync();
+                    try
                     {
-                        g.PageUnit = GraphicsUnit.Pixel;
-                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                        g.SmoothingMode = SmoothingMode.HighQuality;
-                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-
-                        var bmp = pages[idx];
-                        var scale = Math.Min((float)printableW / bmp.Width, (float)printableH / bmp.Height);
-                        var drawW = bmp.Width * scale;
-                        var drawH = bmp.Height * scale;
-                        var drawX = (printableW - drawW) / 2f;
-                        var drawY = (printableH - drawH) / 2f;
-
-                        g.DrawImage(bmp, new RectangleF(drawX, drawY, drawW, drawH), new RectangleF(0, 0, bmp.Width, bmp.Height), GraphicsUnit.Pixel);
+                        using var page = pdfDoc.GetPage((uint)idx);
+                        var opts = new PdfPageRenderOptions
+                        {
+                            DestinationWidth = (uint)Math.Max(1, Math.Round(page.Size.Width * 200.0 / 96.0)),
+                            DestinationHeight = (uint)Math.Max(1, Math.Round(page.Size.Height * 200.0 / 96.0)),
+                            BackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255)
+                        };
+                        using var stream = new InMemoryRandomAccessStream();
+                        await page.RenderToStreamAsync(stream, opts);
+                        stream.Seek(0);
+                        using var netStream = stream.AsStreamForRead();
+                        pageBmp = await Task.Run(() =>
+                        {
+                            using var tempBmp = new Bitmap(netStream);
+                            return new Bitmap(tempBmp);
+                        });
+                    }
+                    finally
+                    {
+                        renderGate.Release();
                     }
 
-                    EndPage(pd.hDC);
+                    using (pageBmp)
+                    {
+                        if (StartPage(pd.hDC) <= 0)
+                            throw new InvalidOperationException("Failed to start print page.");
+
+                        using (var g = Graphics.FromHdc(pd.hDC))
+                        {
+                            g.PageUnit = GraphicsUnit.Pixel;
+                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            g.SmoothingMode = SmoothingMode.HighQuality;
+                            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+                            var scale = Math.Min((float)printableW / pageBmp.Width, (float)printableH / pageBmp.Height);
+                            var drawW = pageBmp.Width * scale;
+                            var drawH = pageBmp.Height * scale;
+                            var drawX = (printableW - drawW) / 2f;
+                            var drawY = (printableH - drawH) / 2f;
+
+                            g.DrawImage(pageBmp, new RectangleF(drawX, drawY, drawW, drawH), new RectangleF(0, 0, pageBmp.Width, pageBmp.Height), GraphicsUnit.Pixel);
+                        }
+
+                        EndPage(pd.hDC);
+                    }
                 }
 
                 EndDoc(pd.hDC);

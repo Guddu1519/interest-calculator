@@ -19,6 +19,7 @@ public sealed partial class RegisterPage : Page
     {
         InitializeComponent();
         UiMotion.BindInfoBars(RegisterStatusBar);
+        ActualThemeChanged += (_, _) => { if (App.Store is not null) Refresh(); };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -74,13 +75,18 @@ public sealed partial class RegisterPage : Page
         RegisterRows.Children.Clear();
         EmptyStateText.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        var isDark = ActualTheme == ElementTheme.Dark;
+        var rowSeparatorBrush = new SolidColorBrush(isDark
+            ? Windows.UI.Color.FromArgb(255, 56, 56, 58)
+            : Windows.UI.Color.FromArgb(255, 229, 229, 234));
+
         for (var i = 0; i < filtered.Count; i++)
         {
             var note = filtered[i];
             var isLast = i == filtered.Count - 1;
             var rowBorder = new Border
             {
-                BorderBrush = (Brush)Application.Current.Resources["AppSeparatorBrush"],
+                BorderBrush = rowSeparatorBrush,
                 BorderThickness = new Thickness(0, 0, 0, isLast ? 0 : 1),
                 Padding = new Thickness(18, 12, 18, 12)
             };
@@ -112,6 +118,18 @@ public sealed partial class RegisterPage : Page
             if (note.PrincipalOutstanding > 0m)
                 ToolTipService.SetToolTip(totalText, $"Principal: {Format.Money(note.PrincipalOutstanding)} + Interest DN: {Format.Money(note.EffectiveDebitNoteValue)}");
 
+            var (pillBg, pillFg, pillBorder) = note.IsCancelled
+                ? (isDark
+                    ? (Windows.UI.Color.FromArgb(50, 239, 68, 68), Windows.UI.Color.FromArgb(255, 252, 165, 165), Windows.UI.Color.FromArgb(95, 248, 113, 113))
+                    : (Windows.UI.Color.FromArgb(32, 220, 38, 38), Windows.UI.Color.FromArgb(255, 185, 28, 28), Windows.UI.Color.FromArgb(0, 0, 0, 0)))
+                : note.IsSettled
+                    ? (isDark
+                        ? (Windows.UI.Color.FromArgb(48, 52, 211, 153), Windows.UI.Color.FromArgb(255, 74, 222, 128), Windows.UI.Color.FromArgb(90, 52, 211, 153))
+                        : (Windows.UI.Color.FromArgb(32, 22, 163, 74), Windows.UI.Color.FromArgb(255, 21, 128, 61), Windows.UI.Color.FromArgb(0, 0, 0, 0)))
+                    : (isDark
+                        ? (Windows.UI.Color.FromArgb(48, 251, 191, 36), Windows.UI.Color.FromArgb(255, 251, 191, 36), Windows.UI.Color.FromArgb(90, 251, 191, 36))
+                        : (Windows.UI.Color.FromArgb(32, 217, 119, 6), Windows.UI.Color.FromArgb(255, 180, 83, 9), Windows.UI.Color.FromArgb(0, 0, 0, 0)));
+
             var statusBtn = new Button
             {
                 Content = note.EffectiveStatus,
@@ -121,15 +139,12 @@ public sealed partial class RegisterPage : Page
                 MinHeight = 26,
                 FontSize = 12,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                BorderThickness = new Thickness(0),
+                BorderBrush = new SolidColorBrush(pillBorder),
+                BorderThickness = new Thickness(isDark ? 1 : 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = note.IsSettled
-                    ? new SolidColorBrush(Windows.UI.Color.FromArgb(32, 22, 163, 74))
-                    : new SolidColorBrush(Windows.UI.Color.FromArgb(32, 217, 119, 6)),
-                Foreground = note.IsSettled
-                    ? new SolidColorBrush(Windows.UI.Color.FromArgb(255, 21, 128, 61))
-                    : new SolidColorBrush(Windows.UI.Color.FromArgb(255, 180, 83, 9))
+                Background = new SolidColorBrush(pillBg),
+                Foreground = new SolidColorBrush(pillFg)
             };
             ToolTipService.SetToolTip(statusBtn, note.IsSettled ? "Click to mark Pending" : "Click to mark Settled");
             statusBtn.Click += (_, _) =>
@@ -349,6 +364,23 @@ public sealed partial class RegisterPage : Page
             ? note.Data.Bills.Select(b => new BillInput(b.ElementAtOrDefault(0)?.Trim() ?? "", Format.ParseDate(b.ElementAtOrDefault(1)), Format.ParseMoney(b.ElementAtOrDefault(2), "bill amount"))).ToList()
             : [];
 
+        var rawTreatment = f.GetValueOrDefault("taxTreatment", TaxTreatments.Auto);
+        var resolvedTreatment = rawTreatment;
+        if (string.IsNullOrWhiteSpace(resolvedTreatment) || resolvedTreatment == TaxTreatments.Auto)
+        {
+            var company = App.Store?.Data.Company;
+            var sellerState = IndianStates.ResolveStateCode(company?.StateName, company?.StateCode, company?.Gst);
+            var buyerState = IndianStates.ResolveStateCode(f.GetValueOrDefault("buyerState"), f.GetValueOrDefault("buyerStateCode"), f.GetValueOrDefault("buyerGST"));
+            if (string.IsNullOrEmpty(buyerState))
+            {
+                var (_, splitState) = IndianStates.SplitCityAndState(f.GetValueOrDefault("buyerCityState"));
+                buyerState = splitState?.Code ?? "";
+            }
+            resolvedTreatment = !string.IsNullOrEmpty(sellerState) && !string.IsNullOrEmpty(buyerState) && !string.Equals(sellerState, buyerState, StringComparison.OrdinalIgnoreCase)
+                ? TaxTreatments.Igst
+                : TaxTreatments.CgstSgst;
+        }
+
         var input = new CalculationInput
         {
             MultipleBills = multi,
@@ -360,6 +392,7 @@ public sealed partial class RegisterPage : Page
             AnnualRatePercent = Format.ParseMoney(f.GetValueOrDefault("rate"), "annual interest rate"),
             ExcludeInvoiceGst = f.GetValueOrDefault("basis") == "net",
             ApplyInterestGst = f.GetValueOrDefault("tax", "yes") != "no",
+            TaxTreatment = resolvedTreatment,
             Bills = bills,
             Payments = payments
         };
@@ -377,14 +410,17 @@ public sealed partial class RegisterPage : Page
     private static string SafeFileName(string name) =>
         string.Join("-", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
 
+    private bool _isActionBusy;
+
     private async Task ReprintNoteAsync(NoteRecord note, Button printBtn)
     {
-        if (!printBtn.IsEnabled) return;
+        if (!printBtn.IsEnabled || _isActionBusy) return;
+        _isActionBusy = true;
         printBtn.IsEnabled = false;
-        printBtn.Content = "Opening...";
+        printBtn.Content = "Preparing...";
         try
         {
-            var result = ComputeResultForNote(note);
+            var result = await Task.Run(() => ComputeResultForNote(note));
             await App.PrintService.PrintAsync(App.MainAppWindow, EnsureNoteNo(note), result, Store.Data.Company);
         }
         catch (Exception ex)
@@ -397,26 +433,32 @@ public sealed partial class RegisterPage : Page
         {
             printBtn.Content = "Print";
             printBtn.IsEnabled = true;
+            _isActionBusy = false;
         }
     }
 
     private async Task ExportNotePdfAsync(NoteRecord note, Button pdfBtn)
     {
-        if (!pdfBtn.IsEnabled) return;
+        if (!pdfBtn.IsEnabled || _isActionBusy) return;
+        _isActionBusy = true;
         pdfBtn.IsEnabled = false;
-        pdfBtn.Content = "Saving...";
+        pdfBtn.Content = "Preparing...";
         try
         {
-            var result = ComputeResultForNote(note);
             var picker = new FileSavePicker { SuggestedFileName = SafeFileName($"{note.Buyer.Trim()} - {note.Number}") };
             picker.FileTypeChoices.Add("PDF document", [".pdf"]);
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.MainAppWindow));
             var file = await picker.PickSaveFileAsync();
             if (file is null) return;
 
+            pdfBtn.Content = "Saving...";
             var snapshot = EnsureNoteNo(note);
             var company = Store.Data.Company;
-            await Task.Run(() => PdfRenderer.Create(file.Path, snapshot, result, company, true));
+            await Task.Run(() =>
+            {
+                var result = ComputeResultForNote(note);
+                PdfRenderer.Create(file.Path, snapshot, result, company, true);
+            });
             RegisterStatusBar.Message = $"Saved Party PDF for {note.Number}.";
             RegisterStatusBar.Severity = InfoBarSeverity.Success;
             RegisterStatusBar.IsOpen = true;
@@ -431,18 +473,20 @@ public sealed partial class RegisterPage : Page
         {
             pdfBtn.Content = "Party PDF";
             pdfBtn.IsEnabled = true;
+            _isActionBusy = false;
         }
     }
 
     private async void BatchPrint_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedIds.Count == 0 || !BatchPrintBtn.IsEnabled) return;
+        if (_selectedIds.Count == 0 || !BatchPrintBtn.IsEnabled || _isActionBusy) return;
+        _isActionBusy = true;
         BatchPrintBtn.IsEnabled = false;
         BatchPrintBtn.Content = "Preparing...";
         try
         {
             var selected = Store.Data.Register.Notes.Where(n => _selectedIds.Contains(n.Id)).OrderBy(n => n.Id).ToList();
-            var items = selected.Select(n => (EnsureNoteNo(n), ComputeResultForNote(n))).ToList();
+            var items = await Task.Run(() => selected.Select(n => (EnsureNoteNo(n), ComputeResultForNote(n))).ToList());
             await App.PrintService.PrintBatchAsync(App.MainAppWindow, items, Store.Data.Company);
         }
         catch (Exception ex)
@@ -455,6 +499,7 @@ public sealed partial class RegisterPage : Page
         {
             BatchPrintBtn.Content = "Print Selected";
             BatchPrintBtn.IsEnabled = true;
+            _isActionBusy = false;
         }
     }
 

@@ -41,6 +41,15 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        CompanyStateBox.Items.Add("Select STATE");
+        foreach (var st in IndianStates.All28States)
+            CompanyStateBox.Items.Add(st);
+        CompanyStateBox.SelectedIndex = 0;
+        CompanyStateBox.SelectionChanged += (_, _) =>
+        {
+            if (CompanyStateBox.SelectedItem is IndianStateInfo st)
+                CompanyStateCodeBox.Text = st.Code;
+        };
         UiMotion.BindInfoBars(DataFolderStatusBar, CompanyStatusBar, BackupStatusBar, DeletedStatusBar, UpdateStatusBar);
     }
 
@@ -233,8 +242,12 @@ public sealed partial class SettingsPage : Page
         CompanyNameBox.Text = c.Name;
         CompanyAddressBox.Text = c.Address;
         CompanyGstBox.Text = c.Gst;
-        CompanyStateBox.Text = c.StateName;
-        CompanyStateCodeBox.Text = c.StateCode;
+        var matchedCoState = IndianStates.FindByNameOrCode(!string.IsNullOrWhiteSpace(c.StateName) ? c.StateName : c.StateCode);
+        if (matchedCoState is not null)
+            CompanyStateBox.SelectedItem = matchedCoState;
+        else
+            CompanyStateBox.SelectedIndex = 0;
+        CompanyStateCodeBox.Text = !string.IsNullOrWhiteSpace(c.StateCode) ? c.StateCode : (matchedCoState?.Code ?? "");
         CompanyMobileBox.Text = c.Mobile;
         CompanyEmailBox.Text = c.Email;
         VoucherPrefixBox.Text = string.IsNullOrWhiteSpace(c.VoucherPrefix) ? "PDN/" : c.VoucherPrefix;
@@ -568,7 +581,7 @@ public sealed partial class SettingsPage : Page
                 Name = CompanyNameBox.Text.Trim(),
                 Address = CompanyAddressBox.Text.Trim(),
                 Gst = CompanyGstBox.Text.Trim(),
-                StateName = CompanyStateBox.Text.Trim(),
+                StateName = (CompanyStateBox.SelectedItem as IndianStateInfo)?.Name ?? "",
                 StateCode = CompanyStateCodeBox.Text.Trim(),
                 Mobile = CompanyMobileBox.Text.Trim(),
                 Email = CompanyEmailBox.Text.Trim(),
@@ -1049,8 +1062,18 @@ public sealed partial class SettingsPage : Page
         var nameBox = new TextBox { Header = "Customer / Firm Name", Text = c.Name };
         var addrBox = new TextBox { Header = "Billing Address", Text = c.Address, AcceptsReturn = true, MinHeight = 60 };
         var cityBox = new TextBox { Header = "City", Text = c.City };
-        var stateBox = new TextBox { Header = "State", Text = c.State };
-        var stateCodeBox = new TextBox { Header = "State Code", Text = c.StateCode, PlaceholderText = "e.g. 08" };
+        var stateBox = new ComboBox { Header = "STATE", HorizontalAlignment = HorizontalAlignment.Stretch };
+        stateBox.Items.Add("Select STATE");
+        foreach (var st in IndianStates.All28States)
+            stateBox.Items.Add(st);
+        var matchedCustState = IndianStates.FindByNameOrCode(!string.IsNullOrWhiteSpace(c.State) ? c.State : c.StateCode);
+        stateBox.SelectedItem = matchedCustState ?? (object)"Select STATE";
+        var stateCodeBox = new TextBox { Header = "State Code", Text = !string.IsNullOrWhiteSpace(c.StateCode) ? c.StateCode : (matchedCustState?.Code ?? ""), PlaceholderText = "e.g. 08" };
+        stateBox.SelectionChanged += (_, _) =>
+        {
+            if (stateBox.SelectedItem is IndianStateInfo st)
+                stateCodeBox.Text = st.Code;
+        };
         var pinBox = new TextBox { Header = "PIN Code", Text = c.PinCode };
         var gstBox = new TextBox { Header = "GSTIN", Text = c.Gst };
         var regStatusBox = new ComboBox { Header = "Registration Status", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -1125,7 +1148,7 @@ public sealed partial class SettingsPage : Page
             Name = nameBox.Text.Trim(),
             Address = addrBox.Text.Trim(),
             City = cityBox.Text.Trim(),
-            State = stateBox.Text.Trim(),
+            State = (stateBox.SelectedItem as IndianStateInfo)?.Name ?? "",
             StateCode = stateCodeBox.Text.Trim(),
             PinCode = pinBox.Text.Trim(),
             Gst = gstBox.Text.Trim().ToUpperInvariant(),

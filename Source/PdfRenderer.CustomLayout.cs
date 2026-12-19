@@ -492,7 +492,21 @@ public static partial class PdfRenderer
                 }
             }
 
-            if (!sameRowAsPrev && targetY + rowCheckH > contentBottom && targetY > contentTop + 2.0)
+            var effectiveBottom = contentBottom;
+            if (el.BindingKey == "BankDetails" && fixedLastPageSigEls.Count > 0)
+            {
+                var sigTop = fixedLastPageSigEls.Min(e => e.Y);
+                if (company.LetterheadMode)
+                {
+                    var sigBot = fixedLastPageSigEls.Max(e => e.Y + e.Height);
+                    var maxBot = pageH - company.LetterheadBottomMm * PtPerMm;
+                    if (sigBot > maxBot)
+                        sigTop += maxBot - sigBot;
+                }
+                effectiveBottom = Math.Min(effectiveBottom, sigTop - 6.0);
+            }
+
+            if (!sameRowAsPrev && targetY + rowCheckH > effectiveBottom && targetY > contentTop + 2.0)
             {
                 targetPage++;
                 EnsurePage(targetPage);
@@ -757,13 +771,18 @@ public static partial class PdfRenderer
             var payList = result.Rows.Where(r => r.Payment > 0m).ToList();
             var singleBillDate = DateOnly.TryParseExact(F(note.Fields, "bill"), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var sbd)
                 ? sbd : result.DueDate.AddDays(-result.GraceDays);
+            var billDateByNo = new Dictionary<string, DateOnly>(result.Bills.Count, StringComparer.OrdinalIgnoreCase);
+            if (isMulti)
+            {
+                foreach (var b in result.Bills)
+                    billDateByNo.TryAdd(b.Number.Trim(), b.Date);
+            }
             var priorPartBills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var pi = 0; pi < payList.Count; pi++)
             {
                 var pr = payList[pi];
                 var billKey = pr.Bill.Trim();
-                var billMatch = isMulti ? result.Bills.FirstOrDefault(b => string.Equals(b.Number.Trim(), billKey, StringComparison.OrdinalIgnoreCase)) : null;
-                var refDate = billMatch?.Date ?? singleBillDate;
+                var refDate = isMulti && billDateByNo.TryGetValue(billKey, out var bDate) ? bDate : singleBillDate;
                 var clearDays = Math.Max(0, pr.To.DayNumber - refDate.DayNumber);
                 var payTag = GetPaymentStatusTag(pr.Closing, priorPartBills.Contains(billKey));
                 if (pr.Closing > 0m) priorPartBills.Add(billKey);
@@ -810,7 +829,8 @@ public static partial class PdfRenderer
             return (curPage, ey + emptyH);
         }
 
-        if (curY + titleH + invListH + headH + rowH > contentBottom && curY > contentTop + 2.0)
+        var invLineH = bFont.Size * 1.32;
+        if (curY + titleH + (invListLines.Count > 0 ? 6.0 + invLineH : 0.0) + headH + rowH > contentBottom && curY > contentTop + 2.0)
         {
             curPage++;
             while (res.Pages.Count <= curPage) res.Pages.Add([]);
@@ -818,7 +838,7 @@ public static partial class PdfRenderer
             pageStartY = curY;
         }
 
-        void EmitTableHeader(int pg, double yPos, bool showTitle)
+        void EmitTableHeader(int pg, double yPos, bool showTitle, bool drawInvListInline)
         {
             var yDraw = yPos;
             var hx = el.X;
@@ -836,18 +856,17 @@ public static partial class PdfRenderer
                         var sufW = g.MeasureString(cutoffSuffix, subBoldFont).Width;
                         g.DrawString(cutoffSuffix, subBoldFont, Ink, new XRect(el.X + el.Width - sufW - 2, yDraw + 2, sufW + 2, titleH), XStringFormats.TopRight);
                         g.DrawString(cutoffPrefix, subFont, Muted, new XRect(el.X + 100, yDraw + 2, el.Width - 100 - sufW - 2, titleH), XStringFormats.TopRight);
-                        if (invListH > 0)
+                        if (drawInvListInline && invListH > 0)
                         {
                             var bPen = new XPen(ParseXColor(bStyle.BorderColorHex, XColor.FromArgb(208, 213, 219)), Math.Max(0.4, bStyle.BorderThickness));
                             var ly = yDraw + titleH;
                             g.DrawLine(bPen, el.X, ly, el.X + el.Width, ly);
                             ly += 6.0;
                             g.DrawString(invListLbl, bBoldFont, Muted, el.X, ly + bFont.Size);
-                            var lh = bFont.Size * 1.32;
                             for (var li = 0; li < invListLines.Count; li++)
                             {
                                 g.DrawString(invListLines[li], bFont, Ink, el.X + invListLblW, ly + bFont.Size);
-                                ly += lh;
+                                ly += invLineH;
                             }
                         }
                     }
@@ -860,29 +879,95 @@ public static partial class PdfRenderer
                         g.DrawString("Total received  ", subFont, Muted, new XRect(el.X + 120, yDraw + 2, el.Width - 120 - valW - 4, titleH), XStringFormats.TopRight);
                     }
                 }
-                var hy = showTitle ? yDraw + titleH + invListH : yDraw;
+                if (drawInvListInline || el.BindingKey != "InvoiceDetails")
+                {
+                    var hy = showTitle ? yDraw + titleH + (drawInvListInline ? invListH : 0.0) : yDraw;
+                    var hFill = ParseXColor(hStyle.FillColorHex, XColor.FromArgb(239, 242, 245));
+                    var hPen = new XPen(ParseXColor(hStyle.BorderColorHex, XColor.FromArgb(208, 213, 219)), Math.Max(0.4, hStyle.BorderThickness));
+                    var hBrush = new XSolidBrush(ParseXColor(hStyle.TextColorHex, XColor.FromArgb(20, 28, 38)));
+                    g.DrawRectangle(new XSolidBrush(hFill), el.X, hy, el.Width, headH);
+                    g.DrawLine(hPen, el.X, hy, el.X + el.Width, hy);
+                    g.DrawLine(hPen, el.X, hy + headH, el.X + el.Width, hy + headH);
+
+                    var cx = hx;
+                    var hTopPad = (headH - hFont.Size) * 0.45;
+                    foreach (var col in cols)
+                    {
+                        var cw = col.Width * colScale;
+                        var fmt = col.Align == "Right" ? XStringFormats.TopRight : col.Align == "Center" ? XStringFormats.TopCenter : XStringFormats.TopLeft;
+                        g.DrawString(col.Header, hFont, hBrush, new XRect(cx + 4, hy + hTopPad, Math.Max(8, cw - 8), headH), fmt);
+                        cx += cw;
+                    }
+                }
+            });
+        }
+
+        var fitsInvListInline = curY + titleH + invListH + headH + rowH <= contentBottom;
+        if (fitsInvListInline || el.BindingKey != "InvoiceDetails")
+        {
+            EmitTableHeader(curPage, curY, true, true);
+            curY += titleH + invListH + headH;
+        }
+        else
+        {
+            EmitTableHeader(curPage, curY, true, false);
+            var bPenInline = new XPen(ParseXColor(bStyle.BorderColorHex, XColor.FromArgb(208, 213, 219)), Math.Max(0.4, bStyle.BorderThickness));
+            var ruleY = curY + titleH;
+            res.Pages[curPage].Add(g => g.DrawLine(bPenInline, el.X, ruleY, el.X + el.Width, ruleY));
+            curY += titleH + 6.0;
+            for (var li = 0; li < invListLines.Count; li++)
+            {
+                if (curY + invLineH > contentBottom)
+                {
+                    res.Bounds.Add(new(curPage, el.Id, "", ElementDisplayName(el), el.X, pageStartY, el.Width, Math.Max(20, curY - pageStartY)));
+                    curPage++;
+                    while (res.Pages.Count <= curPage) res.Pages.Add([]);
+                    curY = contentTop;
+                    pageStartY = curY;
+                }
+                var lineText = invListLines[li];
+                var lineY = curY;
+                var drawLbl = li == 0;
+                res.Pages[curPage].Add(g =>
+                {
+                    if (drawLbl) g.DrawString(invListLbl, bBoldFont, Muted, el.X, lineY + bFont.Size);
+                    g.DrawString(lineText, bFont, Ink, el.X + invListLblW, lineY + bFont.Size);
+                });
+                curY += invLineH;
+            }
+            curY += 4.0;
+            if (curY + headH + rowH > contentBottom)
+            {
+                res.Bounds.Add(new(curPage, el.Id, "", ElementDisplayName(el), el.X, pageStartY, el.Width, Math.Max(20, curY - pageStartY)));
+                curPage++;
+                while (res.Pages.Count <= curPage) res.Pages.Add([]);
+                curY = contentTop;
+                pageStartY = curY;
+            }
+            var hyOnly = curY;
+            res.Pages[curPage].Add(g =>
+            {
                 var hFill = ParseXColor(hStyle.FillColorHex, XColor.FromArgb(239, 242, 245));
                 var hPen = new XPen(ParseXColor(hStyle.BorderColorHex, XColor.FromArgb(208, 213, 219)), Math.Max(0.4, hStyle.BorderThickness));
                 var hBrush = new XSolidBrush(ParseXColor(hStyle.TextColorHex, XColor.FromArgb(20, 28, 38)));
-                g.DrawRectangle(new XSolidBrush(hFill), el.X, hy, el.Width, headH);
-                g.DrawLine(hPen, el.X, hy, el.X + el.Width, hy);
-                g.DrawLine(hPen, el.X, hy + headH, el.X + el.Width, hy + headH);
-
-                var cx = hx;
+                g.DrawRectangle(new XSolidBrush(hFill), el.X, hyOnly, el.Width, headH);
+                g.DrawLine(hPen, el.X, hyOnly, el.X + el.Width, hyOnly);
+                g.DrawLine(hPen, el.X, hyOnly + headH, el.X + el.Width, hyOnly + headH);
+                var cx = el.X;
                 var hTopPad = (headH - hFont.Size) * 0.45;
                 foreach (var col in cols)
                 {
                     var cw = col.Width * colScale;
                     var fmt = col.Align == "Right" ? XStringFormats.TopRight : col.Align == "Center" ? XStringFormats.TopCenter : XStringFormats.TopLeft;
-                    g.DrawString(col.Header, hFont, hBrush, new XRect(cx + 4, hy + hTopPad, Math.Max(8, cw - 8), headH), fmt);
+                    g.DrawString(col.Header, hFont, hBrush, new XRect(cx + 4, hyOnly + hTopPad, Math.Max(8, cw - 8), headH), fmt);
                     cx += cw;
                 }
             });
+            curY += headH;
         }
 
-        EmitTableHeader(curPage, curY, true);
-        curY += titleH + invListH + headH;
-
+        var rowPen = new XPen(ParseXColor(bStyle.BorderColorHex, XColor.FromArgb(208, 213, 219)), Math.Max(0.4, bStyle.BorderThickness));
+        var rowBrush = new XSolidBrush(ParseXColor(bStyle.TextColorHex, XColor.FromArgb(20, 28, 38)));
         for (var ri = 0; ri < rows.Count; ri++)
         {
             var (cells, isBoldRow) = rows[ri];
@@ -895,15 +980,13 @@ public static partial class PdfRenderer
                 while (res.Pages.Count <= curPage) res.Pages.Add([]);
                 curY = contentTop;
                 pageStartY = curY;
-                EmitTableHeader(curPage, curY, false);
+                EmitTableHeader(curPage, curY, false, true);
                 curY += headH;
             }
 
             var ry = curY;
             res.Pages[curPage].Add(g =>
             {
-                var bPen = new XPen(ParseXColor(bStyle.BorderColorHex, XColor.FromArgb(208, 213, 219)), Math.Max(0.4, bStyle.BorderThickness));
-                var bBrush = new XSolidBrush(ParseXColor(bStyle.TextColorHex, XColor.FromArgb(20, 28, 38)));
                 if (isInvTotal)
                     g.DrawRectangle(TableHeadBg, el.X, ry, el.Width, rH);
                 var cx = el.X;
@@ -914,10 +997,10 @@ public static partial class PdfRenderer
                     var val = cells.GetValueOrDefault(col.Key, "");
                     var fmt = col.Align == "Right" ? XStringFormats.TopRight : col.Align == "Center" ? XStringFormats.TopCenter : XStringFormats.TopLeft;
                     var cellFont = isInvTotal || (isBoldRow && col.Key == "Remaining") ? bBoldFont : bFont;
-                    g.DrawString(val, cellFont, bBrush, new XRect(cx + 4, ry + rTopPad, Math.Max(8, cw - 8), rH), fmt);
+                    g.DrawString(val, cellFont, rowBrush, new XRect(cx + 4, ry + rTopPad, Math.Max(8, cw - 8), rH), fmt);
                     cx += cw;
                 }
-                g.DrawLine(bPen, el.X, ry + rH, el.X + el.Width, ry + rH);
+                g.DrawLine(rowPen, el.X, ry + rH, el.X + el.Width, ry + rH);
             });
             curY += rH;
         }

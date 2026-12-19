@@ -585,7 +585,8 @@ public static partial class PdfRenderer
 
         DrawBankDetails(ctx, F(f, "noteNo"), kind);
 
-        ctx.EnsureSpace(t.IsCompact ? 46 : 56);
+        if (ctx.Y > ctx.Bottom - (t.IsCompact ? 0.82 : 1.0) * 54.0 - 4.0)
+            ctx.NewPage(drawHeader: true);
         DrawSignatoryBlock(ctx, showAck: company.IncludeCustomerAcknowledgement);
 
         StampFooters(ctx, kind);
@@ -727,9 +728,12 @@ public static partial class PdfRenderer
             var lblW = ctx.G.MeasureString(invLbl, t.BodyBold).Width;
             var firstW = Math.Max(60.0, ctx.Width - lblW);
             var lines = WrapTextLines(ctx.G, invNums, firstW, t.Body);
+            ctx.EnsureSpace(t.BodyLineH + 4);
             ctx.G.DrawString(invLbl, t.BodyBold, Muted, ctx.Left, ctx.Y + t.Body.Size);
             for (var li = 0; li < lines.Count; li++)
             {
+                if (li > 0 && ctx.Y + t.BodyLineH > ctx.Bottom)
+                    ctx.NewPage(drawHeader: true);
                 ctx.G.DrawString(lines[li], t.Body, Ink, ctx.Left + lblW, ctx.Y + t.Body.Size);
                 ctx.Y += t.BodyLineH;
             }
@@ -803,12 +807,14 @@ public static partial class PdfRenderer
             }
 
             DrawSimpleMultiPayHeader();
+            var billDateByNo = new Dictionary<string, DateOnly>(result.Bills.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var b in result.Bills)
+                billDateByNo.TryAdd(b.Number.Trim(), b.Date);
             var priorPartBills = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var pr in paymentRows)
             {
                 var billKey = pr.Bill.Trim();
-                var billMatch = result.Bills.FirstOrDefault(b => string.Equals(b.Number.Trim(), billKey, StringComparison.OrdinalIgnoreCase));
-                var daysTxt = billMatch is not null ? $"{Math.Max(0, pr.To.DayNumber - billMatch.Date.DayNumber)} days" : "-";
+                var daysTxt = billDateByNo.TryGetValue(billKey, out var billDate) ? $"{Math.Max(0, pr.To.DayNumber - billDate.DayNumber)} days" : "-";
                 var payTag = GetPaymentStatusTag(pr.Closing, priorPartBills.Contains(billKey));
                 if (pr.Closing > 0m) priorPartBills.Add(billKey);
                 var billLabel = string.IsNullOrEmpty(billKey) ? payTag : $"{billKey} ({payTag})";
@@ -1125,7 +1131,10 @@ public static partial class PdfRenderer
         var bankHeadH = t.IsCompact ? 18.5 : 19.0;
         var rowH = (t.IsCompact ? 16.5 : 17.5) + 2.0;
         var boxH = bankHeadH + accounts.Count * rowH + 4.0;
-        ctx.EnsureSpace(boxH + 6);
+        var sigBlockH = (t.IsCompact ? 0.82 : 1.0) * 54.0;
+        var gapAboveSig = t.IsCompact ? 8.0 : 12.0;
+        if (ctx.Y + boxH + gapAboveSig > ctx.Bottom - sigBlockH)
+            ctx.NewPage(drawHeader: true);
 
         var g = ctx.G;
         g.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, bankHeadH);
@@ -1170,7 +1179,7 @@ public static partial class PdfRenderer
         }
 
         g.DrawLine(LightRule, ctx.Left, ctx.Y + boxH, ctx.Right, ctx.Y + boxH);
-        ctx.Y += boxH + t.SectionGap;
+        ctx.Y += boxH + Math.Min(t.SectionGap, gapAboveSig);
     }
 
     private static void DrawSignatoryBlock(PageContext ctx, bool showAck)
@@ -1336,7 +1345,8 @@ public static partial class PdfRenderer
         var gapsCount = Math.Max(0, groups.Count - 1);
         var gap = gapsCount > 0 ? Math.Clamp((width - totalTextW) / (gapsCount + 1), 10.0, 26.0) : 0.0;
 
-        var cx = x + 2.0;
+        var totalRowW = totalTextW + gap * gapsCount;
+        var cx = x + Math.Max(2.0, (width - totalRowW) / 2.0);
         var baseY = y + height * 0.68;
         for (var i = 0; i < groups.Count; i++)
         {

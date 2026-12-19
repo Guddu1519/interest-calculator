@@ -48,23 +48,29 @@
                 <!-- Summary & Search -->
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="180"/>
-                        <ColumnDefinition Width="230"/>
+                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="Auto" MinWidth="250"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
                     <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="18">
                         <StackPanel Spacing="4">
                             <TextBlock Text="SAVED NOTES" Style="{StaticResource GroupHeaderStyle}" Margin="0"/>
-                            <TextBlock x:Name="TotalCountText" FontSize="28" FontWeight="Bold" Text="0"/>
+                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock x:Name="TotalCountText" FontSize="28" FontWeight="Bold" Text="0"/>
+                            </Viewbox>
                         </StackPanel>
                     </Border>
 
                     <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="18">
                         <StackPanel Spacing="2">
                             <TextBlock Text="PENDING RECEIVABLE" Style="{StaticResource GroupHeaderStyle}" Margin="0"/>
-                            <TextBlock x:Name="TotalValueText" FontSize="26" FontWeight="Bold" Text="₹0.00"/>
-                            <TextBlock x:Name="TotalBilledCaption" Style="{StaticResource CaptionLabelStyle}" Text="Total billed: ₹0.00"/>
+                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock x:Name="TotalValueText" FontSize="26" FontWeight="Bold" Text="₹0.00"/>
+                            </Viewbox>
+                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                <TextBlock x:Name="TotalBilledCaption" Style="{StaticResource CaptionLabelStyle}" Text="Total billed: ₹0.00"/>
+                            </Viewbox>
                         </StackPanel>
                     </Border>
 

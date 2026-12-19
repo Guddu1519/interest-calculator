@@ -229,53 +229,41 @@ public static class UiMotion
         sb.Begin();
     }
 
-    private static readonly ConditionalWeakTable<InfoBar, DispatcherQueueTimer> InfoBarTimers = new();
-
     /// <summary>
-    /// Collapses closed InfoBars so parent StackPanel Spacing does not add uneven trailing whitespace,
-    /// and automatically closes any open InfoBar after 3 seconds.
+    /// Collapses inline InfoBars and forwards every notification to the global top-right toast host
+    /// with a 3-second slide-in/slide-out animation.
     /// </summary>
     public static void BindInfoBars(params InfoBar[] bars)
     {
         foreach (var bar in bars)
         {
-            bar.Visibility = bar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
-
-            void ResetAutoClose(InfoBar ib)
-            {
-                if (!InfoBarTimers.TryGetValue(ib, out var timer))
-                {
-                    var dq = ib.DispatcherQueue ?? DispatcherQueue.GetForCurrentThread();
-                    if (dq is null) return;
-                    timer = dq.CreateTimer();
-                    timer.Interval = TimeSpan.FromSeconds(3);
-                    timer.IsRepeating = false;
-                    timer.Tick += (_, _) => ib.IsOpen = false;
-                    InfoBarTimers.Add(ib, timer);
-                }
-
-                timer.Stop();
-                if (ib.IsOpen)
-                    timer.Start();
-            }
+            bar.Visibility = Visibility.Collapsed;
+            var handling = false;
 
             bar.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (sender, _) =>
             {
-                if (sender is InfoBar ib)
+                if (handling || sender is not InfoBar ib) return;
+                if (!ib.IsOpen)
                 {
-                    ib.Visibility = ib.IsOpen ? Visibility.Visible : Visibility.Collapsed;
-                    ResetAutoClose(ib);
+                    ib.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
+                handling = true;
+                try
+                {
+                    ib.Visibility = Visibility.Collapsed;
+                    var msg = ib.Message;
+                    var sev = ib.Severity;
+                    ib.IsOpen = false;
+                    if (!string.IsNullOrWhiteSpace(msg))
+                        App.MainAppWindow?.ShowToast(msg, sev);
+                }
+                finally
+                {
+                    handling = false;
                 }
             });
-
-            bar.RegisterPropertyChangedCallback(InfoBar.MessageProperty, (sender, _) =>
-            {
-                if (sender is InfoBar { IsOpen: true } ib)
-                    ResetAutoClose(ib);
-            });
-
-            if (bar.IsOpen)
-                ResetAutoClose(bar);
         }
     }
 

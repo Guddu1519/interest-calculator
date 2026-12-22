@@ -134,17 +134,17 @@
                                     <ColumnDefinition Width="85"/>
                                     <ColumnDefinition Width="95"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="115"/>
-                                    <ColumnDefinition Width="92"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="114"/>
                                     <ColumnDefinition Width="346"/>
                                 </Grid.ColumnDefinitions>
-                                <CheckBox x:Name="SelectAllCheckBox" Grid.Column="0" MinWidth="0" Padding="0" VerticalAlignment="Center" Checked="SelectAll_Changed" Unchecked="SelectAll_Changed"/>
-                                <TextBlock Grid.Column="1" Text="VOUCHER #" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="DATE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="3" Text="CUSTOMER" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="4" Text="DN VALUE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="5" Text="STATUS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="6" Text="ACTIONS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                <CheckBox x:Name="SelectAllCheckBox" Grid.Column="0" MinWidth="0" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center" Checked="SelectAll_Changed" Unchecked="SelectAll_Changed"/>
+                                <TextBlock Grid.Column="1" Text="VOUCHER #" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="DATE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="CUSTOMER" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="4" Text="DN VALUE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="5" Text="STATUS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="6" Text="ACTIONS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
 
                             <StackPanel x:Name="RegisterRows" Spacing="0"/>

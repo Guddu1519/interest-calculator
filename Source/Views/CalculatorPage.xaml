@@ -33,7 +33,7 @@
 
                 <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                     <TextBlock Text="Interest Calculator" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Border Background="{StaticResource BrandNavyBrush}" CornerRadius="14" Padding="11,5" VerticalAlignment="Center">
+                    <Border x:Name="ActivePdnBadgeBorder" Background="{StaticResource BrandNavyBrush}" CornerRadius="14" Padding="11,5" VerticalAlignment="Center">
                         <TextBlock x:Name="ActivePdnBadge" Text="New PDN" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                     </Border>
                     <Border x:Name="ActiveCompanyBadge"
@@ -93,7 +93,7 @@
 
             <!-- Left Scrollable Input Column -->
             <ScrollViewer x:Name="InputScroll" Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
-                <StackPanel Spacing="16" Padding="0,0,0,24">
+                <StackPanel Spacing="16" Padding="4,4,4,24" TabFocusNavigation="Local">
 
                     <!-- 01 Bill & Rate Details -->
                     <Border Style="{StaticResource CardBorderStyle}">
@@ -167,8 +167,8 @@
                                 <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Billing Address" CornerRadius="8"/>
                                 <Grid Grid.Row="0" Grid.Column="2" ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="0.82*"/>
+                                        <ColumnDefinition Width="1.18*"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="BuyerCityBox" Grid.Column="0" Header="City" PlaceholderText="Enter city" CornerRadius="8"/>
                                     <ComboBox x:Name="BuyerStateBox" Grid.Column="1" Header="STATE" HorizontalAlignment="Stretch" CornerRadius="8"/>
@@ -211,15 +211,15 @@
                                     </Border>
                                     <TextBlock Text="Sales Invoices" Style="{StaticResource SectionHeadingStyle}"/>
                                 </StackPanel>
-                                <Button Content="+ Add Bill" Click="AddInvoiceClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
+                                <Button x:Name="AddBillButton" Content="+ Add Bill" Click="AddInvoiceClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
                             </Grid>
-                            <ItemsRepeater x:Name="InvoiceRepeater" Visibility="Collapsed" ElementPrepared="InvoiceRepeater_ElementPrepared" ElementClearing="Repeater_ElementClearing">
+                            <ItemsRepeater x:Name="InvoiceRepeater" Visibility="Collapsed" TabFocusNavigation="Local" ElementPrepared="InvoiceRepeater_ElementPrepared" ElementClearing="Repeater_ElementClearing">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="8"/>
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid ColumnSpacing="10">
+                                        <Grid ColumnSpacing="10" TabFocusNavigation="Local">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="*"/>
@@ -250,15 +250,15 @@
                                     </Border>
                                     <TextBlock Text="Payments Received" Style="{StaticResource SectionHeadingStyle}"/>
                                 </StackPanel>
-                                <Button Content="+ Add Payment" Click="AddPaymentClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
+                                <Button x:Name="AddPaymentButton" Content="+ Add Payment" Click="AddPaymentClicked" HorizontalAlignment="Right" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}"/>
                             </Grid>
-                            <ItemsRepeater x:Name="PaymentRepeater" Visibility="Collapsed" ElementPrepared="PaymentRepeater_ElementPrepared" ElementClearing="Repeater_ElementClearing">
+                            <ItemsRepeater x:Name="PaymentRepeater" Visibility="Collapsed" TabFocusNavigation="Local" ElementPrepared="PaymentRepeater_ElementPrepared" ElementClearing="Repeater_ElementClearing">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="8"/>
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid ColumnSpacing="10">
+                                        <Grid ColumnSpacing="10" TabFocusNavigation="Local">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="*"/>
@@ -317,7 +317,7 @@
 
             <!-- Right Sticky Summary Column -->
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
-                <StackPanel Spacing="14" Padding="0,0,0,24">
+                <StackPanel Spacing="14" Padding="4,4,4,24" TabFocusNavigation="Local">
 
                     <!-- Hero Total Card (Apple Large Title scale + high-contrast >=4.5:1) -->
                     <Border CornerRadius="20" Padding="22">
@@ -382,7 +382,7 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Button Grid.Column="0" Content="Save Customer PDF" Click="PdfClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
-                            <Button Grid.Column="1" Content="New Debit Note" Click="NewClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
+                            <Button x:Name="PostSaveSecondaryActionButton" Grid.Column="1" Content="New Debit Note" Click="PostSaveSecondaryActionClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                         </Grid>
                         <Button x:Name="CopySummaryButton" Content="Copy WhatsApp / Email Summary" Click="CopySummaryClicked" Style="{StaticResource ApplePillButtonStyle}" CornerRadius="18" HorizontalAlignment="Stretch"/>
                     </StackPanel>

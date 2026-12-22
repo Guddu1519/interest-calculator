@@ -96,8 +96,8 @@ public sealed partial class RegisterPage : Page
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(85) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(95) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(115) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(114) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(346) });
 
             var rowCheck = new CheckBox
@@ -105,34 +105,42 @@ public sealed partial class RegisterPage : Page
                 IsChecked = _selectedIds.Contains(note.Id),
                 MinWidth = 0,
                 Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
             rowCheck.Checked += (_, _) => { _selectedIds.Add(note.Id); UpdateBatchBar(filtered); };
             rowCheck.Unchecked += (_, _) => { _selectedIds.Remove(note.Id); UpdateBatchBar(filtered); };
 
-            var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            var dateText = new TextBlock { Text = note.Date, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
-            var buyerText = new TextBlock { Text = note.Buyer, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            var dateText = new TextBlock { Text = note.Date, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(dateText, FontNumeralAlignment.Tabular);
+            var buyerText = new TextBlock { Text = note.Buyer, FontWeight = Microsoft.UI.Text.FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             var displayAmount = DisplayAmount(note);
-            var totalText = new TextBlock { Text = Format.Money(displayAmount), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var totalText = new TextBlock { Text = Format.Money(displayAmount), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(totalText, FontNumeralAlignment.Tabular);
             if (note.PrincipalOutstanding > 0m)
                 ToolTipService.SetToolTip(totalText, $"Principal: {Format.Money(note.PrincipalOutstanding)} + Interest DN: {Format.Money(note.EffectiveDebitNoteValue)}");
 
-            var (pillBg, pillFg, pillBorder) = note.IsCancelled
-                ? (isDark
+            var statusText = note.EffectiveStatus;
+            var (pillBg, pillFg, pillBorder) = statusText switch
+            {
+                "Cancelled" => isDark
+                    ? (Windows.UI.Color.FromArgb(40, 148, 163, 184), Windows.UI.Color.FromArgb(255, 203, 213, 225), Windows.UI.Color.FromArgb(70, 148, 163, 184))
+                    : (Windows.UI.Color.FromArgb(28, 100, 116, 139), Windows.UI.Color.FromArgb(255, 71, 85, 105), Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+                "Paid" => isDark
+                    ? (Windows.UI.Color.FromArgb(48, 52, 211, 153), Windows.UI.Color.FromArgb(255, 74, 222, 128), Windows.UI.Color.FromArgb(90, 52, 211, 153))
+                    : (Windows.UI.Color.FromArgb(32, 22, 163, 74), Windows.UI.Color.FromArgb(255, 21, 128, 61), Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+                "Partially Paid" => isDark
+                    ? (Windows.UI.Color.FromArgb(48, 251, 191, 36), Windows.UI.Color.FromArgb(255, 251, 191, 36), Windows.UI.Color.FromArgb(90, 251, 191, 36))
+                    : (Windows.UI.Color.FromArgb(32, 217, 119, 6), Windows.UI.Color.FromArgb(255, 180, 83, 9), Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+                _ => isDark // Unpaid — Red
                     ? (Windows.UI.Color.FromArgb(50, 239, 68, 68), Windows.UI.Color.FromArgb(255, 252, 165, 165), Windows.UI.Color.FromArgb(95, 248, 113, 113))
-                    : (Windows.UI.Color.FromArgb(32, 220, 38, 38), Windows.UI.Color.FromArgb(255, 185, 28, 28), Windows.UI.Color.FromArgb(0, 0, 0, 0)))
-                : note.IsSettled
-                    ? (isDark
-                        ? (Windows.UI.Color.FromArgb(48, 52, 211, 153), Windows.UI.Color.FromArgb(255, 74, 222, 128), Windows.UI.Color.FromArgb(90, 52, 211, 153))
-                        : (Windows.UI.Color.FromArgb(32, 22, 163, 74), Windows.UI.Color.FromArgb(255, 21, 128, 61), Windows.UI.Color.FromArgb(0, 0, 0, 0)))
-                    : (isDark
-                        ? (Windows.UI.Color.FromArgb(48, 251, 191, 36), Windows.UI.Color.FromArgb(255, 251, 191, 36), Windows.UI.Color.FromArgb(90, 251, 191, 36))
-                        : (Windows.UI.Color.FromArgb(32, 217, 119, 6), Windows.UI.Color.FromArgb(255, 180, 83, 9), Windows.UI.Color.FromArgb(0, 0, 0, 0)));
+                    : (Windows.UI.Color.FromArgb(32, 220, 38, 38), Windows.UI.Color.FromArgb(255, 185, 28, 28), Windows.UI.Color.FromArgb(0, 0, 0, 0))
+            };
 
             var statusBtn = new Button
             {
-                Content = note.EffectiveStatus,
+                Content = statusText,
                 IsEnabled = !note.IsCancelled,
                 CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(10, 4, 10, 4),
@@ -146,7 +154,7 @@ public sealed partial class RegisterPage : Page
                 Background = new SolidColorBrush(pillBg),
                 Foreground = new SolidColorBrush(pillFg)
             };
-            ToolTipService.SetToolTip(statusBtn, note.IsSettled ? "Click to mark Pending" : "Click to mark Settled");
+            ToolTipService.SetToolTip(statusBtn, note.IsSettled ? "Click to restore status from recorded payments" : "Click to mark Paid");
             statusBtn.Click += (_, _) =>
             {
                 Store.ToggleSettled(note.Id, !note.IsSettled);
@@ -178,6 +186,12 @@ public sealed partial class RegisterPage : Page
                 var payItem = new MenuFlyoutItem { Text = "Record Interest Payment", Icon = new SymbolIcon(Symbol.Add) };
                 payItem.Click += async (_, _) => await RecordPaymentAsync(note);
                 flyout.Items.Add(payItem);
+            }
+            if (!note.IsCancelled)
+            {
+                var managePayItem = new MenuFlyoutItem { Text = "Manage Interest Payments", Icon = new SymbolIcon(Symbol.List) };
+                managePayItem.Click += async (_, _) => await ManagePaymentsAsync(note);
+                flyout.Items.Add(managePayItem);
             }
             var transferItem = new MenuFlyoutItem { Text = "Transfer to Company...", Icon = new SymbolIcon(Symbol.Switch) };
             transferItem.Click += async (_, _) => await TransferNoteAsync(note);
@@ -286,7 +300,21 @@ public sealed partial class RegisterPage : Page
 
     private async Task RecordPaymentAsync(NoteRecord note)
     {
-        var dateBox = new TextBox { Header = "Payment Date (dd-mm-yyyy)", Text = Format.Date(DateOnly.FromDateTime(DateTime.Now)) };
+        var dateBox = new TextBox { Header = "Payment Date (dd-mm-yyyy)", Text = Format.Date(DateOnly.FromDateTime(DateTime.Now)), PlaceholderText = "dd-mm-yyyy" };
+        var formattingDate = false;
+        dateBox.TextChanged += (_, _) =>
+        {
+            if (formattingDate) return;
+            var digits = new string(dateBox.Text.Where(char.IsDigit).Take(8).ToArray());
+            var formatted = digits.Length <= 2 ? digits : digits[..2] + "-" + digits[2..Math.Min(4, digits.Length)];
+            if (digits.Length >= 2 && digits.Length <= 4) formatted += "-";
+            if (digits.Length > 4) formatted += "-" + digits[4..];
+            if (dateBox.Text == formatted) return;
+            formattingDate = true;
+            dateBox.Text = formatted;
+            dateBox.SelectionStart = formatted.Length;
+            formattingDate = false;
+        };
         var amtBox = new TextBox { Header = $"Interest Payment Amount (Balance: {Format.Money(note.OutstandingInterestBalance)})", Text = note.OutstandingInterestBalance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) };
         var modeBox = new ComboBox { Header = "Payment Mode", HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (var m in new[] { "NEFT / RTGS", "UPI", "Cheque", "Cash", "Bank Transfer" }) modeBox.Items.Add(m);
@@ -302,7 +330,7 @@ public sealed partial class RegisterPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
         try
         {
@@ -315,6 +343,140 @@ public sealed partial class RegisterPage : Page
         catch (Exception ex)
         {
             ShowNotice(ex.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private async Task ManagePaymentsAsync(NoteRecord note)
+    {
+        while (true)
+        {
+            var currentNote = Store.Data.Register.Notes.FirstOrDefault(n => n.Id == note.Id);
+            if (currentNote is null) return;
+
+            var activeReceipts = (currentNote.InterestPayments ?? []).Where(r => !r.IsReversed).ToList();
+            var contentPanel = new StackPanel { Spacing = 10, MinWidth = 460 };
+            contentPanel.Children.Add(new TextBlock
+            {
+                Text = $"Total Interest: {Format.Money(currentNote.EffectiveDebitNoteValue)}   |   Received: {Format.Money(currentNote.AmountReceived)}   |   Remaining: {Format.Money(currentNote.OutstandingInterestBalance)}",
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap
+            });
+            contentPanel.Children.Add(new TextBlock
+            {
+                Text = $"Current Status: {currentNote.EffectiveStatus}",
+                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+            });
+
+            InterestPaymentReceipt? toDelete = null;
+            ContentDialog? manageDialog = null;
+
+            if (activeReceipts.Count == 0)
+            {
+                contentPanel.Children.Add(new Border
+                {
+                    Padding = new Thickness(12),
+                    CornerRadius = new CornerRadius(8),
+                    Background = (Brush)Application.Current.Resources["AppTintedFillBrush"],
+                    Child = new TextBlock
+                    {
+                        Text = "No interest payment transactions recorded for this debit note.",
+                        Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                    }
+                });
+            }
+            else
+            {
+                var listPanel = new StackPanel { Spacing = 8 };
+                foreach (var r in activeReceipts)
+                {
+                    var rowGrid = new Grid { ColumnSpacing = 10 };
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    var remarks = string.Join(" · ", new[] { r.Mode, r.Reference }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                    var details = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+                    details.Children.Add(new TextBlock
+                    {
+                        Text = $"{r.Date}   —   {Format.Money(r.Amount)}",
+                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold
+                    });
+                    if (!string.IsNullOrWhiteSpace(remarks))
+                    {
+                        details.Children.Add(new TextBlock
+                        {
+                            Text = remarks,
+                            FontSize = 12,
+                            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                        });
+                    }
+
+                    var delPayBtn = new Button
+                    {
+                        Content = new SymbolIcon(Symbol.Delete),
+                        Style = (Style)Application.Current.Resources["ApplePillButtonStyle"],
+                        Padding = new Thickness(10, 6, 10, 6),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    ToolTipService.SetToolTip(delPayBtn, "Delete interest payment");
+                    var captured = r;
+                    delPayBtn.Click += (_, _) =>
+                    {
+                        toDelete = captured;
+                        manageDialog?.Hide();
+                    };
+
+                    Grid.SetColumn(details, 0);
+                    Grid.SetColumn(delPayBtn, 1);
+                    rowGrid.Children.Add(details);
+                    rowGrid.Children.Add(delPayBtn);
+
+                    listPanel.Children.Add(new Border
+                    {
+                        Style = (Style)Application.Current.Resources["SubtleCardStyle"],
+                        Padding = new Thickness(12, 8, 12, 8),
+                        Child = rowGrid
+                    });
+                }
+
+                contentPanel.Children.Add(new ScrollViewer { MaxHeight = 280, Content = listPanel });
+            }
+
+            manageDialog = new ContentDialog
+            {
+                Title = $"Manage Interest Payments — {currentNote.Number}",
+                Content = contentPanel,
+                CloseButtonText = "Close",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+
+            await App.MainAppWindow.ShowModalDialogAsync(manageDialog);
+            if (toDelete is null) return;
+
+            var confirmDialog = new ContentDialog
+            {
+                Title = $"Delete Interest Payment from {currentNote.Number}?",
+                Content = $"Are you sure you want to delete this interest payment?\n\nDebit Note: {currentNote.Number}\nPayment Date: {toDelete.Date}\nPayment Amount: {Format.Money(toDelete.Amount)}\n\nThis will recalculate total interest received, remaining balance, and payment status.",
+                PrimaryButtonText = "Delete Payment",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+
+            if (await App.MainAppWindow.ShowModalDialogAsync(confirmDialog) == ContentDialogResult.Primary)
+            {
+                try
+                {
+                    Store.DeleteInterestPayment(currentNote.Id, toDelete.Id);
+                    Refresh();
+                    ShowNotice($"Deleted {Format.Money(toDelete.Amount)} ({toDelete.Date}) from {currentNote.Number}. Remaining balance: {Format.Money(currentNote.OutstandingInterestBalance)} ({currentNote.EffectiveStatus}).", InfoBarSeverity.Success);
+                }
+                catch (Exception ex)
+                {
+                    ShowNotice(ex.Message, InfoBarSeverity.Error);
+                    return;
+                }
+            }
         }
     }
 

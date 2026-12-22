@@ -44,12 +44,20 @@ public sealed partial class CalculatorPage : Page
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _recalcTimer;
     private int _recalcGen;
     private CalculationResult? _calculation;
+    private enum NoteMode { New, Issued, Editing }
+
     private int? _activeId;
+    private NoteMode _mode = NoteMode.New;
+    private string? _loadedSnapshotJson;
+    private bool _isSaving;
+    private bool _issuedFromEdit;
     private string _loadedCompanyId = "";
     private bool _isMultiMode;
     private bool _loading;
     private bool _formattingDate;
     private bool _isPdfOrPrintBusy;
+    private string _lastStatusMsg = "";
+    private DateTime _lastStatusUtc = DateTime.MinValue;
 
     private DataStore Store => App.Store ?? throw new InvalidOperationException("DataStore is not initialized.");
 
@@ -76,6 +84,9 @@ public sealed partial class CalculatorPage : Page
         BillDateBox.TextChanged += FormatDateInput;
         AsOfBox.TextChanged += FormatDateInput;
         NoteDateBox.TextChanged += FormatDateInput;
+        BillDateBox.LostFocus += ValidateDateBoxOnBlur;
+        AsOfBox.LostFocus += ValidateDateBoxOnBlur;
+        NoteDateBox.LostFocus += ValidateDateBoxOnBlur;
         NoteNumberBox.TextChanged += (_, _) =>
         {
             if (_loading) return;
@@ -136,7 +147,7 @@ public sealed partial class CalculatorPage : Page
         {
             LoadNote(noteId);
         }
-        else
+        else if (_mode == NoteMode.New)
         {
             UpdateNoteNumber();
         }
@@ -151,13 +162,27 @@ public sealed partial class CalculatorPage : Page
             ? NoteNumberBox.Text.Trim()
             : autoNum;
         NoteNumberBox.Text = num;
-        ActivePdnBadge.Text = _activeId is null ? $"New · {prefix}{num}" : $"Editing {prefix}{num}";
+        ActivePdnBadge.Text = _mode switch
+        {
+            NoteMode.Issued => $"Issued · {prefix}{num}",
+            NoteMode.Editing => $"Editing · {prefix}{num}",
+            _ => $"New · {prefix}{num}"
+        };
+        if (ActivePdnBadgeBorder is not null)
+        {
+            ActivePdnBadgeBorder.Background = _mode switch
+            {
+                NoteMode.Issued => new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 22, 163, 74)),
+                NoteMode.Editing => new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 217, 119, 6)),
+                _ => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["BrandNavyBrush"]
+            };
+        }
         var companyName = Store.Data.Company.Name?.Trim() ?? "";
         ActiveCompanyLabel.Text = companyName;
         ActiveCompanyBadge.Visibility = companyName.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CancelEditButton.Visibility = _activeId is not null ? Visibility.Visible : Visibility.Collapsed;
-        ClearAllButton.Visibility = _activeId is null ? Visibility.Visible : Visibility.Collapsed;
-        NewPdnButton.Visibility = _activeId is null ? Visibility.Visible : Visibility.Collapsed;
+        CancelEditButton.Visibility = _mode == NoteMode.Editing ? Visibility.Visible : Visibility.Collapsed;
+        ClearAllButton.Visibility = _mode == NoteMode.New ? Visibility.Visible : Visibility.Collapsed;
+        NewPdnButton.Visibility = _mode != NoteMode.Editing ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SyncRepeaterVisibilities()
@@ -244,6 +269,7 @@ public sealed partial class CalculatorPage : Page
         {
             _wiredElements.Add(grid, grid);
             dateBox.TextChanged += FormatDateInput;
+            dateBox.LostFocus += ValidateDateBoxOnBlur;
             amountBox.BeforeTextChanging += FilterDecimalInput;
             dateBox.TextChanged += (_, _) =>
             {
@@ -270,6 +296,13 @@ public sealed partial class CalculatorPage : Page
         grid.Tag = item;
         dateBox.Text = item.Date;
         amountBox.Text = item.Amount;
+        var isLocked = _mode == NoteMode.Issued;
+        dateBox.IsReadOnly = isLocked;
+        dateBox.IsTabStop = !isLocked;
+        amountBox.IsReadOnly = isLocked;
+        amountBox.IsTabStop = !isLocked;
+        removeBtn.IsEnabled = !isLocked;
+        removeBtn.IsTabStop = !isLocked;
         _bindingRow = false;
     }
 
@@ -287,6 +320,7 @@ public sealed partial class CalculatorPage : Page
         {
             _wiredElements.Add(grid, grid);
             dateBox.TextChanged += FormatDateInput;
+            dateBox.LostFocus += ValidateDateBoxOnBlur;
             amountBox.BeforeTextChanging += FilterDecimalInput;
             numberBox.TextChanged += (_, _) =>
             {
@@ -320,6 +354,15 @@ public sealed partial class CalculatorPage : Page
         numberBox.Text = item.Number;
         dateBox.Text = item.Date;
         amountBox.Text = item.Amount;
+        var isLocked = _mode == NoteMode.Issued;
+        numberBox.IsReadOnly = isLocked;
+        numberBox.IsTabStop = !isLocked;
+        dateBox.IsReadOnly = isLocked;
+        dateBox.IsTabStop = !isLocked;
+        amountBox.IsReadOnly = isLocked;
+        amountBox.IsTabStop = !isLocked;
+        removeBtn.IsEnabled = !isLocked;
+        removeBtn.IsTabStop = !isLocked;
         _bindingRow = false;
     }
 
@@ -492,6 +535,47 @@ public sealed partial class CalculatorPage : Page
         };
     }
 
+    private void ValidateDateBoxOnBlur(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _bindingRow || sender is not TextBox box) return;
+        var text = box.Text.Trim();
+        if (text.Length == 0) return;
+
+        if (Format.TryParseDate(text, out _)) return;
+
+        // If user left an incomplete date (e.g. "12-06"), or tabbed out before debounce ran, show once
+        if (Format.IsIncompleteDateInput(text) || (_recalcTimer is not null && _recalcTimer.IsRunning))
+        {
+            _recalcTimer?.Stop();
+            ShowStatus("Enter a real date as dd-mm-yyyy.", InfoBarSeverity.Warning);
+        }
+    }
+
+    private bool HasInvalidCompleteDateInputs()
+    {
+        static bool IsBadComplete(string? raw) =>
+            !string.IsNullOrWhiteSpace(raw) &&
+            !Format.IsIncompleteDateInput(raw) &&
+            !Format.TryParseDate(raw, out _);
+
+        if (!_isMultiMode && IsBadComplete(BillDateBox.Text)) return true;
+        if (IsBadComplete(AsOfBox.Text)) return true;
+        if (IsBadComplete(NoteDateBox.Text)) return true;
+        if (_isMultiMode && _bills.Any(b => IsBadComplete(b.Date))) return true;
+        if (_payments.Any(p => IsBadComplete(p.Date))) return true;
+        return false;
+    }
+
+    private bool HasIncompleteDateInputs()
+    {
+        if (!_isMultiMode && Format.IsIncompleteDateInput(BillDateBox.Text)) return true;
+        if (Format.IsIncompleteDateInput(AsOfBox.Text)) return true;
+        if (Format.IsIncompleteDateInput(NoteDateBox.Text)) return true;
+        if (_isMultiMode && _bills.Any(b => Format.IsIncompleteDateInput(b.Date))) return true;
+        if (_payments.Any(p => Format.IsIncompleteDateInput(p.Date))) return true;
+        return false;
+    }
+
     private bool HasMinimumInputsForLiveCalculation()
     {
         if (string.IsNullOrWhiteSpace(GraceBox.Text) || string.IsNullOrWhiteSpace(RateBox.Text))
@@ -544,6 +628,16 @@ public sealed partial class CalculatorPage : Page
     {
         if (_loading || PaymentRepeater is null || SingleModeButton is null) return;
         var gen = ++_recalcGen;
+        if (HasInvalidCompleteDateInputs())
+        {
+            ShowStatus("Enter a real date as dd-mm-yyyy.", InfoBarSeverity.Warning);
+            return;
+        }
+        if (HasIncompleteDateInputs())
+        {
+            StatusInfoBar.IsOpen = false;
+            return;
+        }
         if (!HasMinimumInputsForLiveCalculation())
         {
             ResetSummaryMetrics();
@@ -638,6 +732,13 @@ public sealed partial class CalculatorPage : Page
 
     private void ShowStatus(string message, InfoBarSeverity severity)
     {
+        var now = DateTime.UtcNow;
+        if (string.Equals(_lastStatusMsg, message, StringComparison.Ordinal) &&
+            (now - _lastStatusUtc).TotalSeconds < 2.5)
+            return;
+
+        _lastStatusMsg = message;
+        _lastStatusUtc = now;
         var wasOpen = StatusInfoBar.IsOpen;
         StatusInfoBar.Message = message;
         StatusInfoBar.Severity = severity;
@@ -805,23 +906,69 @@ public sealed partial class CalculatorPage : Page
         BreakdownStepLabel.Text = isMulti ? "05" : "04";
     }
 
+    private void SetInputsReadOnly(bool readOnly)
+    {
+        foreach (var box in new[]
+        {
+            AmountBox, GstBox, BillDateBox, GraceBox, RateBox, AsOfBox,
+            BuyerBox, BuyerAddressBox, BuyerCityBox, BuyerGstBox, InvoiceNumberBox,
+            NoteNumberBox, NoteDateBox, RemarksBox
+        })
+        {
+            if (box is null) continue;
+            box.IsReadOnly = readOnly;
+            box.IsTabStop = !readOnly;
+        }
+
+        foreach (var ctrl in new Control?[]
+        {
+            BasisBox, TaxBox, TaxTreatmentBox, BuyerStateBox,
+            SingleModeButton, MultiModeButton, ImportLedgerButton,
+            AddBillButton, AddPaymentButton
+        })
+        {
+            if (ctrl is null) continue;
+            ctrl.IsHitTestVisible = !readOnly;
+            ctrl.IsTabStop = !readOnly;
+        }
+
+        if (_bills.Count > 0 || _payments.Count > 0)
+            SyncRepeaterVisibilities();
+    }
+
+    private string SnapshotSignature() =>
+        System.Text.Json.JsonSerializer.Serialize(Snapshot());
+
+    private bool HasUnsavedEditChanges() =>
+        _mode == NoteMode.Editing &&
+        !string.IsNullOrEmpty(_loadedSnapshotJson) &&
+        !string.Equals(_loadedSnapshotJson, SnapshotSignature(), StringComparison.Ordinal);
+
     public void LoadNote(int id)
     {
         var note = Store.Data.Register.Notes.FirstOrDefault(n => n.Id == id);
         if (note is null) return;
         _activeId = id;
+        _mode = NoteMode.Editing;
+        _issuedFromEdit = false;
         RestoreSnapshot(note.Data);
+        SetInputsReadOnly(false);
         UpdateNoteNumber(preserveCustom: true);
-        SaveButton.Content = "Update Debit Note";
+        _loadedSnapshotJson = SnapshotSignature();
+        SaveButton.Content = "Save Changes";
         SaveButton.IsEnabled = true;
         SaveButton.Visibility = Visibility.Visible;
-        PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
+        PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
         ShowStatus($"Loaded {note.Number} for editing.", InfoBarSeverity.Informational);
+        (_isMultiMode ? (Control)GstBox : AmountBox).Focus(FocusState.Programmatic);
     }
 
     private void NewNote()
     {
         _activeId = null;
+        _mode = NoteMode.New;
+        _issuedFromEdit = false;
+        _loadedSnapshotJson = null;
         RestoreSnapshot(new NoteSnapshot
         {
             Fields = new Dictionary<string, string>
@@ -831,20 +978,26 @@ public sealed partial class CalculatorPage : Page
                 ["asOf"] = Format.Date(DateOnly.FromDateTime(DateTime.Now))
             }
         });
+        SetInputsReadOnly(false);
         UpdateNoteNumber();
         SaveButton.Content = "Issue Debit Note";
         SaveButton.IsEnabled = true;
         SaveButton.Visibility = Visibility.Visible;
+        PrintButton.Content = "Print Both Copies";
+        PostSaveSecondaryActionButton.Content = "New Debit Note";
         PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
         StatusInfoBar.IsOpen = false;
         InputScroll.ChangeView(null, 0, null);
+        (_isMultiMode ? (Control)GstBox : AmountBox).Focus(FocusState.Programmatic);
     }
 
     private async void SaveClicked(object sender, RoutedEventArgs e)
     {
-        var isUpdate = _activeId is not null;
+        if (_isSaving || _mode == NoteMode.Issued) return;
+        _isSaving = true;
+        var isUpdate = _mode == NoteMode.Editing && _activeId is not null;
         SaveButton.IsEnabled = false;
-        SaveButton.Content = isUpdate ? "Updating Debit Note..." : "Issuing Debit Note...";
+        SaveButton.Content = isUpdate ? "Saving Changes..." : "Issuing Debit Note...";
         try
         {
             Recalculate();
@@ -866,27 +1019,33 @@ public sealed partial class CalculatorPage : Page
                 NoteNumberBox.Text = (_activeId ?? Store.NextAvailableNumber(fy)).ToString();
             if (!int.TryParse(NoteNumberBox.Text.Trim(), out var desiredId) || desiredId <= 0)
                 throw new InvalidOperationException("Enter a valid numeric debit note number (1, 2, 3...).");
-            var note = Store.SaveNote(_activeId, Snapshot(), _calculation.InterestIncludingGst, desiredId, _calculation);
-            if (isUpdate)
-            {
-                NewNote();
-                ShowStatus($"{note.Number} updated.", InfoBarSeverity.Success);
-                return;
-            }
+
+            var note = Store.SaveNote(isUpdate ? _activeId : null, Snapshot(), _calculation.InterestIncludingGst, desiredId, _calculation);
             _activeId = note.Id;
+            _mode = NoteMode.Issued;
+            _issuedFromEdit = isUpdate;
+            _loadedSnapshotJson = null;
             UpdateNoteNumber(preserveCustom: true);
-            ShowStatus($"{note.Number} issued.", InfoBarSeverity.Success);
-            await UiMotion.PulseConfirmAsync(SaveButton, $"{note.Number} Issued");
-            SaveButton.Content = "Update Debit Note";
+            SetInputsReadOnly(true);
+            ShowStatus(isUpdate ? $"{note.Number} updated successfully." : $"{note.Number} issued successfully.", InfoBarSeverity.Success);
+            await UiMotion.PulseConfirmAsync(SaveButton, isUpdate ? $"{note.Number} Saved" : $"{note.Number} Issued");
+            SaveButton.Content = "Issue Debit Note";
             SaveButton.IsEnabled = true;
             SaveButton.Visibility = Visibility.Collapsed;
+            PrintButton.Content = isUpdate ? "Print Updated PDN" : "Print Both Copies";
+            PostSaveSecondaryActionButton.Content = isUpdate ? "Back to Register" : "New Debit Note";
             PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
+            PrintButton.Focus(FocusState.Programmatic);
         }
         catch (Exception error)
         {
-            SaveButton.Content = _activeId is not null ? "Update Debit Note" : "Issue Debit Note";
+            SaveButton.Content = isUpdate ? "Save Changes" : "Issue Debit Note";
             SaveButton.IsEnabled = true;
             ShowStatus("Not saved: " + error.Message, InfoBarSeverity.Error);
+        }
+        finally
+        {
+            _isSaving = false;
         }
     }
 
@@ -965,8 +1124,12 @@ public sealed partial class CalculatorPage : Page
     {
         if (!PrintButton.IsEnabled || _isPdfOrPrintBusy) return;
         _isPdfOrPrintBusy = true;
+        var returnToRegister = _mode == NoteMode.Issued && _issuedFromEdit;
+        var resetToNew = _mode == NoteMode.Issued && !_issuedFromEdit;
+        var originalLabel = _issuedFromEdit ? "Print Updated PDN" : "Print Both Copies";
         PrintButton.IsEnabled = false;
         PrintButton.Content = "Preparing Print...";
+        var printCompleted = false;
         try
         {
             UpdatePdfProgress("Processing calculations...", 10);
@@ -983,6 +1146,7 @@ public sealed partial class CalculatorPage : Page
             var prevPr = await Task.Run(() => Store.GetPreviousChargesForInvoices(buyer, invoiceRefs, activeId));
             var progress = new Progress<(string Stage, int Percent)>(p => UpdatePdfProgress(p.Stage, p.Percent));
             await App.PrintService.PrintAsync(App.MainAppWindow, snapshot, calc, company, DocumentKind.InterestDebitNote, layout, prevPr.UnpaidPreviousDebitNotes, progress: progress);
+            printCompleted = true;
         }
         catch (Exception error)
         {
@@ -991,9 +1155,16 @@ public sealed partial class CalculatorPage : Page
         finally
         {
             HidePdfProgress();
-            PrintButton.Content = "Print Both Copies";
+            PrintButton.Content = originalLabel;
             PrintButton.IsEnabled = true;
             _isPdfOrPrintBusy = false;
+        }
+
+        if (printCompleted)
+        {
+            NewNote();
+            if (returnToRegister)
+                App.MainAppWindow.OpenRegister();
         }
     }
 
@@ -1106,7 +1277,7 @@ public sealed partial class CalculatorPage : Page
     private void NewAccelerator_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender, Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        NewNote();
+        NewClicked(NewPdnButton, new RoutedEventArgs());
     }
 
     private async void OpenLedgerImport_Click(object sender, RoutedEventArgs e)
@@ -1514,10 +1685,49 @@ public sealed partial class CalculatorPage : Page
         if (_bills.Count >= PreviewRowCap) _billsExpanded = true;
         AddBill();
     }
-    private void NewClicked(object sender, RoutedEventArgs e) => NewNote();
-
-    private void CancelEditClicked(object sender, RoutedEventArgs e)
+    private void PostSaveSecondaryActionClicked(object sender, RoutedEventArgs e)
     {
+        var goRegister = _mode == NoteMode.Issued && _issuedFromEdit;
+        NewNote();
+        if (goRegister)
+            App.MainAppWindow.OpenRegister();
+    }
+
+    private async void NewClicked(object sender, RoutedEventArgs e)
+    {
+        if (HasUnsavedEditChanges())
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Discard unsaved changes?",
+                Content = "You have unsaved changes to this debit note. Discard them and start a new debit note?",
+                PrimaryButtonText = "Discard & Start New",
+                CloseButtonText = "Keep Editing",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+            if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary)
+                return;
+        }
+        NewNote();
+    }
+
+    private async void CancelEditClicked(object sender, RoutedEventArgs e)
+    {
+        if (HasUnsavedEditChanges())
+        {
+            var dialog = new ContentDialog
+            {
+                Title = "Discard unsaved changes?",
+                Content = "You have unsaved changes to this debit note. Discard them and return to the Register?",
+                PrimaryButtonText = "Discard Changes",
+                CloseButtonText = "Keep Editing",
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+            if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary)
+                return;
+        }
         NewNote();
         App.MainAppWindow.OpenRegister();
     }

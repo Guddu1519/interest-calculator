@@ -256,7 +256,7 @@ public sealed partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(message)) return;
 
-        while (ToastHost.Children.Count >= 4)
+        while (ToastHost.Children.Count >= 3)
             ToastHost.Children.RemoveAt(0);
 
         var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
@@ -283,6 +283,8 @@ public sealed partial class MainWindow : Window
             Severity = severity,
             IsOpen = true,
             IsClosable = false,
+            IsTabStop = false,
+            IsHitTestVisible = false,
             CornerRadius = new CornerRadius(12),
             MinWidth = 280,
             MaxWidth = 440,

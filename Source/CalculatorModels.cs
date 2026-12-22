@@ -339,9 +339,20 @@ public static class Format
         var startYear = date.Month >= 4 ? date.Year : date.Year - 1;
         return $"{startYear}-{(startYear + 1) % 100:D2}";
     }
+    public static bool TryParseDate(string? value, out DateOnly date) =>
+        DateOnly.TryParseExact(value?.Trim(), ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+
+    public static bool IsIncompleteDateInput(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var trimmed = value.Trim();
+        if (TryParseDate(trimmed, out _)) return false;
+        return trimmed.Length < 10 && trimmed.All(c => char.IsDigit(c) || c == '-' || c == '/');
+    }
+
     public static DateOnly ParseDate(string? value)
     {
-        if (DateOnly.TryParseExact(value, ["dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return date;
+        if (TryParseDate(value, out var date)) return date;
         throw new ArgumentException("Enter a real date as dd-mm-yyyy.");
     }
     public static decimal ParseMoney(string? value, string label)

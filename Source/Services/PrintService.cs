@@ -2,14 +2,19 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Data.Pdf;
 using Windows.Storage;
 using Windows.Storage.Streams;
+using Windows.System;
+using Windows.UI.Core;
 using WinRT.Interop;
 
 namespace InterestCalculatorNative;
@@ -35,16 +40,32 @@ public sealed class PrintService
         var docTitle = kind == DocumentKind.CalculationStatement
             ? $"Interest Calculation Statement - {note.Fields.GetValueOrDefault("buyer", "")}".Trim()
             : $"Interest Debit Note {note.Fields.GetValueOrDefault("noteNo", "")}".Trim();
-        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.Create(tempPdf, note, result, company, partyOnly, kind, layout, unpaidPreviousNotes), progress);
+        var allowCopyChoice = !partyOnly && kind != DocumentKind.CalculationStatement;
+        return PrintFromPdfAsync(
+            docTitle,
+            layout,
+            allowCopyChoice,
+            (tempPdf, labels, copyOpt) => PdfRenderer.Create(tempPdf, note, result, company, partyOnly, kind, layout, unpaidPreviousNotes, labels, copyOpt),
+            progress);
     }
 
     public Task PrintBatchAsync(Window window, List<(NoteSnapshot Note, CalculationResult Result)> items, CompanyData company, PrintLayoutMode layout = PrintLayoutMode.A4Portrait, IProgress<(string Stage, int Percent)>? progress = null)
     {
         var docTitle = $"{items.Count} Interest Debit Notes";
-        return PrintFromPdfAsync(docTitle, layout, tempPdf => PdfRenderer.CreateBatch(tempPdf, items, company, layout), progress);
+        return PrintFromPdfAsync(
+            docTitle,
+            layout,
+            allowCopyChoice: true,
+            (tempPdf, labels, copyOpt) => PdfRenderer.CreateBatch(tempPdf, items, company, layout, labels, copyOpt),
+            progress);
     }
 
-    private async Task PrintFromPdfAsync(string docTitle, PrintLayoutMode layout, Action<string> buildPdf, IProgress<(string Stage, int Percent)>? progress = null)
+    private async Task PrintFromPdfAsync(
+        string docTitle,
+        PrintLayoutMode layout,
+        bool allowCopyChoice,
+        Action<string, IList<string>, PrintCopyOption> buildPdf,
+        IProgress<(string Stage, int Percent)>? progress = null)
     {
         if (_isPrinting) return;
         _isPrinting = true;
@@ -54,7 +75,8 @@ public sealed class PrintService
         try
         {
             progress?.Report(("Generating PDF...", 25));
-            await Task.Run(() => buildPdf(tempPdf));
+            var pageCopyLabels = new List<string>();
+            await Task.Run(() => buildPdf(tempPdf, pageCopyLabels, PrintCopyOption.BothCopies));
 
             progress?.Report(("Finalising document...", 75));
             var file = await StorageFile.GetFileFromPathAsync(tempPdf);
@@ -63,8 +85,21 @@ public sealed class PrintService
             if (pdfDoc.PageCount == 0)
                 throw new InvalidOperationException("No printable pages were generated.");
 
+            Func<PrintCopyOption, Task<(PdfDocument Doc, string TempPath)>>? buildSingleCopyDoc =
+                allowCopyChoice && layout == PrintLayoutMode.DualA5OnA4Portrait
+                    ? async copyOpt =>
+                    {
+                        var copyTemp = Path.Combine(Path.GetTempPath(), $"InterestNote_copy_{Guid.NewGuid():N}.pdf");
+                        var copyLabels = new List<string>();
+                        await Task.Run(() => buildPdf(copyTemp, copyLabels, copyOpt));
+                        var copyFile = await StorageFile.GetFileFromPathAsync(copyTemp);
+                        var copyDoc = await PdfDocument.LoadFromFileAsync(copyFile);
+                        return (copyDoc, copyTemp);
+                    }
+                    : null;
+
             progress?.Report(("Opening print preview...", 100));
-            await ShowPreviewAndPrintAsync(docTitle, layout, pdfDoc);
+            await ShowPreviewAndPrintAsync(docTitle, layout, pdfDoc, pageCopyLabels, allowCopyChoice, buildSingleCopyDoc);
         }
         finally
         {
@@ -73,7 +108,13 @@ public sealed class PrintService
         }
     }
 
-    private static Task ShowPreviewAndPrintAsync(string docTitle, PrintLayoutMode layout, PdfDocument pdfDoc)
+    private static Task ShowPreviewAndPrintAsync(
+        string docTitle,
+        PrintLayoutMode layout,
+        PdfDocument pdfDoc,
+        IReadOnlyList<string> pageCopyLabels,
+        bool allowCopyChoice,
+        Func<PrintCopyOption, Task<(PdfDocument Doc, string TempPath)>>? buildSingleCopyDoc)
     {
         var tcs = new TaskCompletionSource();
         var previewWindow = new Window { Title = $"Print Preview — {docTitle}" };
@@ -110,22 +151,64 @@ public sealed class PrintService
         };
         titleStack.Children.Add(new TextBlock { Text = $"{totalPages} page{(totalPages == 1 ? "" : "s")} • {layoutLabel}", Style = (Style)Application.Current.Resources["CaptionLabelStyle"] });
 
+        var selectedCopyOption = PrintCopyOption.BothCopies;
+        string GetPrintButtonLabel(PrintCopyOption opt) => !allowCopyChoice
+            ? "Print..."
+            : opt switch
+            {
+                PrintCopyOption.CustomerCopyOnly => "Print Customer Copy",
+                PrintCopyOption.OfficeCopyOnly => "Print Office Copy",
+                _ => "Print Both Copies"
+            };
+
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
         var closeBtn = new Button
         {
             Content = "Close",
             Style = (Style)Application.Current.Resources["ApplePillButtonStyle"],
-            MinWidth = 96
+            MinWidth = 96,
+            TabIndex = 1
         };
+
+        var copySelector = new ComboBox
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            MinWidth = 175,
+            Height = 36,
+            CornerRadius = new CornerRadius(18),
+            SelectedIndex = 0,
+            TabIndex = 2,
+            Visibility = allowCopyChoice ? Visibility.Visible : Visibility.Collapsed
+        };
+        copySelector.Items.Add("Both Copies");
+        copySelector.Items.Add("Customer Copy Only");
+        copySelector.Items.Add("Office Copy Only");
+
         var printBtn = new Button
         {
-            Content = "Print...",
+            Content = GetPrintButtonLabel(selectedCopyOption),
             Style = (Style)Application.Current.Resources["ApplePrimaryPillButtonStyle"],
             MinHeight = 36,
             Padding = new Thickness(20, 7, 20, 7),
-            MinWidth = 120
+            MinWidth = 148,
+            TabIndex = 3
         };
+
+        copySelector.SelectionChanged += (_, _) =>
+        {
+            selectedCopyOption = copySelector.SelectedIndex switch
+            {
+                1 => PrintCopyOption.CustomerCopyOnly,
+                2 => PrintCopyOption.OfficeCopyOnly,
+                _ => PrintCopyOption.BothCopies
+            };
+            if (printBtn.IsEnabled)
+                printBtn.Content = GetPrintButtonLabel(selectedCopyOption);
+        };
+
         actions.Children.Add(closeBtn);
+        if (allowCopyChoice)
+            actions.Children.Add(copySelector);
         actions.Children.Add(printBtn);
 
         Grid.SetColumn(titleStack, 0);
@@ -218,13 +301,177 @@ public sealed class PrintService
         var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(0, 0, 52, 56),
             Content = repeater
         };
 
+        static Viewbox CreateChevronIcon(bool up)
+        {
+            var data = up ? "M 18,15 L 12,9 L 6,15" : "M 6,9 L 12,15 L 18,9";
+            var icon = (Viewbox)XamlReader.Load(
+                $"<Viewbox xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Width=\"18\" Height=\"18\">" +
+                $"<Canvas Width=\"24\" Height=\"24\">" +
+                $"<Path Data=\"{data}\" Stroke=\"{{ThemeResource SystemControlForegroundBaseHighBrush}}\" StrokeThickness=\"2.1\" StrokeStartLineCap=\"Round\" StrokeEndLineCap=\"Round\" StrokeLineJoin=\"Round\"/>" +
+                $"</Canvas></Viewbox>");
+            return icon;
+        }
+
+        var prevPageBtn = new Button
+        {
+            Content = CreateChevronIcon(up: true),
+            Style = (Style)Application.Current.Resources["ApplePillButtonStyle"],
+            Width = 38,
+            Height = 38,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(19),
+            IsEnabled = false,
+            TabIndex = 4
+        };
+        ToolTipService.SetToolTip(prevPageBtn, "Previous Page (Page Up)");
+
+        var nextPageBtn = new Button
+        {
+            Content = CreateChevronIcon(up: false),
+            Style = (Style)Application.Current.Resources["ApplePillButtonStyle"],
+            Width = 38,
+            Height = 38,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(19),
+            IsEnabled = totalPages > 1,
+            TabIndex = 5
+        };
+        ToolTipService.SetToolTip(nextPageBtn, "Next Page (Page Down)");
+
+        var navRail = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 22, 0),
+            Children = { prevPageBtn, nextPageBtn }
+        };
+
+        var pageStatusText = new TextBlock
+        {
+            FontSize = 13,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var pageCopyText = new TextBlock
+        {
+            Style = (Style)Application.Current.Resources["CaptionLabelStyle"],
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var pageIndicatorContent = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { pageStatusText, pageCopyText }
+        };
+        var pageIndicatorPill = new Border
+        {
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppToolbarAcrylicBrush"],
+            BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppSeparatorBrush"],
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(18),
+            Padding = new Thickness(16, 7, 16, 7),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 16),
+            IsHitTestVisible = false,
+            Child = pageIndicatorContent
+        };
+
+        var currentPageIndex = 0;
+        void UpdatePageIndicator(int pageIdx)
+        {
+            currentPageIndex = Math.Clamp(pageIdx, 0, Math.Max(0, totalPages - 1));
+            pageStatusText.Text = $"Page {currentPageIndex + 1} of {totalPages}";
+            var copyLabel = currentPageIndex < pageCopyLabels.Count ? pageCopyLabels[currentPageIndex] : string.Empty;
+            if (!string.IsNullOrWhiteSpace(copyLabel))
+            {
+                pageCopyText.Text = $"•  {copyLabel}";
+                pageCopyText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                pageCopyText.Text = string.Empty;
+                pageCopyText.Visibility = Visibility.Collapsed;
+            }
+            prevPageBtn.IsEnabled = currentPageIndex > 0;
+            nextPageBtn.IsEnabled = currentPageIndex < totalPages - 1;
+        }
+
+        void NavigateToPage(int targetIndex)
+        {
+            var clamped = Math.Clamp(targetIndex, 0, Math.Max(0, totalPages - 1));
+            var targetOffset = clamped == 0 ? 0.0 : 24.0 + clamped * (cardHeight + 18.0);
+            var maxScroll = scroll.ScrollableHeight;
+            if (maxScroll > 0 && targetOffset > maxScroll)
+                targetOffset = maxScroll;
+            UpdatePageIndicator(clamped);
+            scroll.ChangeView(null, targetOffset, null, disableAnimation: false);
+        }
+
+        UpdatePageIndicator(0);
+
+        prevPageBtn.Click += (_, _) => NavigateToPage(currentPageIndex - 1);
+        nextPageBtn.Click += (_, _) => NavigateToPage(currentPageIndex + 1);
+
+        scroll.ViewChanged += (_, _) =>
+        {
+            if (totalPages <= 1) return;
+            var stride = cardHeight + 18.0;
+            if (stride <= 0) return;
+
+            int detected;
+            if (scroll.ScrollableHeight > 0 && scroll.VerticalOffset >= scroll.ScrollableHeight - 4.0)
+                detected = totalPages - 1;
+            else
+            {
+                var anchorY = scroll.VerticalOffset + Math.Min(scroll.ViewportHeight * 0.35, cardHeight * 0.5) - 24.0;
+                detected = Math.Clamp((int)Math.Floor(Math.Max(0.0, anchorY) / stride), 0, totalPages - 1);
+            }
+
+            if (detected != currentPageIndex)
+                UpdatePageIndicator(detected);
+        };
+
+        root.PreviewKeyDown += (_, e) =>
+        {
+            var ctrlDown = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+            switch (e.Key)
+            {
+                case VirtualKey.PageDown:
+                    NavigateToPage(currentPageIndex + 1);
+                    e.Handled = true;
+                    break;
+                case VirtualKey.PageUp:
+                    NavigateToPage(currentPageIndex - 1);
+                    e.Handled = true;
+                    break;
+                case VirtualKey.Home when ctrlDown:
+                    NavigateToPage(0);
+                    e.Handled = true;
+                    break;
+                case VirtualKey.End when ctrlDown:
+                    NavigateToPage(totalPages - 1);
+                    e.Handled = true;
+                    break;
+            }
+        };
+
+        var previewHost = new Grid();
+        previewHost.Children.Add(scroll);
+        previewHost.Children.Add(navRail);
+        previewHost.Children.Add(pageIndicatorPill);
+
         Grid.SetRow(header, 0);
-        Grid.SetRow(scroll, 1);
+        Grid.SetRow(previewHost, 1);
         root.Children.Add(header);
-        root.Children.Add(scroll);
+        root.Children.Add(previewHost);
 
         previewWindow.Content = root;
         if (App.MainAppWindow.Content is FrameworkElement mainRoot)
@@ -236,11 +483,37 @@ public sealed class PrintService
         {
             if (!printBtn.IsEnabled) return;
             printBtn.IsEnabled = false;
-            printBtn.Content = "Printing...";
+            copySelector.IsEnabled = false;
+            printBtn.Content = "Preparing...";
+            string? singleCopyTempPath = null;
             try
             {
                 var hwnd = WindowNative.GetWindowHandle(previewWindow);
-                if (await PrintPdfWithClassicDialogAsync(hwnd, docTitle, pdfDoc, renderGate, (cur, tot) => printBtn.Content = $"Printing {cur}/{tot}..."))
+                PdfDocument docToPrint = pdfDoc;
+                IReadOnlyList<int> pageIndices;
+
+                if (!allowCopyChoice || selectedCopyOption == PrintCopyOption.BothCopies)
+                {
+                    pageIndices = Enumerable.Range(0, totalPages).ToList();
+                }
+                else if (buildSingleCopyDoc is not null)
+                {
+                    var built = await buildSingleCopyDoc(selectedCopyOption);
+                    docToPrint = built.Doc;
+                    singleCopyTempPath = built.TempPath;
+                    pageIndices = Enumerable.Range(0, (int)docToPrint.PageCount).ToList();
+                }
+                else
+                {
+                    var targetLabel = selectedCopyOption == PrintCopyOption.CustomerCopyOnly ? "Customer Copy" : "Office Copy";
+                    pageIndices = Enumerable.Range(0, totalPages)
+                        .Where(i => i < pageCopyLabels.Count && string.Equals(pageCopyLabels[i], targetLabel, StringComparison.Ordinal))
+                        .ToList();
+                    if (pageIndices.Count == 0)
+                        throw new InvalidOperationException($"No pages matched {targetLabel}.");
+                }
+
+                if (await PrintPdfWithClassicDialogAsync(hwnd, docTitle, docToPrint, pageIndices, renderGate, (cur, tot) => printBtn.Content = $"Printing {cur}/{tot}..."))
                     previewWindow.Close();
             }
             catch (Exception ex)
@@ -250,7 +523,10 @@ public sealed class PrintService
             }
             finally
             {
-                printBtn.Content = "Print...";
+                if (singleCopyTempPath is not null)
+                    try { if (File.Exists(singleCopyTempPath)) File.Delete(singleCopyTempPath); } catch { }
+                printBtn.Content = GetPrintButtonLabel(selectedCopyOption);
+                copySelector.IsEnabled = true;
                 printBtn.IsEnabled = true;
             }
         };
@@ -272,6 +548,7 @@ public sealed class PrintService
         IntPtr hwnd,
         string documentName,
         PdfDocument pdfDoc,
+        IReadOnlyList<int> pageIndicesToPrint,
         SemaphoreSlim renderGate,
         Action<int, int>? onPageProgress)
     {
@@ -282,7 +559,10 @@ public sealed class PrintService
         const int HORZRES = 8;
         const int VERTRES = 10;
 
-        var totalCount = (int)pdfDoc.PageCount;
+        var totalCount = pageIndicesToPrint.Count;
+        if (totalCount == 0)
+            throw new InvalidOperationException("No printable pages selected.");
+
         var pd = new PRINTDLGW
         {
             lStructSize = Marshal.SizeOf<PRINTDLGW>(),
@@ -326,9 +606,10 @@ public sealed class PrintService
                 var printableH = GetDeviceCaps(pd.hDC, VERTRES);
                 var pagesToPrint = endPage - startPage + 1;
 
-                for (var idx = startPage - 1; idx < endPage; idx++)
+                for (var pos = startPage - 1; pos < endPage; pos++)
                 {
-                    onPageProgress?.Invoke(idx - (startPage - 1) + 1, pagesToPrint);
+                    var idx = pageIndicesToPrint[pos];
+                    onPageProgress?.Invoke(pos - (startPage - 1) + 1, pagesToPrint);
 
                     Bitmap? pageBmp = null;
                     await renderGate.WaitAsync();

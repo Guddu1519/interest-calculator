@@ -3,6 +3,13 @@ using PdfSharp.Pdf;
 
 namespace InterestCalculatorNative;
 
+public enum PrintCopyOption
+{
+    BothCopies,
+    CustomerCopyOnly,
+    OfficeCopyOnly
+}
+
 public static partial class PdfRenderer
 {
     private const double A4Width = 595.28;
@@ -169,11 +176,17 @@ public static partial class PdfRenderer
         bool partyOnly,
         DocumentKind documentKind = DocumentKind.InterestDebitNote,
         PrintLayoutMode layout = PrintLayoutMode.A4Portrait,
-        decimal unpaidPreviousNotes = 0m)
+        decimal unpaidPreviousNotes = 0m,
+        IList<string>? pageCopyLabels = null,
+        PrintCopyOption copyOption = PrintCopyOption.BothCopies)
     {
-        var copies = documentKind == DocumentKind.CalculationStatement || partyOnly
-            ? new[] { documentKind == DocumentKind.CalculationStatement ? "CALCULATION STATEMENT" : "CUSTOMER COPY" }
-            : new[] { "CUSTOMER COPY", "OFFICE COPY" };
+        var copies = documentKind == DocumentKind.CalculationStatement
+            ? new[] { "CALCULATION STATEMENT" }
+            : (partyOnly || copyOption == PrintCopyOption.CustomerCopyOnly)
+                ? new[] { "CUSTOMER COPY" }
+                : copyOption == PrintCopyOption.OfficeCopyOnly
+                    ? new[] { "OFFICE COPY" }
+                    : new[] { "CUSTOMER COPY", "OFFICE COPY" };
 
         if (layout != PrintLayoutMode.DualA5OnA4Portrait)
         {
@@ -182,7 +195,13 @@ public static partial class PdfRenderer
                 ? $"Interest Calculation Statement - {F(note.Fields, "buyer")}"
                 : $"Interest Debit Note {F(note.Fields, "noteNo")} - {F(note.Fields, "buyer")}";
             foreach (var copy in copies)
+            {
+                var before = pdf.PageCount;
                 RenderDocumentIntoPdf(pdf, note, result, company, copy, documentKind, layout, unpaidPreviousNotes);
+                var label = FormatCopyLabel(copy);
+                for (var p = before; p < pdf.PageCount; p++)
+                    pageCopyLabels?.Add(label);
+            }
             pdf.Save(path);
             return;
         }
@@ -198,7 +217,10 @@ public static partial class PdfRenderer
                     RenderDocumentIntoPdf(srcPdf, note, result, company, copies[0], documentKind, PrintLayoutMode.A5Landscape, unpaidPreviousNotes);
                     srcPdf.Save(tempPath);
                 }
-                ComposeDualA5OnA4(tempPath, path);
+                var sheets = ComposeDualA5OnA4(tempPath, path);
+                var label = FormatCopyLabel(copies[0]);
+                for (var p = 0; p < sheets; p++)
+                    pageCopyLabels?.Add(label);
             }
             finally
             {
@@ -221,7 +243,9 @@ public static partial class PdfRenderer
                 RenderDocumentIntoPdf(oPdf, note, result, company, copies[1], documentKind, PrintLayoutMode.A5Landscape, unpaidPreviousNotes);
                 oPdf.Save(offPath);
             }
-            ComposeDualA5OnA4Paired(custPath, offPath, path);
+            var sheets = ComposeDualA5OnA4Paired(custPath, offPath, path);
+            for (var p = 0; p < sheets; p++)
+                pageCopyLabels?.Add("Customer & Office Copy");
         }
         finally
         {
@@ -234,18 +258,56 @@ public static partial class PdfRenderer
         string path,
         List<(NoteSnapshot Note, CalculationResult Result)> items,
         CompanyData company,
-        PrintLayoutMode layout = PrintLayoutMode.A4Portrait)
+        PrintLayoutMode layout = PrintLayoutMode.A4Portrait,
+        IList<string>? pageCopyLabels = null,
+        PrintCopyOption copyOption = PrintCopyOption.BothCopies)
     {
+        var copies = copyOption switch
+        {
+            PrintCopyOption.CustomerCopyOnly => new[] { "CUSTOMER COPY" },
+            PrintCopyOption.OfficeCopyOnly => new[] { "OFFICE COPY" },
+            _ => new[] { "CUSTOMER COPY", "OFFICE COPY" }
+        };
+
         if (layout != PrintLayoutMode.DualA5OnA4Portrait)
         {
             using var pdf = new PdfDocument();
             pdf.Info.Title = $"Interest Debit Notes ({items.Count})";
             foreach (var (note, result) in items)
             {
-                foreach (var copy in new[] { "CUSTOMER COPY", "OFFICE COPY" })
+                foreach (var copy in copies)
+                {
+                    var before = pdf.PageCount;
                     RenderDocumentIntoPdf(pdf, note, result, company, copy, DocumentKind.InterestDebitNote, layout, 0m);
+                    var label = FormatCopyLabel(copy);
+                    for (var p = before; p < pdf.PageCount; p++)
+                        pageCopyLabels?.Add(label);
+                }
             }
             pdf.Save(path);
+            return;
+        }
+
+        if (copies.Length == 1)
+        {
+            var singlePath = Path.Combine(Path.GetTempPath(), $"pdn_batch_single_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                using (var singlePdf = new PdfDocument())
+                {
+                    foreach (var (note, result) in items)
+                        RenderDocumentIntoPdf(singlePdf, note, result, company, copies[0], DocumentKind.InterestDebitNote, PrintLayoutMode.A5Landscape, 0m);
+                    singlePdf.Save(singlePath);
+                }
+                var sheets = ComposeDualA5OnA4(singlePath, path);
+                var label = FormatCopyLabel(copies[0]);
+                for (var p = 0; p < sheets; p++)
+                    pageCopyLabels?.Add(label);
+            }
+            finally
+            {
+                try { if (File.Exists(singlePath)) File.Delete(singlePath); } catch { }
+            }
             return;
         }
 
@@ -264,7 +326,9 @@ public static partial class PdfRenderer
                 cPdf.Save(custPath);
                 oPdf.Save(offPath);
             }
-            ComposeDualA5OnA4Paired(custPath, offPath, path);
+            var sheets = ComposeDualA5OnA4Paired(custPath, offPath, path);
+            for (var p = 0; p < sheets; p++)
+                pageCopyLabels?.Add("Customer & Office Copy");
         }
         finally
         {
@@ -273,7 +337,14 @@ public static partial class PdfRenderer
         }
     }
 
-    private static void ComposeDualA5OnA4(string a5PdfPath, string outputPath)
+    private static string FormatCopyLabel(string copy) => copy switch
+    {
+        "CUSTOMER COPY" => "Customer Copy",
+        "OFFICE COPY" => "Office Copy",
+        _ => "Calculation Statement"
+    };
+
+    private static int ComposeDualA5OnA4(string a5PdfPath, string outputPath)
     {
         using var form = XPdfForm.FromFile(a5PdfPath);
         using var outPdf = new PdfDocument();
@@ -295,10 +366,12 @@ public static partial class PdfRenderer
                 g.DrawImage(form, 0, halfH + 2, A4Width, halfH - 2);
             }
         }
+        var pageCount = outPdf.PageCount;
         outPdf.Save(outputPath);
+        return pageCount;
     }
 
-    private static void ComposeDualA5OnA4Paired(string customerA5Path, string officeA5Path, string outputPath)
+    private static int ComposeDualA5OnA4Paired(string customerA5Path, string officeA5Path, string outputPath)
     {
         using var custForm = XPdfForm.FromFile(customerA5Path);
         using var offForm = XPdfForm.FromFile(officeA5Path);
@@ -324,7 +397,9 @@ public static partial class PdfRenderer
                 g.DrawImage(offForm, 0, halfH + 2, A4Width, halfH - 2);
             }
         }
+        var pageCount = outPdf.PageCount;
         outPdf.Save(outputPath);
+        return pageCount;
     }
 
     public static void CreatePartyStatement(string path, string buyerName, List<NoteRecord> notes, CompanyData company)

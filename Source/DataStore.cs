@@ -281,19 +281,16 @@ public sealed class DataStore
             var maxFy = profile.Register.Notes
                 .Where(n => string.Equals(n.FinancialYear, financialYear, StringComparison.OrdinalIgnoreCase))
                 .Select(n => n.Id)
-                .Concat(profile.Register.Deleted
-                    .Where(d => string.Equals(d.FinancialYear, financialYear, StringComparison.OrdinalIgnoreCase))
-                    .Select(d => d.Id))
                 .DefaultIfEmpty(0)
                 .Max();
             return maxFy + 1;
         }
 
-        var maxExisting = profile.Register.Notes.Select(note => note.Id)
-            .Concat(profile.Register.Deleted.Select(deleted => deleted.Id))
+        var maxExisting = profile.Register.Notes
+            .Select(note => note.Id)
             .DefaultIfEmpty(0)
             .Max();
-        return Math.Max(profile.Register.Next, maxExisting + 1);
+        return maxExisting + 1;
     }
 
     public static (int Id, string FinancialYear, string FormattedNumber) PreviewNextNumberFor(CompanyProfile profile, string? existingFy, NoteSnapshot snapshot)
@@ -404,7 +401,7 @@ public sealed class DataStore
             Data.Register.Notes.RemoveAll(n => n.Id == existingId.Value);
         Data.Register.Notes.Add(note);
         if (!Data.Company.UseFinancialYearReset)
-            Data.Register.Next = Math.Max(Data.Register.Next, id + 1);
+            Data.Register.Next = NextAvailableNumber();
         Save();
         return note;
     }
@@ -431,6 +428,22 @@ public sealed class DataStore
         RecalculateNoteReceipts(note);
         note.AuditTrail ??= [];
         note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Interest receipt recorded: {Format.Money(amount)} on {Format.PdfDate(date)} ({mode} {reference})".Trim());
+        Save();
+    }
+
+    public void DeleteInterestPayment(int id, string receiptId)
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        if (note.IsCancelled)
+            throw new InvalidOperationException("Cannot modify payments on a cancelled debit note.");
+        var receipt = note.InterestPayments?.FirstOrDefault(r => r.Id == receiptId && !r.IsReversed)
+            ?? throw new InvalidOperationException("Interest payment transaction not found.");
+
+        note.InterestPayments!.Remove(receipt);
+        RecalculateNoteReceipts(note);
+        note.AuditTrail ??= [];
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Interest receipt deleted: {Format.Money(receipt.Amount)} on {receipt.Date}");
         Save();
     }
 
@@ -523,14 +536,23 @@ public sealed class DataStore
     {
         var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)
             ?? throw new InvalidOperationException("Debit note not found.");
-        note.IsSettled = isSettled;
-        note.SettledDate = isSettled ? Format.Date(DateOnly.FromDateTime(DateTime.Now)) : "";
-        if (isSettled && note.AmountReceived < note.EffectiveDebitNoteValue)
-            note.AmountReceived = note.EffectiveDebitNoteValue;
-        else if (!isSettled && (note.InterestPayments is null || note.InterestPayments.All(p => p.IsReversed)))
-            note.AmountReceived = 0m;
+        if (note.IsCancelled)
+            throw new InvalidOperationException("Cannot change payment status of a cancelled debit note.");
+
+        if (isSettled)
+        {
+            note.IsSettled = true;
+            note.SettledDate = Format.Date(DateOnly.FromDateTime(DateTime.Now));
+            if (note.AmountReceived < note.EffectiveDebitNoteValue)
+                note.AmountReceived = note.EffectiveDebitNoteValue;
+        }
+        else
+        {
+            RecalculateNoteReceipts(note);
+        }
+
         note.AuditTrail ??= [];
-        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Marked {(isSettled ? "Paid/Settled" : "Unpaid")}");
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Marked {note.EffectiveStatus}");
         Save();
     }
 
@@ -539,7 +561,32 @@ public sealed class DataStore
         var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)
             ?? throw new InvalidOperationException("PDN not found.");
         Data.Register.Notes.Remove(note);
-        Data.Register.Deleted.Add(new DeletedNoteRecord { Id = note.Id, Data = note.Data, Total = note.Total });
+        Data.Register.Deleted.Add(new DeletedNoteRecord
+        {
+            Id = note.Id,
+            SchemaVersion = note.SchemaVersion,
+            Data = note.Data,
+            Total = note.Total,
+            DebitNoteValue = note.DebitNoteValue,
+            PrincipalOutstanding = note.PrincipalOutstanding,
+            AccruedInterest = note.AccruedInterest,
+            PreviouslyChargedAdjustment = note.PreviouslyChargedAdjustment,
+            NetTaxableInterest = note.NetTaxableInterest,
+            TaxAmount = note.TaxAmount,
+            RoundOffAdjustment = note.RoundOffAdjustment,
+            CombinedOutstanding = note.CombinedOutstanding,
+            IsSettled = note.IsSettled,
+            SettledDate = note.SettledDate,
+            FinancialYear = note.FinancialYear,
+            DocumentStatus = note.DocumentStatus,
+            AmountReceived = note.AmountReceived,
+            CalculationPeriod = note.CalculationPeriod,
+            CancellationReason = note.CancellationReason,
+            InterestPayments = note.InterestPayments ?? [],
+            AuditTrail = note.AuditTrail ?? []
+        });
+        if (!Data.Company.UseFinancialYearReset)
+            Data.Register.Next = NextAvailableNumber();
         Save();
     }
 
@@ -547,11 +594,39 @@ public sealed class DataStore
     {
         var note = Data.Register.Deleted.FirstOrDefault(n => n.TrashId == trashId)
             ?? throw new InvalidOperationException("Deleted PDN not found.");
-        var id = Data.Register.Notes.Any(n => n.Id == note.Id) ? NextAvailableNumber() : note.Id;
-        var restored = new NoteRecord { Id = id, Data = note.Data, Total = note.Total };
+        var fy = note.FinancialYear;
+        var idExists = Data.Register.Notes.Any(n =>
+            n.Id == note.Id &&
+            (!Data.Company.UseFinancialYearReset || string.Equals(n.FinancialYear, fy, StringComparison.OrdinalIgnoreCase)));
+        var id = idExists ? NextAvailableNumber(fy) : note.Id;
+        var restored = new NoteRecord
+        {
+            Id = id,
+            SchemaVersion = note.SchemaVersion,
+            Data = note.Data,
+            Total = note.Total,
+            DebitNoteValue = note.DebitNoteValue,
+            PrincipalOutstanding = note.PrincipalOutstanding,
+            AccruedInterest = note.AccruedInterest,
+            PreviouslyChargedAdjustment = note.PreviouslyChargedAdjustment,
+            NetTaxableInterest = note.NetTaxableInterest,
+            TaxAmount = note.TaxAmount,
+            RoundOffAdjustment = note.RoundOffAdjustment,
+            CombinedOutstanding = note.CombinedOutstanding,
+            IsSettled = note.IsSettled,
+            SettledDate = note.SettledDate,
+            FinancialYear = fy,
+            DocumentStatus = note.DocumentStatus,
+            AmountReceived = note.AmountReceived,
+            CalculationPeriod = note.CalculationPeriod,
+            CancellationReason = note.CancellationReason,
+            InterestPayments = note.InterestPayments ?? [],
+            AuditTrail = note.AuditTrail ?? []
+        };
         Data.Register.Deleted.Remove(note);
         Data.Register.Notes.Add(restored);
-        Data.Register.Next = Math.Max(Data.Register.Next, id + 1);
+        if (!Data.Company.UseFinancialYearReset)
+            Data.Register.Next = NextAvailableNumber();
         Save();
         return restored;
     }

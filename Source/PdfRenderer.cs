@@ -478,57 +478,166 @@ public static partial class PdfRenderer
         using var pdf = new PdfDocument();
         pdf.Info.Title = "Interest Debit Note Register";
         var ctx = CreateContext(pdf, company, "INTEREST DEBIT NOTE REGISTER", "OFFICE RECORD", PrintLayoutMode.A4Portrait);
-        ctx.NewPage(drawHeader: true);
+        ctx.NewPage(drawHeader: false);
 
         var t = ctx.T;
-        ctx.G.DrawString($"Filter: {filterLabel}   |   Generated: {Format.PdfDate(DateOnly.FromDateTime(DateTime.Now))}", t.Body, Muted, ctx.Left, ctx.Y + 11);
-        ctx.Y += 22;
 
+        // Isolated Register-only letterhead: company identity stacked cleanly ABOVE separate report title (zero overlap!)
+        if (!company.LetterheadMode)
+        {
+            var g = ctx.G;
+            var nameFont = SafeFont("IBM Plex Sans", 15.5, XFontStyleEx.Bold);
+            var subFont = SafeFont("IBM Plex Sans", 8.6, XFontStyleEx.Regular);
+            var badgeFont = SafeFont("IBM Plex Sans", 7.8, XFontStyleEx.Bold);
+
+            byte[]? logoBytes = null;
+            double logoW = 0, logoH = 0;
+            if (!string.IsNullOrWhiteSpace(company.Logo))
+            {
+                try
+                {
+                    var comma = company.Logo.IndexOf(',');
+                    logoBytes = Convert.FromBase64String(company.Logo[(comma + 1)..]);
+                    using var ms = new MemoryStream(logoBytes);
+                    using var img = XImage.FromStream(ms);
+                    if (img.PixelWidth > 0 && img.PixelHeight > 0)
+                    {
+                        var scale = Math.Min(42.0 / img.PixelHeight, 68.0 / img.PixelWidth);
+                        logoW = img.PixelWidth * scale;
+                        logoH = img.PixelHeight * scale;
+                    }
+                }
+                catch { logoBytes = null; logoW = 0; logoH = 0; }
+            }
+
+            var textX = ctx.Left + (logoBytes is not null && logoW > 0 ? logoW + 10.0 : 0.0);
+            var badgeW = 78.0;
+            var textW = Math.Max(120.0, ctx.Right - textX - badgeW - 10.0);
+
+            var startY = ctx.Y;
+            if (logoBytes is not null && logoW > 0)
+            {
+                using var ms = new MemoryStream(logoBytes);
+                using var img = XImage.FromStream(ms);
+                g.DrawImage(img, ctx.Left, startY, logoW, logoH);
+            }
+
+            var infoY = startY;
+            var compName = string.IsNullOrWhiteSpace(company.Name) ? "COMPANY NAME" : company.Name.Trim().ToUpperInvariant();
+            infoY = DrawWrapped(g, compName, textX, infoY, textW, nameFont, 17.5, Ink);
+
+            if (!string.IsNullOrWhiteSpace(company.Address))
+                infoY = DrawWrapped(g, company.Address.Trim(), textX, infoY + 1, textW, subFont, 11.0, Muted);
+
+            if (!string.IsNullOrWhiteSpace(company.Gst))
+                infoY = DrawWrapped(g, $"GSTIN: {company.Gst.Trim().ToUpperInvariant()}", textX, infoY + 1, textW, subFont, 11.0, Muted);
+
+            var contactParts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(company.Mobile)) contactParts.Add($"Ph: {company.Mobile.Trim()}");
+            if (!string.IsNullOrWhiteSpace(company.Email)) contactParts.Add($"Email: {company.Email.Trim()}");
+            if (contactParts.Count > 0)
+                infoY = DrawWrapped(g, string.Join("   |   ", contactParts), textX, infoY + 1, textW, subFont, 11.0, Muted);
+
+            // Compact right-aligned OFFICE RECORD pill
+            var badgeRect = new XRect(ctx.Right - badgeW, startY + 2, badgeW, 16);
+            g.DrawRectangle(LightRule, TableHeadBg, badgeRect);
+            g.DrawString("OFFICE RECORD", badgeFont, Ink, badgeRect, XStringFormats.Center);
+
+            ctx.Y = Math.Max(infoY, startY + logoH) + 8;
+            g.DrawLine(new XPen(XColor.FromArgb(16, 43, 75), 1.2), ctx.Left, ctx.Y, ctx.Right, ctx.Y);
+            ctx.Y += 10;
+        }
+
+        // Report title on its own separate dedicated line
+        var titleFontReg = SafeFont("IBM Plex Sans", 12.0, XFontStyleEx.Bold);
+        var metaFontReg = SafeFont("IBM Plex Sans", 8.5, XFontStyleEx.Regular);
+        ctx.G.DrawString("INTEREST DEBIT NOTE REGISTER", titleFontReg, Ink, ctx.Left, ctx.Y + 10);
+        var genStr = $"Filter: {filterLabel}   |   Generated: {Format.PdfDate(DateOnly.FromDateTime(DateTime.Now))}";
+        ctx.G.DrawString(genStr, metaFontReg, Muted, new XRect(ctx.Left, ctx.Y + 1, ctx.Width, 12), XStringFormats.TopRight);
+        ctx.Y += 20;
+
+        // Column widths scaled proportionally to ctx.Width (539.28 pt on A4 Portrait)
         var s = ctx.Width / 539.28;
+        double cDnX = ctx.Left, cDnW = 58 * s;
+        double cIssueX = cDnX + cDnW, cIssueW = 60 * s;
+        double cCalcX = cIssueX + cIssueW, cCalcW = 62 * s;
+        double cCustX = cCalcX + cCalcW, cCustW = 148 * s;
+        double cStatX = cCustX + cCustW, cStatW = 61 * s;
+        double cValX = cStatX + cStatW, cValW = 75 * s;
+        double cBalX = cValX + cValW, cBalW = ctx.Right - cBalX;
+
+        var headFont = SafeFont("IBM Plex Sans", 7.8, XFontStyleEx.Bold);
+        var rowFont = SafeFont("IBM Plex Sans", 8.0, XFontStyleEx.Regular);
+        var rowBoldFont = SafeFont("IBM Plex Sans", 8.0, XFontStyleEx.Bold);
+        var headH = 22.0;
+
         void DrawRegHeader()
         {
-            ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, t.TableHeadH);
+            ctx.G.DrawRectangle(TableHeadBg, ctx.Left, ctx.Y, ctx.Width, headH);
             ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
-            ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y + t.TableHeadH, ctx.Right, ctx.Y + t.TableHeadH);
-            ctx.G.DrawString("DN No.", t.TableHead, Ink, ctx.Left + 5, ctx.Y + 14);
-            ctx.G.DrawString("Date", t.TableHead, Ink, ctx.Left + 92 * s, ctx.Y + 14);
-            ctx.G.DrawString("Customer Name", t.TableHead, Ink, ctx.Left + 158 * s, ctx.Y + 14);
-            ctx.G.DrawString("Invoice(s)", t.TableHead, Ink, ctx.Left + 294 * s, ctx.Y + 14);
-            ctx.G.DrawString("Status", t.TableHead, Ink, ctx.Left + 356 * s, ctx.Y + 14);
-            ctx.G.DrawString("DN Value (₹)", t.TableHead, Ink, new XRect(ctx.Left + 408 * s, ctx.Y + 5, 62 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString("Balance (₹)", t.TableHead, Ink, new XRect(ctx.Left + 474 * s, ctx.Y + 5, ctx.Width - 479 * s, 14), XStringFormats.TopRight);
-            ctx.Y += t.TableHeadH + 1;
+            ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y + headH, ctx.Right, ctx.Y + headH);
+            ctx.G.DrawString("DN No.", headFont, Ink, new XRect(cDnX + 4, ctx.Y, cDnW - 6, headH), XStringFormats.CenterLeft);
+            ctx.G.DrawString("Issue Date", headFont, Ink, new XRect(cIssueX + 2, ctx.Y, cIssueW - 4, headH), XStringFormats.CenterLeft);
+            ctx.G.DrawString("Calc. Through", headFont, Ink, new XRect(cCalcX + 2, ctx.Y, cCalcW - 4, headH), XStringFormats.CenterLeft);
+            ctx.G.DrawString("Customer Name", headFont, Ink, new XRect(cCustX + 3, ctx.Y, cCustW - 6, headH), XStringFormats.CenterLeft);
+            ctx.G.DrawString("Status", headFont, Ink, new XRect(cStatX + 2, ctx.Y, cStatW - 4, headH), XStringFormats.Center);
+            ctx.G.DrawString("DN Value (₹)", headFont, Ink, new XRect(cValX, ctx.Y, cValW - 4, headH), XStringFormats.CenterRight);
+            ctx.G.DrawString("Balance (₹)", headFont, Ink, new XRect(cBalX, ctx.Y, cBalW - 4, headH), XStringFormats.CenterRight);
+            ctx.Y += headH;
         }
 
         DrawRegHeader();
 
+        var altRowBg = new XSolidBrush(XColor.FromArgb(248, 250, 252));
         decimal sumTotal = 0m, sumPending = 0m;
+        var rowIdx = 0;
+
         foreach (var n in notes.OrderBy(n => n.Id))
         {
-            ctx.EnsureSpace(t.TableRowH + 4, DrawRegHeader);
-            var invRef = n.Data.Fields.GetValueOrDefault("mode") == "multi"
-                ? $"{n.Data.Bills.Count} bills"
-                : n.Data.Fields.GetValueOrDefault("invoice", "");
+            var custLines = WrapTextLines(ctx.G, n.Buyer ?? "", cCustW - 6, rowFont);
+            if (custLines.Count == 0) custLines = [""];
+            var lineH = 10.6;
+            var rowH = Math.Max(19.0, custLines.Count * lineH + 7.0);
+
+            // Prevent individual rows from splitting across pages; repeat header on new page
+            ctx.EnsureSpace(rowH + 2, DrawRegHeader);
+
+            if (rowIdx % 2 == 1)
+                ctx.G.DrawRectangle(altRowBg, ctx.Left, ctx.Y, ctx.Width, rowH);
+
             var status = n.EffectiveStatus;
             var dnValue = n.EffectiveDebitNoteValue;
             var bal = n.OutstandingInterestBalance;
             if (!n.IsCancelled) { sumTotal += dnValue; sumPending += bal; }
 
-            ctx.G.DrawString(Truncate(n.Number, 14), t.Table, Ink, ctx.Left + 5, ctx.Y + 14);
-            ctx.G.DrawString(ToPdfDateStr(n.Date), t.Table, Ink, ctx.Left + 92 * s, ctx.Y + 14);
-            ctx.G.DrawString(Truncate(n.Buyer, 19), t.Table, Ink, ctx.Left + 158 * s, ctx.Y + 14);
-            ctx.G.DrawString(Truncate(invRef, 9), t.Table, Ink, ctx.Left + 294 * s, ctx.Y + 14);
-            ctx.G.DrawString(status, t.Table, Ink, ctx.Left + 356 * s, ctx.Y + 14);
-            ctx.G.DrawString(FormatMoneyPlain(dnValue), t.Table, Ink, new XRect(ctx.Left + 408 * s, ctx.Y + 4, 62 * s, 14), XStringFormats.TopRight);
-            ctx.G.DrawString(FormatMoneyPlain(bal), t.TableBold, Ink, new XRect(ctx.Left + 474 * s, ctx.Y + 4, ctx.Width - 479 * s, 14), XStringFormats.TopRight);
-            ctx.Y += t.TableRowH;
+            var cellY = ctx.Y;
+            ctx.G.DrawString(n.Number, rowBoldFont, Ink, new XRect(cDnX + 4, cellY, cDnW - 6, rowH), XStringFormats.CenterLeft);
+            ctx.G.DrawString(ToPdfDateStr(n.Date), rowFont, Ink, new XRect(cIssueX + 2, cellY, cIssueW - 4, rowH), XStringFormats.CenterLeft);
+            ctx.G.DrawString(ToPdfDateStr(n.EffectiveCalculatedThrough), rowFont, Muted, new XRect(cCalcX + 2, cellY, cCalcW - 4, rowH), XStringFormats.CenterLeft);
+
+            // Multiline wrapped customer name — ZERO truncation / ellipses!
+            var custBlockH = custLines.Count * lineH;
+            var custStartY = cellY + (rowH - custBlockH) / 2.0;
+            for (var li = 0; li < custLines.Count; li++)
+                ctx.G.DrawString(custLines[li], rowFont, Ink, new XRect(cCustX + 3, custStartY + li * lineH, cCustW - 6, lineH), XStringFormats.TopLeft);
+
+            ctx.G.DrawString(status, rowFont, Ink, new XRect(cStatX + 2, cellY, cStatW - 4, rowH), XStringFormats.Center);
+            ctx.G.DrawString(FormatMoneyPlain(dnValue), rowFont, Ink, new XRect(cValX, cellY, cValW - 4, rowH), XStringFormats.CenterRight);
+            ctx.G.DrawString(FormatMoneyPlain(bal), rowBoldFont, Ink, new XRect(cBalX, cellY, cBalW - 4, rowH), XStringFormats.CenterRight);
+
+            ctx.Y += rowH;
             ctx.G.DrawLine(LightRule, ctx.Left, ctx.Y, ctx.Right, ctx.Y);
+            rowIdx++;
         }
 
-        ctx.EnsureSpace(45);
-        ctx.Y += 10;
-        ctx.G.DrawRectangle(LightRule, SubtleBg, ctx.Left, ctx.Y, ctx.Width, 30);
-        ctx.G.DrawString($"Active Notes: {notes.Count(n => !n.IsCancelled)}   |   Total Debit Note Value: {Format.Money(sumTotal)}   |   Pending Balance: {Format.Money(sumPending)}", t.BodyBold, Ink, ctx.Left + 10, ctx.Y + 19);
+        // Totals summary row
+        ctx.EnsureSpace(42, DrawRegHeader);
+        ctx.Y += 8;
+        var sumRect = new XRect(ctx.Left, ctx.Y, ctx.Width, 28);
+        ctx.G.DrawRectangle(LightRule, SubtleBg, sumRect);
+        ctx.G.DrawString($"Active Notes: {notes.Count(n => !n.IsCancelled)}   |   Cancelled: {notes.Count(n => n.IsCancelled)}", rowBoldFont, Ink, new XRect(ctx.Left + 8, ctx.Y, cCustX + cCustW - ctx.Left, 28), XStringFormats.CenterLeft);
+        ctx.G.DrawString(FormatMoneyPlain(sumTotal), rowBoldFont, Ink, new XRect(cValX, ctx.Y, cValW - 4, 28), XStringFormats.CenterRight);
+        ctx.G.DrawString(FormatMoneyPlain(sumPending), rowBoldFont, Ink, new XRect(cBalX, ctx.Y, cBalW - 4, 28), XStringFormats.CenterRight);
 
         StampFooters(ctx, DocumentKind.InterestRegister);
         ctx.G.Dispose();

@@ -199,6 +199,23 @@ public sealed class InterestPaymentReceipt
     public string RecordedAt { get; set; } = DateTimeOffset.UtcNow.ToString("O");
 }
 
+public sealed class NoteRevisionRecord
+{
+    public int RevisionNumber { get; set; }
+    public string Label { get; set; } = "Original";
+    public string SavedAt { get; set; } = DateTimeOffset.UtcNow.ToString("O");
+    public string PreviousCalculatedThrough { get; set; } = "";
+    public string UpdatedCalculatedThrough { get; set; } = "";
+    public decimal PreviousDebitNoteValue { get; set; }
+    public decimal UpdatedDebitNoteValue { get; set; }
+    public decimal AdditionalInterest { get; set; }
+    public decimal AdditionalGst { get; set; }
+    public decimal RoundOffAdjustment { get; set; }
+    public decimal InterestReceivedAtRevision { get; set; }
+    public decimal OutstandingAtRevision { get; set; }
+    public NoteSnapshot Snapshot { get; set; } = new();
+}
+
 public class NoteRecord
 {
     public int Id { get; set; }
@@ -221,9 +238,31 @@ public class NoteRecord
     public decimal DebitNoteValue { get; set; }
     public decimal CombinedOutstanding { get; set; }
     public string CalculationPeriod { get; set; } = "";
+    public string CalculatedThroughDate { get; set; } = "";
     public string CancellationReason { get; set; } = "";
     public List<InterestPaymentReceipt> InterestPayments { get; set; } = [];
     public List<string> AuditTrail { get; set; } = [];
+    public List<NoteRevisionRecord> Revisions { get; set; } = [];
+    [JsonIgnore] public string EffectiveCalculatedThrough
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(CalculatedThroughDate)) return CalculatedThroughDate.Trim();
+            if (Data?.Fields is not null && Data.Fields.TryGetValue("asOf", out var asOf) && !string.IsNullOrWhiteSpace(asOf))
+                return asOf.Trim();
+            if (!string.IsNullOrWhiteSpace(CalculationPeriod))
+            {
+                var idx = CalculationPeriod.LastIndexOf(" to ", StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0)
+                {
+                    var tail = CalculationPeriod[(idx + 4)..].Trim();
+                    if (Format.TryParseDate(tail, out var pd)) return Format.Date(pd);
+                    return tail;
+                }
+            }
+            return Date;
+        }
+    }
     [JsonIgnore] public string Number =>
         Data.Fields.TryGetValue("noteNo", out var custom) && !string.IsNullOrWhiteSpace(custom)
             ? custom.Trim()

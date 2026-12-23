@@ -150,7 +150,7 @@
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Disabled"
                       Background="{ThemeResource AppCellBackgroundBrush}">
-            <Grid MinWidth="980">
+            <Grid MinWidth="1020">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -161,24 +161,26 @@
                         Background="{ThemeResource AppTableHeaderBrush}"
                         BorderBrush="{ThemeResource AppSeparatorBrush}"
                         BorderThickness="0,1,0,1"
-                        Padding="18,8">
-                    <Grid ColumnSpacing="12">
+                        Padding="14,8">
+                    <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="36"/>
-                            <ColumnDefinition Width="88"/>
-                            <ColumnDefinition Width="96"/>
-                            <ColumnDefinition Width="*" MinWidth="180"/>
-                            <ColumnDefinition Width="124"/>
+                            <ColumnDefinition Width="32"/>
+                            <ColumnDefinition Width="74"/>
+                            <ColumnDefinition Width="86"/>
+                            <ColumnDefinition Width="*" MinWidth="130"/>
                             <ColumnDefinition Width="114"/>
-                            <ColumnDefinition Width="336"/>
+                            <ColumnDefinition Width="108"/>
+                            <ColumnDefinition Width="104"/>
+                            <ColumnDefinition Width="296"/>
                         </Grid.ColumnDefinitions>
                         <CheckBox x:Name="SelectAllCheckBox" Grid.Column="0" MinWidth="0" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center" Checked="SelectAll_Changed" Unchecked="SelectAll_Changed"/>
-                        <TextBlock Grid.Column="1" Text="VOUCHER #" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="DATE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="3" Text="CUSTOMER" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="4" Text="DN VALUE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="5" Text="STATUS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="6" Text="ACTIONS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="VOUCHER #" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="DATE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="CUSTOMER" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="DN VALUE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="5" Text="CALC. THROUGH" FontSize="10.5" FontWeight="SemiBold" CharacterSpacing="20" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="6" Text="STATUS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="7" Text="ACTIONS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="30" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
 

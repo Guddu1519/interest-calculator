@@ -18,7 +18,8 @@ public sealed partial class RegisterPage : Page
     public RegisterPage()
     {
         InitializeComponent();
-        UiMotion.BindInfoBars(RegisterStatusBar);
+        // Display Register notices inline (never obstructing row action buttons!)
+        RegisterStatusBar.Closed += (_, _) => RegisterStatusBar.Visibility = Visibility.Collapsed;
         ActualThemeChanged += (_, _) =>
         {
             UpdateFilterVisuals();
@@ -98,17 +99,18 @@ public sealed partial class RegisterPage : Page
                 Background = isSelected ? selectedRowBrush : (i % 2 == 1 ? altRowBrush : normalRowBrush),
                 BorderBrush = rowSeparatorBrush,
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(18, 6, 18, 6)
+                Padding = new Thickness(14, 6, 14, 6)
             };
 
-            var grid = new Grid { ColumnSpacing = 12 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 180 });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(124) });
+            var grid = new Grid { ColumnSpacing = 8 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 130 });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(114) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(336) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(108) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(104) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(296) });
 
             var rowCheck = new CheckBox
             {
@@ -216,11 +218,11 @@ public sealed partial class RegisterPage : Page
             };
 
             var pillStyle = (Style)Application.Current.Resources["ApplePillButtonStyle"];
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["ApplePrimaryPillButtonStyle"], MinHeight = 28, FontSize = 12, Padding = new Thickness(11, 3, 11, 3) };
-            var printBtn = new Button { Content = "Print", Style = pillStyle, MinHeight = 28, FontSize = 12, Padding = new Thickness(10, 3, 10, 3) };
-            var pdfBtn = new Button { Content = "Party PDF", Style = pillStyle, MinHeight = 28, FontSize = 12, Padding = new Thickness(10, 3, 10, 3) };
-            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Style = pillStyle, MinHeight = 28, Padding = new Thickness(8, 3, 8, 3) };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["ApplePrimaryPillButtonStyle"], MinHeight = 28, FontSize = 11.5, Padding = new Thickness(9, 3, 9, 3) };
+            var printBtn = new Button { Content = "Print", Style = pillStyle, MinHeight = 28, FontSize = 11.5, Padding = new Thickness(8, 3, 8, 3) };
+            var pdfBtn = new Button { Content = "Party PDF", Style = pillStyle, MinHeight = 28, FontSize = 11.5, Padding = new Thickness(8, 3, 8, 3) };
+            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Style = pillStyle, MinHeight = 28, Padding = new Thickness(7, 3, 7, 3) };
             ToolTipService.SetToolTip(delBtn, "Move to Trash");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delBtn, $"Delete {note.Number}");
 
@@ -234,7 +236,28 @@ public sealed partial class RegisterPage : Page
             actions.Children.Add(pdfBtn);
             actions.Children.Add(delBtn);
 
+            var calcThroughText = new TextBlock
+            {
+                Text = note.EffectiveCalculatedThrough,
+                FontSize = 12.5,
+                Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(calcThroughText, FontNumeralAlignment.Tabular);
+
             var flyout = new MenuFlyout();
+            if (!note.IsCancelled && !note.IsSettled)
+            {
+                var updateTodayItem = new MenuFlyoutItem { Text = "Update Interest to Today", Icon = new FontIcon { Glyph = "\uE72C" } };
+                updateTodayItem.Click += async (_, _) => await UpdateInterestToTodayAsync(note);
+                flyout.Items.Add(updateTodayItem);
+            }
+            var revHistoryItem = new MenuFlyoutItem { Text = "Revision History", Icon = new FontIcon { Glyph = "\uE81C" } };
+            revHistoryItem.Click += async (_, _) => await ShowRevisionHistoryAsync(note);
+            flyout.Items.Add(revHistoryItem);
+            flyout.Items.Add(new MenuFlyoutSeparator());
             if (!note.IsCancelled && note.OutstandingInterestBalance > 0m)
             {
                 var payItem = new MenuFlyoutItem { Text = "Record Interest Payment", Icon = new SymbolIcon(Symbol.Add) };
@@ -274,14 +297,16 @@ public sealed partial class RegisterPage : Page
             Grid.SetColumn(dateText, 2);
             Grid.SetColumn(buyerText, 3);
             Grid.SetColumn(totalText, 4);
-            Grid.SetColumn(statusBtn, 5);
-            Grid.SetColumn(actions, 6);
+            Grid.SetColumn(calcThroughText, 5);
+            Grid.SetColumn(statusBtn, 6);
+            Grid.SetColumn(actions, 7);
 
             grid.Children.Add(rowCheck);
             grid.Children.Add(numText);
             grid.Children.Add(dateText);
             grid.Children.Add(buyerText);
             grid.Children.Add(totalText);
+            grid.Children.Add(calcThroughText);
             grid.Children.Add(statusBtn);
             grid.Children.Add(actions);
 
@@ -324,6 +349,7 @@ public sealed partial class RegisterPage : Page
     {
         RegisterStatusBar.Message = message;
         RegisterStatusBar.Severity = severity;
+        RegisterStatusBar.Visibility = Visibility.Visible;
         RegisterStatusBar.IsOpen = true;
     }
 
@@ -990,6 +1016,246 @@ public sealed partial class RegisterPage : Page
             RegisterStatusBar.Severity = InfoBarSeverity.Error;
             RegisterStatusBar.IsOpen = true;
         }
+    }
+
+    private async Task UpdateInterestToTodayAsync(NoteRecord note)
+    {
+        if (note.IsCancelled)
+        {
+            ShowNotice("Cancelled debit notes cannot be updated.", InfoBarSeverity.Warning);
+            return;
+        }
+        if (note.IsSettled)
+        {
+            ShowNotice("Fully settled debit notes cannot be updated.", InfoBarSeverity.Informational);
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var prevAsOfStr = note.EffectiveCalculatedThrough;
+        if (!Format.TryParseDate(prevAsOfStr, out var prevAsOf))
+            prevAsOf = DateOnly.FromDateTime(DateTime.Now);
+
+        if (prevAsOf >= today)
+        {
+            ShowNotice("Interest is already calculated through today.", InfoBarSeverity.Informational);
+            return;
+        }
+
+        DataStore.InterestUpdatePreview preview;
+        try
+        {
+            preview = DataStore.PreviewInterestUpdate(note, today);
+        }
+        catch (Exception ex)
+        {
+            ShowNotice($"Could not recalculate {note.Number}: {ex.Message}", InfoBarSeverity.Error);
+            return;
+        }
+
+        var noExtra = preview.AdditionalInterest <= 0m && preview.AdditionalGst <= 0m;
+
+        var primaryBrush = App.ThemeBrush(this, "AppPrimaryTextBrush");
+        var secondaryBrush = App.ThemeBrush(this, "AppSecondaryTextBrush");
+        var sepBrush = App.ThemeBrush(this, "AppSeparatorBrush");
+
+        var content = new StackPanel { Spacing = 6, Width = 470 };
+        Grid MetricRow(string label, string value, bool bold = false)
+        {
+            var g = new Grid { Padding = new Thickness(0, 1, 0, 1) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var l = new TextBlock { Text = label, FontSize = 12.5, Foreground = bold ? primaryBrush : secondaryBrush, FontWeight = bold ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal };
+            var v = new TextBlock { Text = value, FontSize = 12.5, Foreground = primaryBrush, FontWeight = bold ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.SemiBold };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(v, FontNumeralAlignment.Tabular);
+            Grid.SetColumn(l, 0); Grid.SetColumn(v, 1);
+            g.Children.Add(l); g.Children.Add(v);
+            return g;
+        }
+
+        content.Children.Add(MetricRow("PDN Number", note.Number, true));
+        content.Children.Add(MetricRow("Customer", note.Buyer));
+        content.Children.Add(new Border { Height = 1, Background = sepBrush, Margin = new Thickness(0, 2, 0, 2) });
+        content.Children.Add(MetricRow("Previous Calculated Through", Format.Date(preview.PreviousAsOf)));
+        content.Children.Add(MetricRow("New Calculated Through", Format.Date(preview.NewAsOf), true));
+        content.Children.Add(MetricRow("Additional Elapsed Days", $"{preview.AdditionalElapsedDays} day(s)"));
+        content.Children.Add(MetricRow("Applicable Interest Rate", $"{preview.AnnualRatePercent:0.##}% p.a."));
+        content.Children.Add(new Border { Height = 1, Background = sepBrush, Margin = new Thickness(0, 2, 0, 2) });
+        content.Children.Add(MetricRow("Outstanding Invoice Principal", Format.Money(preview.OutstandingPrincipal)));
+        content.Children.Add(MetricRow("Previously Charged Unpaid Interest", Format.Money(preview.PreviouslyChargedUnpaidInterest)));
+        content.Children.Add(MetricRow("Total Interest Calculation Base", Format.Money(preview.TotalCalculationBase), true));
+        content.Children.Add(new Border { Height = 1, Background = sepBrush, Margin = new Thickness(0, 2, 0, 2) });
+        content.Children.Add(MetricRow("Current Debit Note Value", Format.Money(preview.PreviousDebitNoteValue)));
+        content.Children.Add(MetricRow("Additional Interest (Excl. GST)", Format.Money(preview.AdditionalInterest)));
+        content.Children.Add(MetricRow("Additional GST", Format.Money(preview.AdditionalGst)));
+        content.Children.Add(MetricRow("Round-off Adjustment (Change)", Format.Money(preview.DeltaRoundOff)));
+        content.Children.Add(MetricRow("Revised Debit Note Value", Format.Money(preview.RevisedDebitNoteValue), true));
+        content.Children.Add(new Border { Height = 1, Background = sepBrush, Margin = new Thickness(0, 2, 0, 2) });
+        content.Children.Add(MetricRow("Interest Payments Received", Format.Money(preview.InterestPaymentsReceived)));
+        content.Children.Add(MetricRow("Revised Outstanding Interest", Format.Money(preview.RevisedOutstandingInterest), true));
+
+        if (noExtra)
+        {
+            content.Children.Add(new InfoBar
+            {
+                IsOpen = true,
+                IsClosable = false,
+                Severity = InfoBarSeverity.Informational,
+                Message = "No additional interest accrued (total outstanding calculation base is ₹0.00)."
+            });
+        }
+
+        content.Children.Add(new TextBlock
+        {
+            Text = "Calculated on Outstanding Invoice Principal + Previously Charged Unpaid Interest (excl. separately recorded GST). Updating changes the issued document value — reconcile external accounting records as needed.",
+            FontSize = 11.5,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = secondaryBrush,
+            Margin = new Thickness(0, 4, 0, 0)
+        });
+
+        var dialog = new ContentDialog
+        {
+            Title = $"Update Interest to Today — {note.Number}",
+            Content = new ScrollViewer { Content = content, MaxHeight = 560 },
+            PrimaryButtonText = "Update Debit Note",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ActualTheme,
+            Background = App.ThemeBrush(this, "AppCellBackgroundBrush"),
+            XamlRoot = XamlRoot
+        };
+
+        if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
+
+        try
+        {
+            Store.ApplyInterestUpdate(note.Id, preview);
+            ShowNotice($"{note.Number} updated through {Format.Date(preview.NewAsOf)}. Revised value: {Format.Money(preview.RevisedDebitNoteValue)}.", InfoBarSeverity.Success);
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            ShowNotice(ex.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    private async Task ShowRevisionHistoryAsync(NoteRecord note)
+    {
+        var primaryBrush = App.ThemeBrush(this, "AppPrimaryTextBrush");
+        var secondaryBrush = App.ThemeBrush(this, "AppSecondaryTextBrush");
+        var sepBrush = App.ThemeBrush(this, "AppSeparatorBrush");
+        var headerBg = App.ThemeBrush(this, "AppTableHeaderBrush");
+
+        var list = new StackPanel { Spacing = 8, Width = 580 };
+
+        var header = new Border
+        {
+            Background = headerBg,
+            BorderBrush = sepBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(10, 6, 10, 6)
+        };
+        var hg = new Grid { ColumnSpacing = 8 };
+        hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+        hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(115) });
+        hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+        hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        hg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+        TextBlock HCell(string t, int col, HorizontalAlignment ha = HorizontalAlignment.Left)
+        {
+            var tb = new TextBlock { Text = t, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = primaryBrush, HorizontalAlignment = ha };
+            Grid.SetColumn(tb, col);
+            return tb;
+        }
+        hg.Children.Add(HCell("REVISION", 0));
+        hg.Children.Add(HCell("CALC. THROUGH", 1));
+        hg.Children.Add(HCell("DN VALUE", 2, HorizontalAlignment.Right));
+        hg.Children.Add(HCell("STATUS / SAVED", 3));
+        hg.Children.Add(HCell("PRINT", 4, HorizontalAlignment.Right));
+        header.Child = hg;
+        list.Children.Add(header);
+
+        var revisions = note.Revisions?.Count > 0
+            ? note.Revisions
+            : [new NoteRevisionRecord
+            {
+                RevisionNumber = 0,
+                Label = "Original",
+                UpdatedCalculatedThrough = note.EffectiveCalculatedThrough,
+                UpdatedDebitNoteValue = note.EffectiveDebitNoteValue,
+                Snapshot = note.Data,
+                SavedAt = ""
+            }];
+
+        var maxRev = revisions.Max(r => r.RevisionNumber);
+        foreach (var rev in revisions.OrderByDescending(r => r.RevisionNumber))
+        {
+            var isCurrent = rev.RevisionNumber == maxRev;
+            var row = new Border
+            {
+                BorderBrush = sepBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(10, 7, 10, 7)
+            };
+            var rg = new Grid { ColumnSpacing = 8 };
+            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(115) });
+            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
+
+            var lbl = new TextBlock { Text = rev.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 12.5, Foreground = primaryBrush, VerticalAlignment = VerticalAlignment.Center };
+            var dt = new TextBlock { Text = rev.UpdatedCalculatedThrough, FontSize = 12.5, Foreground = secondaryBrush, VerticalAlignment = VerticalAlignment.Center };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(dt, FontNumeralAlignment.Tabular);
+            var val = new TextBlock { Text = Format.Money(rev.UpdatedDebitNoteValue), FontSize = 12.5, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = primaryBrush, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(val, FontNumeralAlignment.Tabular);
+            var savedLabel = isCurrent ? "Current Active" : "Historical";
+            var st = new TextBlock { Text = savedLabel, FontSize = 12, Foreground = isCurrent ? primaryBrush : secondaryBrush, FontWeight = isCurrent ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center };
+            var printBtn = new Button { Content = "Print", MinHeight = 28, Padding = new Thickness(10, 2, 10, 2), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right };
+            var capturedRev = rev;
+            printBtn.Click += async (_, _) =>
+            {
+                try
+                {
+                    var revCalc = DataStore.RecalculateFromSnapshot(capturedRev.Snapshot);
+                    var tmp = Path.Combine(Path.GetTempPath(), $"MTM_{note.Id}_Rev{capturedRev.RevisionNumber}_{Guid.NewGuid():N}.pdf");
+                    var tempNote = new NoteRecord
+                    {
+                        Id = note.Id,
+                        Data = capturedRev.Snapshot,
+                        DebitNoteValue = capturedRev.UpdatedDebitNoteValue,
+                        Total = capturedRev.UpdatedDebitNoteValue,
+                        DocumentStatus = isCurrent ? note.DocumentStatus : $"Historical ({capturedRev.Label})"
+                    };
+                    await Task.Run(() => PdfRenderer.Create(tmp, capturedRev.Snapshot, revCalc, Store.Data.Company, partyOnly: true));
+                    await Windows.System.Launcher.LaunchUriAsync(new Uri(tmp));
+                }
+                catch (Exception ex)
+                {
+                    ShowNotice($"Could not open revision PDF: {ex.Message}", InfoBarSeverity.Error);
+                }
+            };
+
+            Grid.SetColumn(lbl, 0); Grid.SetColumn(dt, 1); Grid.SetColumn(val, 2); Grid.SetColumn(st, 3); Grid.SetColumn(printBtn, 4);
+            rg.Children.Add(lbl); rg.Children.Add(dt); rg.Children.Add(val); rg.Children.Add(st); rg.Children.Add(printBtn);
+            row.Child = rg;
+            list.Children.Add(row);
+        }
+
+        var dlg = new ContentDialog
+        {
+            Title = $"Revision History — {note.Number}",
+            Content = new ScrollViewer { Content = list, MaxHeight = 420 },
+            CloseButtonText = "Close",
+            RequestedTheme = ActualTheme,
+            Background = App.ThemeBrush(this, "AppCellBackgroundBrush"),
+            XamlRoot = XamlRoot
+        };
+        dlg.Resources["ContentDialogMaxWidth"] = 660.0;
+        await App.MainAppWindow.ShowModalDialogAsync(dlg);
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => Refresh();

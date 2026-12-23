@@ -1,0 +1,128 @@
+﻿================================================================================
+MTM INTEREST CALCULATOR — 100 REAL-WORLD CORPORATE GSTIN REGRESSION REPORT
+================================================================================
+Date: 2026-12-23 19:06:20
+Scope: Automated verification mirroring Source/Services/GstinValidator.cs
+Note:  Offline structural + Mod-36 checksum validation only; NOT a live GST portal check.
+
+SUMMARY TOTALS
+--------------
+Test 1 — Full GSTIN Validation (Validate + ValidateForSave): 100 / 100 Passed, 0 Failed
+Test 2 — Midway Char-by-Char (1..15 x 100 = 1,500):          1500 / 1500 Passed, 0 Failed
+Test 3 — Incorrect Checksum Rejection (35 x 100 = 3,500):    3500 / 3500 Rejected, 0 Missed
+Test 4 — Lowercase & Whitespace Normalization:               100 / 100 Passed, 0 Failed
+Distinct Checksum Characters Present in Dataset:             36 / 36 (Missing in dataset: '')
+
+COMPANY-WISE TOTALS
+-------------------
+Bajaj Finance Limited                 : Passed=20, Failed=0
+Bank of Baroda                        : Passed=20, Failed=0
+Indian Oil Corporation Limited        : Passed=20, Failed=0
+Jana Small Finance Bank Limited       : Passed=20, Failed=0
+IndiGo / InterGlobe Aviation Limited  : Passed=20, Failed=0
+
+INDIVIDUAL RESULTS (100 GSTINs)
+-------------------------------
+Company                              | GSTIN           | Exp   | Got   | Result | Rejection Reason
+-------------------------------------+-----------------+-------+-------+--------+------------------
+Bajaj Finance Limited                | 01AABCB1518L1Z6 | exp=6 | got=6 | PASS | 
+Bajaj Finance Limited                | 02AABCB1518L1Z4 | exp=4 | got=4 | PASS | 
+Bajaj Finance Limited                | 04AABCB1518L2ZZ | exp=Z | got=Z | PASS | 
+Bajaj Finance Limited                | 06AABCB1518L1ZW | exp=W | got=W | PASS | 
+Bajaj Finance Limited                | 07AABCB1518L1ZU | exp=U | got=U | PASS | 
+Bajaj Finance Limited                | 08AABCB1518L1ZS | exp=S | got=S | PASS | 
+Bajaj Finance Limited                | 08AABCB1518L2ZR | exp=R | got=R | PASS | 
+Bajaj Finance Limited                | 17AABCB1518L1ZT | exp=T | got=T | PASS | 
+Bajaj Finance Limited                | 19AABCB1518L1ZP | exp=P | got=P | PASS | 
+Bajaj Finance Limited                | 20AABCB1518L1Z6 | exp=6 | got=6 | PASS | 
+Bajaj Finance Limited                | 21AABCB1518L1Z4 | exp=4 | got=4 | PASS | 
+Bajaj Finance Limited                | 22AABCB1518L1Z2 | exp=2 | got=2 | PASS | 
+Bajaj Finance Limited                | 23AABCB1518L1Z0 | exp=0 | got=0 | PASS | 
+Bajaj Finance Limited                | 24AABCB1518L1ZY | exp=Y | got=Y | PASS | 
+Bajaj Finance Limited                | 27AABCB1518L1ZS | exp=S | got=S | PASS | 
+Bajaj Finance Limited                | 27AABCB1518L3ZQ | exp=Q | got=Q | PASS | 
+Bajaj Finance Limited                | 29AABCB1518L1ZO | exp=O | got=O | PASS | 
+Bajaj Finance Limited                | 30AABCB1518L1Z5 | exp=5 | got=5 | PASS | 
+Bajaj Finance Limited                | 32AABCB1518L1Z1 | exp=1 | got=1 | PASS | 
+Bajaj Finance Limited                | 34AABCB1518L2ZW | exp=W | got=W | PASS | 
+Bank of Baroda                       | 01AAACB1534F5ZG | exp=G | got=G | PASS | 
+Bank of Baroda                       | 02AAACB1534F3ZG | exp=G | got=G | PASS | 
+Bank of Baroda                       | 04AAACB1534F1ZE | exp=E | got=E | PASS | 
+Bank of Baroda                       | 06AAACB1534F1ZA | exp=A | got=A | PASS | 
+Bank of Baroda                       | 07AAACB1534F4Z5 | exp=5 | got=5 | PASS | 
+Bank of Baroda                       | 08AAACB1534F1Z6 | exp=6 | got=6 | PASS | 
+Bank of Baroda                       | 10AAACB1534F1ZL | exp=L | got=L | PASS | 
+Bank of Baroda                       | 12AAACB1534F1ZH | exp=H | got=H | PASS | 
+Bank of Baroda                       | 18AAACB1534F3Z3 | exp=3 | got=3 | PASS | 
+Bank of Baroda                       | 20AAACB1534F2ZJ | exp=J | got=J | PASS | 
+Bank of Baroda                       | 22AAACB1534F2ZF | exp=F | got=F | PASS | 
+Bank of Baroda                       | 23AAACB1534F2ZD | exp=D | got=D | PASS | 
+Bank of Baroda                       | 24AAACB1534F2ZB | exp=B | got=B | PASS | 
+Bank of Baroda                       | 26AAACB1534F1Z8 | exp=8 | got=8 | PASS | 
+Bank of Baroda                       | 29AAACB1534F3Z0 | exp=0 | got=0 | PASS | 
+Bank of Baroda                       | 30AAACB1534F4ZG | exp=G | got=G | PASS | 
+Bank of Baroda                       | 32AAACB1534F3ZD | exp=D | got=D | PASS | 
+Bank of Baroda                       | 35AAACB1534F2Z8 | exp=8 | got=8 | PASS | 
+Bank of Baroda                       | 37AAACB1534F2Z4 | exp=4 | got=4 | PASS | 
+Bank of Baroda                       | 38AAACB1534F1Z3 | exp=3 | got=3 | PASS | 
+Indian Oil Corporation Limited       | 01AAACI1681G2Z2 | exp=2 | got=2 | PASS | 
+Indian Oil Corporation Limited       | 02AAACI1681G3ZZ | exp=Z | got=Z | PASS | 
+Indian Oil Corporation Limited       | 03AAACI1681G1ZZ | exp=Z | got=Z | PASS | 
+Indian Oil Corporation Limited       | 04AAACI1681G1ZX | exp=X | got=X | PASS | 
+Indian Oil Corporation Limited       | 05AAACI1681G1ZV | exp=V | got=V | PASS | 
+Indian Oil Corporation Limited       | 06AAACI1681G1ZT | exp=T | got=T | PASS | 
+Indian Oil Corporation Limited       | 07AAACI1681G1ZR | exp=R | got=R | PASS | 
+Indian Oil Corporation Limited       | 08AAACI1681G2ZO | exp=O | got=O | PASS | 
+Indian Oil Corporation Limited       | 09AAACI1681G1ZN | exp=N | got=N | PASS | 
+Indian Oil Corporation Limited       | 10AAACI1681G1Z4 | exp=4 | got=4 | PASS | 
+Indian Oil Corporation Limited       | 11AAACI1681G1Z2 | exp=2 | got=2 | PASS | 
+Indian Oil Corporation Limited       | 13AAACI1681G1ZY | exp=Y | got=Y | PASS | 
+Indian Oil Corporation Limited       | 14AAACI1681G2ZV | exp=V | got=V | PASS | 
+Indian Oil Corporation Limited       | 15AAACI1681G1ZU | exp=U | got=U | PASS | 
+Indian Oil Corporation Limited       | 16AAACI1681G1ZS | exp=S | got=S | PASS | 
+Indian Oil Corporation Limited       | 17AAACI1681G1ZQ | exp=Q | got=Q | PASS | 
+Indian Oil Corporation Limited       | 18AAACI1681G1ZO | exp=O | got=O | PASS | 
+Indian Oil Corporation Limited       | 19AAACI1681G1ZM | exp=M | got=M | PASS | 
+Indian Oil Corporation Limited       | 20AAACI1681G3Z1 | exp=1 | got=1 | PASS | 
+Indian Oil Corporation Limited       | 29AAACI1681G1ZL | exp=L | got=L | PASS | 
+Jana Small Finance Bank Limited      | 04AABCJ7024M1ZL | exp=L | got=L | PASS | 
+Jana Small Finance Bank Limited      | 06AABCJ7024M1ZH | exp=H | got=H | PASS | 
+Jana Small Finance Bank Limited      | 07AABCJ7024M1ZF | exp=F | got=F | PASS | 
+Jana Small Finance Bank Limited      | 08AABCJ7024M1ZD | exp=D | got=D | PASS | 
+Jana Small Finance Bank Limited      | 10AABCJ7024M1ZS | exp=S | got=S | PASS | 
+Jana Small Finance Bank Limited      | 16AABCJ7024M1ZG | exp=G | got=G | PASS | 
+Jana Small Finance Bank Limited      | 17AABCJ7024M1ZE | exp=E | got=E | PASS | 
+Jana Small Finance Bank Limited      | 18AABCJ7024M1ZC | exp=C | got=C | PASS | 
+Jana Small Finance Bank Limited      | 19AABCJ7024M1ZA | exp=A | got=A | PASS | 
+Jana Small Finance Bank Limited      | 20AABCJ7024M1ZR | exp=R | got=R | PASS | 
+Jana Small Finance Bank Limited      | 22AABCJ7024M1ZN | exp=N | got=N | PASS | 
+Jana Small Finance Bank Limited      | 23AABCJ7024M1ZL | exp=L | got=L | PASS | 
+Jana Small Finance Bank Limited      | 24AABCJ7024M1ZJ | exp=J | got=J | PASS | 
+Jana Small Finance Bank Limited      | 27AABCJ7024M1ZD | exp=D | got=D | PASS | 
+Jana Small Finance Bank Limited      | 29AABCJ7024M2Z8 | exp=8 | got=8 | PASS | 
+Jana Small Finance Bank Limited      | 29AABCJ7024M3Z7 | exp=7 | got=7 | PASS | 
+Jana Small Finance Bank Limited      | 30AABCJ7024M1ZQ | exp=Q | got=Q | PASS | 
+Jana Small Finance Bank Limited      | 33AABCJ7024M1ZK | exp=K | got=K | PASS | 
+Jana Small Finance Bank Limited      | 34AABCJ7024M1ZI | exp=I | got=I | PASS | 
+Jana Small Finance Bank Limited      | 37AABCJ7024M1ZC | exp=C | got=C | PASS | 
+IndiGo / InterGlobe Aviation Limited | 01AABCI2726B1ZG | exp=G | got=G | PASS | 
+IndiGo / InterGlobe Aviation Limited | 03AABCI2726B1ZC | exp=C | got=C | PASS | 
+IndiGo / InterGlobe Aviation Limited | 06AABCI2726B1Z6 | exp=6 | got=6 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 07AABCI2726B1Z4 | exp=4 | got=4 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 08AABCI2726B1Z2 | exp=2 | got=2 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 10AABCI2726B1ZH | exp=H | got=H | PASS | 
+IndiGo / InterGlobe Aviation Limited | 14AABCI2726B1Z9 | exp=9 | got=9 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 18AABCI2726B1Z1 | exp=1 | got=1 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 19AABCI2726B1ZZ | exp=Z | got=Z | PASS | 
+IndiGo / InterGlobe Aviation Limited | 20AABCI2726B1ZG | exp=G | got=G | PASS | 
+IndiGo / InterGlobe Aviation Limited | 21AABCI2726B1ZE | exp=E | got=E | PASS | 
+IndiGo / InterGlobe Aviation Limited | 22AABCI2726B1ZC | exp=C | got=C | PASS | 
+IndiGo / InterGlobe Aviation Limited | 23AABCI2726B1ZA | exp=A | got=A | PASS | 
+IndiGo / InterGlobe Aviation Limited | 24AABCI2726B1Z8 | exp=8 | got=8 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 27AABCI2726B1Z2 | exp=2 | got=2 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 29AABCI2726B1ZY | exp=Y | got=Y | PASS | 
+IndiGo / InterGlobe Aviation Limited | 30AABCI2726B1ZF | exp=F | got=F | PASS | 
+IndiGo / InterGlobe Aviation Limited | 32AABCI2726B1ZB | exp=B | got=B | PASS | 
+IndiGo / InterGlobe Aviation Limited | 35AABCI2726B1Z5 | exp=5 | got=5 | PASS | 
+IndiGo / InterGlobe Aviation Limited | 37AABCI2726B1Z1 | exp=1 | got=1 | PASS | 
+================================================================================

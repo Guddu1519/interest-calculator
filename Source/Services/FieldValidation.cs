@@ -10,6 +10,7 @@ public static class FieldValidation
     private sealed class InvalidState
     {
         public bool IsInvalid;
+        public bool BorderTouched;
         public Func<bool>? Validator;
     }
 
@@ -74,17 +75,20 @@ public static class FieldValidation
         }
     }
 
-    private static void ClearErrorVisual(Control control)
+    private static void RestoreNormalVisual(Control control)
     {
         SetResourceBrushes(control, null);
-        control.ClearValue(Control.BorderBrushProperty);
-        control.ClearValue(Control.BorderThicknessProperty);
+        // Never call inner.ClearValue(...) — that destroys WinUI's TemplateBinding and makes
+        // borders disappear permanently! Restore the active theme's normal 1 DIP border explicitly.
+        var normalBrush = App.ThemeBrush(control, "AppBorderStrongBrush");
+        control.BorderBrush = normalBrush;
+        control.BorderThickness = new Thickness(1);
 
         var inner = FindInnerBorderElement(control);
         if (inner is not null)
         {
-            inner.ClearValue(Border.BorderBrushProperty);
-            inner.ClearValue(Border.BorderThicknessProperty);
+            inner.BorderBrush = normalBrush;
+            inner.BorderThickness = new Thickness(1);
         }
     }
 
@@ -134,6 +138,7 @@ public static class FieldValidation
             EnsureHooks(control, state);
         }
         state.IsInvalid = true;
+        state.BorderTouched = true;
         state.Validator = isValid;
         ApplyErrorVisual(control);
         control.DispatcherQueue.TryEnqueue(() => { if (state.IsInvalid) ApplyErrorVisual(control); });
@@ -141,12 +146,15 @@ public static class FieldValidation
 
     public static void Clear(Control control)
     {
-        if (_states.TryGetValue(control, out var state))
-        {
-            state.IsInvalid = false;
-            state.Validator = null;
-        }
-        ClearErrorVisual(control);
+        if (!_states.TryGetValue(control, out var state))
+            return; // Never touch controls that were never marked invalid!
+
+        var wasTouched = state.IsInvalid || state.BorderTouched;
+        state.IsInvalid = false;
+        state.BorderTouched = false;
+        state.Validator = null;
+        if (wasTouched)
+            RestoreNormalVisual(control);
     }
 
     public static void ClearAll(params Control?[] controls)

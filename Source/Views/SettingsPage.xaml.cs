@@ -51,6 +51,7 @@ public sealed partial class SettingsPage : Page
                 CompanyStateCodeBox.Text = st.Code;
         };
         UiMotion.BindInfoBars(DataFolderStatusBar, CompanyStatusBar, BackupStatusBar, DeletedStatusBar, UpdateStatusBar);
+        GstinValidator.AttachLiveValidation(CompanyGstBox, allowEmpty: true);
         ActualThemeChanged += (_, _) => { LoadThemeSelection(); SelectSettingsCategory(_currentCategory); };
     }
 
@@ -628,6 +629,23 @@ public sealed partial class SettingsPage : Page
     {
         try
         {
+            var gstText = CompanyGstBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(gstText))
+            {
+                var gstCheck = GstinValidator.ValidateForSave(gstText, allowEmpty: true);
+                if (gstCheck.State == GstinValidationState.Invalid)
+                {
+                    FieldValidation.MarkInvalid(CompanyGstBox, () => GstinValidator.ValidateForSave(CompanyGstBox.Text, allowEmpty: true).State != GstinValidationState.Invalid);
+                    FieldValidation.FocusFirst(CompanyGstBox);
+                    throw new InvalidOperationException($"Invalid: GSTIN ({gstCheck.ErrorMessage})");
+                }
+                CompanyGstBox.Text = gstCheck.Normalized;
+            }
+            else
+            {
+                FieldValidation.Clear(CompanyGstBox);
+            }
+
             var banks = _bankEditors
                 .Select(b =>
                 {
@@ -1165,6 +1183,8 @@ public sealed partial class SettingsPage : Page
         var pinBox = new TextBox { Header = "PIN Code", Text = c.PinCode, MinHeight = 32, VerticalAlignment = VerticalAlignment.Bottom, TabIndex = 6 };
 
         var gstBox = new TextBox { Header = "GSTIN", Text = c.Gst, CharacterCasing = CharacterCasing.Upper, MinHeight = 32, VerticalAlignment = VerticalAlignment.Bottom, TabIndex = 7 };
+        var gstErrText = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        GstinValidator.AttachLiveValidation(gstBox, gstErrText, allowEmpty: true);
         var regStatusBox = new ComboBox { Header = "Registration Status", HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 32, VerticalAlignment = VerticalAlignment.Bottom, TabIndex = 8 };
         regStatusBox.Items.Add("Registered");
         regStatusBox.Items.Add("Unregistered");
@@ -1232,8 +1252,11 @@ public sealed partial class SettingsPage : Page
         var row4 = new Grid { ColumnSpacing = 10 };
         row4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
         row4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(gstBox, 0); Grid.SetColumn(regStatusBox, 1);
-        row4.Children.Add(gstBox); row4.Children.Add(regStatusBox);
+        var gstWrap = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Bottom };
+        gstWrap.Children.Add(gstBox);
+        gstWrap.Children.Add(gstErrText);
+        Grid.SetColumn(gstWrap, 0); Grid.SetColumn(regStatusBox, 1);
+        row4.Children.Add(gstWrap); row4.Children.Add(regStatusBox);
         form.Children.Add(row4);
 
         // Row 5: Contact Number | Email Address
@@ -1359,6 +1382,16 @@ public sealed partial class SettingsPage : Page
                 FieldValidation.MarkInvalid(rateBox, () => string.IsNullOrWhiteSpace(rateBox.Text) || (decimal.TryParse(rateBox.Text.Trim(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var ir) && ir >= 0m));
                 invalid.Add("Interest Rate (% p.a.)");
                 firstBad ??= rateBox;
+            }
+            if (!string.IsNullOrWhiteSpace(gstBox.Text))
+            {
+                var gr = GstinValidator.ValidateForSave(gstBox.Text, allowEmpty: true);
+                if (gr.State == GstinValidationState.Invalid)
+                {
+                    FieldValidation.MarkInvalid(gstBox, () => GstinValidator.ValidateForSave(gstBox.Text, allowEmpty: true).State != GstinValidationState.Invalid);
+                    invalid.Add($"GSTIN ({gr.ErrorMessage})");
+                    firstBad ??= gstBox;
+                }
             }
 
             if (missing.Count > 0 || invalid.Count > 0)

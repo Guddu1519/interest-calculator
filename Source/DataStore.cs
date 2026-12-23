@@ -556,6 +556,324 @@ public sealed class DataStore
         Save();
     }
 
+    public sealed record InterestUpdatePreview(
+        DateOnly PreviousAsOf,
+        DateOnly NewAsOf,
+        int AdditionalElapsedDays,
+        decimal OutstandingPrincipal,
+        decimal PreviouslyChargedUnpaidInterest,
+        decimal TotalCalculationBase,
+        decimal AnnualRatePercent,
+        decimal GstRatePercent,
+        bool ApplyGst,
+        decimal PreviousDebitNoteValue,
+        decimal AdditionalInterest,
+        decimal AdditionalGst,
+        decimal RevisedAccruedInterest,
+        decimal RevisedGst,
+        decimal RevisedRoundOff,
+        decimal DeltaRoundOff,
+        decimal RevisedDebitNoteValue,
+        decimal InterestPaymentsReceived,
+        decimal RevisedOutstandingInterest,
+        decimal CombinedOutstanding,
+        NoteSnapshot UpdatedSnapshot,
+        DateOnly DueDate);
+
+    public static InterestUpdatePreview PreviewInterestUpdate(NoteRecord note, DateOnly newAsOf)
+    {
+        var prevAsOfStr = note.EffectiveCalculatedThrough;
+        if (!Format.TryParseDate(prevAsOfStr, out var prevAsOf))
+            prevAsOf = newAsOf;
+
+        var clonedSnap = JsonSerializer.Deserialize<NoteSnapshot>(JsonSerializer.Serialize(note.Data, Options), Options) ?? new NoteSnapshot();
+        clonedSnap.Fields["asOf"] = Format.Date(newAsOf);
+
+        var baseCalc = RecalculateFromSnapshot(clonedSnap);
+        var f = clonedSnap.Fields;
+        var rate = Format.ParseMoney(f.GetValueOrDefault("rate", "0"), "annual interest rate");
+        var gstRate = Format.ParseMoney(f.GetValueOrDefault("gst", "5"), "GST rate");
+        var applyGst = f.GetValueOrDefault("tax", "yes") != "no";
+
+        var elapsedDays = Math.Max(0, newAsOf.DayNumber - prevAsOf.DayNumber);
+        var closingPrincipal = Math.Max(0m, baseCalc.PrincipalDue);
+
+        // Compute opening principal as of prevAsOf using existing calculation rules
+        // Exclude invoice payments dated strictly after prevAsOf so InterestEngine doesn't reject asOf < paymentDate
+        var openingSnap = JsonSerializer.Deserialize<NoteSnapshot>(JsonSerializer.Serialize(note.Data, Options), Options) ?? new NoteSnapshot();
+        openingSnap.Fields["asOf"] = Format.Date(prevAsOf);
+        if (openingSnap.Payments is not null)
+        {
+            openingSnap.Payments = openingSnap.Payments
+                .Where(p => p.Count >= 2 && Format.TryParseDate(p[0], out var pd) && pd <= prevAsOf)
+                .ToList();
+        }
+        var openingPrincipal = Math.Max(0m, RecalculateFromSnapshot(openingSnap).PrincipalDue);
+
+        // Exclude separately recorded GST from the interest-bearing balance.
+        var prevAccrued = note.AccruedInterest > 0m ? note.AccruedInterest : baseCalc.InterestBeforeGst;
+        var prevGst = note.TaxAmount > 0m || note.AccruedInterest > 0m ? note.TaxAmount : baseCalc.GstOnInterest;
+        var prevDn = note.EffectiveDebitNoteValue > 0m ? note.EffectiveDebitNoteValue : baseCalc.InterestIncludingGst;
+
+        // Parse dated invoice principal payments inside (prevAsOf, newAsOf]
+        var principalEvents = new Dictionary<DateOnly, decimal>();
+        if (note.Data?.Payments is not null)
+        {
+            foreach (var p in note.Data.Payments)
+            {
+                if (p.Count < 2 || string.IsNullOrWhiteSpace(p[0]) || string.IsNullOrWhiteSpace(p[1])) continue;
+                if (!Format.TryParseDate(p[0], out var pd) || pd <= prevAsOf || pd > newAsOf) continue;
+                if (!Format.TryParseMoney(p[1], out var pa) || pa <= 0m) continue;
+                principalEvents[pd] = principalEvents.GetValueOrDefault(pd) + pa;
+            }
+        }
+
+        // Parse dated non-reversed interest payment receipts
+        var datedReceipts = new List<(DateOnly Date, decimal Amount)>();
+        if (note.InterestPayments is not null)
+        {
+            foreach (var r in note.InterestPayments)
+            {
+                if (r.IsReversed || r.Amount <= 0m) continue;
+                if (Format.TryParseDate(r.Date, out var rd))
+                    datedReceipts.Add((rd, r.Amount));
+            }
+        }
+
+        decimal openingIntPaid;
+        var interestEvents = new Dictionary<DateOnly, decimal>();
+        if (datedReceipts.Count > 0)
+        {
+            openingIntPaid = datedReceipts.Where(x => x.Date <= prevAsOf).Sum(x => x.Amount);
+            foreach (var (rd, amt) in datedReceipts.Where(x => x.Date > prevAsOf && x.Date <= newAsOf))
+                interestEvents[rd] = interestEvents.GetValueOrDefault(rd) + amt;
+        }
+        else
+        {
+            openingIntPaid = note.AmountReceived;
+        }
+
+        var openingUnpaidInterest = Math.Max(0m, prevAccrued - Math.Min(prevAccrued, openingIntPaid));
+        var openingBase = openingPrincipal + openingUnpaidInterest;
+
+        // Split (prevAsOf, newAsOf] at every recorded principal or interest payment date
+        var addInterest = 0m;
+        if (elapsedDays > 0 && rate > 0m)
+        {
+            var eventDates = principalEvents.Keys
+                .Concat(interestEvents.Keys)
+                .Append(newAsOf)
+                .Distinct()
+                .OrderBy(d => d)
+                .ToList();
+
+            var cursor = prevAsOf;
+            var curPrincipal = openingPrincipal;
+            var curIntPaid = openingIntPaid;
+            decimal rawAddInterest = 0m;
+
+            foreach (var segEnd in eventDates)
+            {
+                var segDays = segEnd.DayNumber - cursor.DayNumber;
+                if (segDays > 0)
+                {
+                    var curUnpaidInt = Math.Max(0m, prevAccrued - Math.Min(prevAccrued, curIntPaid));
+                    var segBase = curPrincipal + curUnpaidInt;
+                    if (segBase > 0m)
+                        rawAddInterest += segBase * (rate / 100m) * segDays / 365m;
+                }
+
+                if (principalEvents.TryGetValue(segEnd, out var pPay))
+                    curPrincipal = Math.Max(0m, curPrincipal - pPay);
+                if (interestEvents.TryGetValue(segEnd, out var iPay))
+                    curIntPaid += iPay;
+
+                cursor = segEnd;
+            }
+
+            addInterest = Math.Round(rawAddInterest, 2, MidpointRounding.AwayFromZero);
+        }
+
+        var addGst = applyGst && addInterest > 0m && gstRate > 0m
+            ? Math.Round(addInterest * (gstRate / 100m), 2, MidpointRounding.AwayFromZero)
+            : 0m;
+
+        var revAccrued = prevAccrued + addInterest;
+        var revGst = prevGst + addGst;
+        var revRaw = revAccrued + revGst;
+        var revDn = Math.Round(revRaw, 0, MidpointRounding.AwayFromZero);
+        var revRoundOff = revDn - revRaw;
+        var deltaRoundOff = revRoundOff - note.RoundOffAdjustment;
+        var revOutstanding = Math.Max(0m, revDn - note.AmountReceived);
+        var combined = Math.Round(closingPrincipal + revDn, 0, MidpointRounding.AwayFromZero);
+
+        return new InterestUpdatePreview(
+            prevAsOf, newAsOf, elapsedDays,
+            openingPrincipal, openingUnpaidInterest, openingBase,
+            rate, gstRate, applyGst,
+            prevDn, addInterest, addGst,
+            revAccrued, revGst, revRoundOff, deltaRoundOff,
+            revDn, note.AmountReceived, revOutstanding, combined,
+            clonedSnap, baseCalc.DueDate);
+    }
+
+    public NoteRecord ApplyInterestUpdate(int noteId, InterestUpdatePreview preview)
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == noteId)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        if (note.IsCancelled)
+            throw new InvalidOperationException("Cannot update a cancelled debit note.");
+        if (note.IsSettled)
+            throw new InvalidOperationException("Cannot update a fully settled debit note.");
+
+        note.Revisions ??= [];
+        note.AuditTrail ??= [];
+
+        var prevAsOfStr = Format.Date(preview.PreviousAsOf);
+        var newAsOfStr = Format.Date(preview.NewAsOf);
+
+        if (note.Revisions.Count == 0)
+        {
+            var origSnap = JsonSerializer.Deserialize<NoteSnapshot>(JsonSerializer.Serialize(note.Data, Options), Options) ?? new NoteSnapshot();
+            note.Revisions.Add(new NoteRevisionRecord
+            {
+                RevisionNumber = 0,
+                Label = "Original",
+                SavedAt = DateTimeOffset.UtcNow.ToString("O"),
+                PreviousCalculatedThrough = prevAsOfStr,
+                UpdatedCalculatedThrough = prevAsOfStr,
+                PreviousDebitNoteValue = preview.PreviousDebitNoteValue,
+                UpdatedDebitNoteValue = preview.PreviousDebitNoteValue,
+                AdditionalInterest = 0m,
+                AdditionalGst = 0m,
+                RoundOffAdjustment = note.RoundOffAdjustment,
+                InterestReceivedAtRevision = note.AmountReceived,
+                OutstandingAtRevision = Math.Max(0m, preview.PreviousDebitNoteValue - note.AmountReceived),
+                Snapshot = origSnap
+            });
+        }
+
+        // Update SAME NoteRecord in place (preserving Id, Number, issue date, InterestPayments, AmountReceived, remarks)
+        note.Data = preview.UpdatedSnapshot;
+        note.CalculatedThroughDate = newAsOfStr;
+        note.PrincipalOutstanding = Math.Max(0m, RecalculateFromSnapshot(preview.UpdatedSnapshot).PrincipalDue);
+        note.AccruedInterest = preview.RevisedAccruedInterest;
+        note.NetTaxableInterest = Math.Max(0m, preview.RevisedAccruedInterest - note.PreviouslyChargedAdjustment);
+        note.TaxAmount = preview.RevisedGst;
+        note.RoundOffAdjustment = preview.RevisedRoundOff;
+        note.DebitNoteValue = preview.RevisedDebitNoteValue;
+        note.Total = preview.RevisedDebitNoteValue;
+        note.CombinedOutstanding = preview.CombinedOutstanding;
+        note.CalculationPeriod = $"{Format.PdfDate(preview.DueDate)} to {Format.PdfDate(preview.NewAsOf)}";
+
+        var revNum = note.Revisions.Max(r => r.RevisionNumber) + 1;
+        var snapCopy = JsonSerializer.Deserialize<NoteSnapshot>(JsonSerializer.Serialize(preview.UpdatedSnapshot, Options), Options) ?? new NoteSnapshot();
+        note.Revisions.Add(new NoteRevisionRecord
+        {
+            RevisionNumber = revNum,
+            Label = $"Revision {revNum}",
+            SavedAt = DateTimeOffset.UtcNow.ToString("O"),
+            PreviousCalculatedThrough = prevAsOfStr,
+            UpdatedCalculatedThrough = newAsOfStr,
+            PreviousDebitNoteValue = preview.PreviousDebitNoteValue,
+            UpdatedDebitNoteValue = preview.RevisedDebitNoteValue,
+            AdditionalInterest = preview.AdditionalInterest,
+            AdditionalGst = preview.AdditionalGst,
+            RoundOffAdjustment = preview.RevisedRoundOff,
+            InterestReceivedAtRevision = note.AmountReceived,
+            OutstandingAtRevision = preview.RevisedOutstandingInterest,
+            Snapshot = snapCopy
+        });
+
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Updated interest through {newAsOfStr} on base {Format.Money(preview.TotalCalculationBase)} ({Format.Money(preview.PreviousDebitNoteValue)} -> {Format.Money(preview.RevisedDebitNoteValue)}, +{Format.Money(preview.AdditionalInterest)} excl. GST)");
+        Save();
+        return note;
+    }
+
+    public NoteRecord ApplyInterestUpdate(
+        int noteId,
+        DateOnly newAsOf,
+        CalculationResult updatedCalc,
+        NoteSnapshot updatedSnapshot,
+        string previousAsOf,
+        decimal previousDnValue)
+    {
+        var note = Data.Register.Notes.FirstOrDefault(n => n.Id == noteId)
+            ?? throw new InvalidOperationException("Debit note not found.");
+        if (note.IsCancelled)
+            throw new InvalidOperationException("Cannot update a cancelled debit note.");
+        if (note.IsSettled)
+            throw new InvalidOperationException("Cannot update a fully settled debit note.");
+
+        note.Revisions ??= [];
+        note.AuditTrail ??= [];
+
+        // Preserve original issued snapshot before the first revision
+        if (note.Revisions.Count == 0)
+        {
+            var origSnap = JsonSerializer.Deserialize<NoteSnapshot>(JsonSerializer.Serialize(note.Data, Options), Options) ?? new NoteSnapshot();
+            note.Revisions.Add(new NoteRevisionRecord
+            {
+                RevisionNumber = 0,
+                Label = "Original",
+                SavedAt = DateTimeOffset.UtcNow.ToString("O"),
+                PreviousCalculatedThrough = previousAsOf,
+                UpdatedCalculatedThrough = previousAsOf,
+                PreviousDebitNoteValue = previousDnValue,
+                UpdatedDebitNoteValue = previousDnValue,
+                AdditionalInterest = 0m,
+                AdditionalGst = 0m,
+                RoundOffAdjustment = note.RoundOffAdjustment,
+                InterestReceivedAtRevision = note.AmountReceived,
+                OutstandingAtRevision = Math.Max(0m, previousDnValue - note.AmountReceived),
+                Snapshot = origSnap
+            });
+        }
+
+        var prevAccrued = note.AccruedInterest;
+        var prevGst = note.TaxAmount;
+        var addInterest = updatedCalc.InterestBeforeGst - prevAccrued;
+        var addGst = updatedCalc.GstOnInterest - prevGst;
+        var newAsOfStr = Format.Date(newAsOf);
+
+        // Update the SAME record in place (preserving Id, Number, issue date, InterestPayments, AmountReceived, remarks)
+        note.Data = updatedSnapshot;
+        note.CalculatedThroughDate = newAsOfStr;
+        note.PrincipalOutstanding = updatedCalc.PrincipalDue;
+        note.AccruedInterest = updatedCalc.InterestBeforeGst;
+        note.PreviouslyChargedAdjustment = updatedCalc.PreviouslyChargedInterest;
+        note.NetTaxableInterest = Math.Max(0m, updatedCalc.InterestBeforeGst - updatedCalc.PreviouslyChargedInterest);
+        note.TaxAmount = updatedCalc.GstOnInterest;
+        note.RoundOffAdjustment = updatedCalc.InterestRoundOff;
+        note.DebitNoteValue = updatedCalc.InterestIncludingGst;
+        note.Total = updatedCalc.InterestIncludingGst;
+        note.CombinedOutstanding = updatedCalc.NetPayable;
+        note.CalculationPeriod = $"{Format.PdfDate(updatedCalc.DueDate)} to {Format.PdfDate(updatedCalc.CalculatedUpTo)}";
+
+        var revNum = note.Revisions.Max(r => r.RevisionNumber) + 1;
+        var snapCopy = JsonSerializer.Deserialize<NoteSnapshot>(JsonSerializer.Serialize(updatedSnapshot, Options), Options) ?? new NoteSnapshot();
+        note.Revisions.Add(new NoteRevisionRecord
+        {
+            RevisionNumber = revNum,
+            Label = $"Revision {revNum}",
+            SavedAt = DateTimeOffset.UtcNow.ToString("O"),
+            PreviousCalculatedThrough = previousAsOf,
+            UpdatedCalculatedThrough = newAsOfStr,
+            PreviousDebitNoteValue = previousDnValue,
+            UpdatedDebitNoteValue = updatedCalc.InterestIncludingGst,
+            AdditionalInterest = addInterest,
+            AdditionalGst = addGst,
+            RoundOffAdjustment = updatedCalc.InterestRoundOff,
+            InterestReceivedAtRevision = note.AmountReceived,
+            OutstandingAtRevision = Math.Max(0m, updatedCalc.InterestIncludingGst - note.AmountReceived),
+            Snapshot = snapCopy
+        });
+
+        note.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Updated interest through {newAsOfStr} ({Format.Money(previousDnValue)} -> {Format.Money(updatedCalc.InterestIncludingGst)}, {Format.Money(addInterest)} excl. GST)");
+        Save();
+        return note;
+    }
+
     public void Delete(int id)
     {
         var note = Data.Register.Notes.FirstOrDefault(n => n.Id == id)

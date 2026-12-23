@@ -135,7 +135,7 @@
                 <StackPanel Spacing="0" Padding="18,10,18,18" TabFocusNavigation="Local">
 
                     <!-- Compact inline validation/status bar above form (keeps ALL Financial Summary metrics & buttons visible!) -->
-                    <InfoBar x:Name="StatusInfoBar" IsOpen="False" IsClosable="True" CornerRadius="3" Visibility="Collapsed" Margin="0,0,0,8"/>
+                    <InfoBar x:Name="StatusInfoBar" IsOpen="False" IsClosable="True" CornerRadius="3" Visibility="Collapsed" Margin="0,0,0,6" Padding="8,0" MinHeight="34"/>
 
                     <!-- Bill & Interest Parameters (compact spacing) -->
                     <StackPanel Spacing="6" Padding="0,0,0,10">
@@ -206,7 +206,10 @@
                                 <ComboBox x:Name="BuyerStateBox" Grid.Column="1" Header="State" HorizontalAlignment="Stretch" CornerRadius="3"/>
                             </Grid>
 
-                            <TextBox x:Name="BuyerGstBox" Grid.Row="1" Grid.Column="0" Header="Customer GSTIN" CornerRadius="3" VerticalAlignment="Bottom"/>
+                            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2" VerticalAlignment="Bottom">
+                                <TextBox x:Name="BuyerGstBox" Header="Customer GSTIN" CornerRadius="3" PlaceholderText="Optional 15-char GSTIN"/>
+                                <TextBlock x:Name="BuyerGstErrorText" FontSize="11" TextWrapping="Wrap" Visibility="Collapsed"/>
+                            </StackPanel>
                             <TextBox x:Name="InvoiceNumberBox" Grid.Row="1" Grid.Column="1" Header="Invoice Number" CornerRadius="3" VerticalAlignment="Bottom"/>
                             <StackPanel x:Name="NoteNumberField" Grid.Row="1" Grid.Column="2" Spacing="4" VerticalAlignment="Bottom">
                                 <TextBlock Text="Debit Note Number" FontSize="14" LineHeight="20" Margin="0,0,0,0"/>

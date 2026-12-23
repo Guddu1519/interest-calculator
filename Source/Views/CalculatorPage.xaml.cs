@@ -66,6 +66,7 @@ public sealed partial class CalculatorPage : Page
         InitializeComponent();
         // Display Calculator validation & status inline (never overlaying Add Payment, Copy Summary, or Settings!)
         StatusInfoBar.Closed += (_, _) => StatusInfoBar.Visibility = Visibility.Collapsed;
+        GstinValidator.AttachLiveValidation(BuyerGstBox, BuyerGstErrorText, allowEmpty: true);
         ActualThemeChanged += (_, _) => { UpdateSegmentedVisuals(); UpdateNoteNumber(); };
         InvoiceRepeater.ItemsSource = _bills;
         PaymentRepeater.ItemsSource = _payments;
@@ -1061,6 +1062,13 @@ public sealed partial class CalculatorPage : Page
 
             if (!string.IsNullOrWhiteSpace(NoteNumberBox.Text) && (!int.TryParse(NoteNumberBox.Text.Trim(), out var checkNo) || checkNo <= 0))
                 Flag(NoteNumberBox, "Debit Note Number (must be 1, 2, 3...)", true, () => string.IsNullOrWhiteSpace(NoteNumberBox.Text) || (int.TryParse(NoteNumberBox.Text.Trim(), out var n) && n > 0));
+
+            if (!string.IsNullOrWhiteSpace(BuyerGstBox.Text))
+            {
+                var gstRes = GstinValidator.ValidateForSave(BuyerGstBox.Text, allowEmpty: true);
+                if (gstRes.State == GstinValidationState.Invalid)
+                    Flag(BuyerGstBox, $"Customer GSTIN ({gstRes.ErrorMessage})", true, () => GstinValidator.ValidateForSave(BuyerGstBox.Text, allowEmpty: true).State != GstinValidationState.Invalid);
+            }
 
             if (missing.Count > 0 || invalid.Count > 0)
             {

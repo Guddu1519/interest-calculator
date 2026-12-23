@@ -24,6 +24,17 @@ public partial class App : Application
         Store = new DataStore(folder);
     }
 
+    public static Microsoft.UI.Xaml.Media.Brush ThemeBrush(FrameworkElement host, string key)
+    {
+        var themeKey = host.ActualTheme == ElementTheme.Dark ? "Dark" : "Light";
+        if (Current.Resources.ThemeDictionaries.TryGetValue(themeKey, out var dictObj)
+            && dictObj is ResourceDictionary dict
+            && dict.TryGetValue(key, out var val)
+            && val is Microsoft.UI.Xaml.Media.Brush brush)
+            return brush;
+        return (Microsoft.UI.Xaml.Media.Brush)Current.Resources[key];
+    }
+
     public static void ApplyTheme(string theme)
     {
         if (((App)Current)._window?.Content is FrameworkElement root)
@@ -34,6 +45,8 @@ public partial class App : Application
                 "Dark" => ElementTheme.Dark,
                 _ => ElementTheme.Default
             };
+            if (((App)Current)._window is MainWindow mw)
+                mw.ApplyTitleBarTheme();
         }
     }
 

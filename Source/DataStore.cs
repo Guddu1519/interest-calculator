@@ -623,6 +623,12 @@ public sealed class DataStore
             InterestPayments = note.InterestPayments ?? [],
             AuditTrail = note.AuditTrail ?? []
         };
+        if (idExists && restored.Data?.Fields is not null)
+        {
+            var prefix = Data.Company.NormalizedPrefix;
+            restored.Data.Fields["noteNo"] = Data.Company.UseFinancialYearReset ? $"{prefix}{fy}/{id}" : $"{prefix}{id}";
+            restored.AuditTrail.Add($"{DateTime.Now:dd/MM/yyyy HH:mm} — Restored from Trash; reassigned from {note.Number} to {restored.Number} to avoid duplicate");
+        }
         Data.Register.Deleted.Remove(note);
         Data.Register.Notes.Add(restored);
         if (!Data.Company.UseFinancialYearReset)

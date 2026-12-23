@@ -62,3 +62,26 @@ copilot plugin install winui@winappcli
 
 For Claude Code or Codex, follow the
 [installation instructions](https://github.com/microsoft/WinAppCli#-using-with-ai-coding-agents).
+
+## Permanent Version-Wise Backup Policy (MANDATORY)
+
+Every official application version MUST have a complete, SHA-256-verified backup under:
+
+```text
+D:\MTM Interest Calculator Backups\
+├── Application Versions\Version-XXX\
+├── Database Snapshots\
+├── Pre-Rollback Backups\
+├── Backup Logs\
+├── Backup-History.csv
+├── Create-Backup.bat
+├── Restore-App-Version.bat
+└── Verify-Backups.bat
+```
+
+Rules for all future development sessions:
+1. **Never overwrite or auto-delete** any existing `Version-XXX` backup.
+2. Before modifying code for a new official version, confirm the previous version has a `VERIFIED_PASS` backup via `Verify-Backups.bat`.
+3. After completing and testing a new official version, run `D:\MTM Interest Calculator Backups\Create-Backup.bat` (or `Create-Backup.ps1`) and verify `PASS` status.
+4. Keep **application rollback** (`Option 1 — Restore Application Only`) and **historical database rollback** (`Option 2`) strictly separated. Never overwrite live accounting data automatically.
+5. **Secondary physical backup**: Mirror all version backups and database snapshots to an independent physical/external drive configured via `secondaryBackupPath` in `backup-config.json`. A separate partition on the same physical disk (e.g., `C:` and `D:` on `Disk 0`) is NOT an independent secondary backup and must be rejected with a warning. When the secondary destination is offline, retain the `D:` backup and queue sync in `pending-sync.json` to resume when available.

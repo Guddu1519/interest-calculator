@@ -5,13 +5,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    Title="Interest Calculator"
+    Title="MTM Interest Calculator"
     mc:Ignorable="d">
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden" Background="{ThemeResource AppGroupedBackgroundBrush}">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="U" Modifiers="Menu" Invoked="SwitchCompanyAccelerator_Invoked"/>
         </Grid.KeyboardAccelerators>
@@ -21,75 +21,159 @@
         </Grid.RowDefinitions>
 
         <TitleBar x:Name="AppTitleBar"
-                  Title="Interest Calculator"
+                  Title="MTM Interest Calculator"
                   Subtitle="Debit Notes &amp; Overdue Interest">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="Assets/AppIcon.ico" />
             </TitleBar.IconSource>
         </TitleBar>
 
-        <NavigationView x:Name="NavView"
-                        Grid.Row="1"
-                        IsBackButtonVisible="Collapsed"
-                        IsPaneToggleButtonVisible="False"
-                        IsSettingsVisible="True"
-                        PaneDisplayMode="LeftCompact"
-                        CompactPaneLength="48"
-                        SelectionChanged="NavView_SelectionChanged">
-            <NavigationView.MenuItems>
-                <NavigationViewItem Content="Calculator" Tag="calculator" Icon="Calculator" ToolTipService.ToolTip="Calculator"/>
-                <NavigationViewItem Content="Register" Tag="register" Icon="Library" ToolTipService.ToolTip="Register"/>
-            </NavigationView.MenuItems>
-            <Grid>
+        <!-- Desktop Workspace Shell: Deep Navy Horizontal Nav Bar (#102B4B) -->
+        <Grid x:Name="WorkspaceHost" Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border x:Name="TopNavBar"
+                    Grid.Row="0"
+                    Background="{ThemeResource AppNavBarBackgroundBrush}"
+                    Height="42"
+                    Padding="12,0,16,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2" VerticalAlignment="Stretch">
+                        <Button x:Name="NavCalcButton"
+                                Click="NavCalc_Click"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="0"
+                                Padding="14,0"
+                                Height="42"
+                                VerticalAlignment="Stretch">
+                            <Grid Height="42">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE8EF;" FontSize="14" Foreground="White"/>
+                                    <TextBlock Text="Calculator" FontSize="13" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Border x:Name="NavCalcUnderline" Height="3" Background="{ThemeResource AppNavAccentUnderlineBrush}" VerticalAlignment="Bottom" Visibility="Visible"/>
+                            </Grid>
+                        </Button>
+
+                        <Button x:Name="NavRegButton"
+                                Click="NavReg_Click"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="0"
+                                Padding="14,0"
+                                Height="42"
+                                VerticalAlignment="Stretch">
+                            <Grid Height="42">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE8F1;" FontSize="14" Foreground="White"/>
+                                    <TextBlock Text="Register" FontSize="13" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Border x:Name="NavRegUnderline" Height="3" Background="{ThemeResource AppNavAccentUnderlineBrush}" VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                            </Grid>
+                        </Button>
+
+                        <Button x:Name="NavSettingsButton"
+                                Click="NavSettings_Click"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="0"
+                                Padding="14,0"
+                                Height="42"
+                                VerticalAlignment="Stretch">
+                            <Grid Height="42">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE713;" FontSize="14" Foreground="White"/>
+                                    <TextBlock Text="Settings" FontSize="13" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <Border x:Name="NavSettingsUnderline" Height="3" Background="{ThemeResource AppNavAccentUnderlineBrush}" VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Clean Active Company Switcher on Right -->
+                    <Button x:Name="NavCompanyButton"
+                            Grid.Column="2"
+                            Click="SwitchCompanyNav_Click"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            CornerRadius="3"
+                            Padding="10,4"
+                            MinHeight="30"
+                            VerticalAlignment="Center"
+                            ToolTipService.ToolTip="Switch Company (Alt+U)">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Viewbox Width="14" Height="14" VerticalAlignment="Center">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M 6 22 V 4 A 2 2 0 0 1 8 2 H 16 A 2 2 0 0 1 18 4 V 22 Z M 6 12 H 4 A 2 2 0 0 0 2 14 V 20 A 2 2 0 0 0 4 22 H 6 M 18 9 H 20 A 2 2 0 0 1 22 11 V 20 A 2 2 0 0 1 20 22 H 18 M 10 6 H 14 M 10 10 H 14 M 10 14 H 14 M 10 18 H 14" Stroke="#DCE9F8" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock x:Name="NavCompanyNameText" Text="Company" FontSize="12.5" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                            <FontIcon Glyph="&#xE70D;" FontSize="10" Foreground="#B7CDE6" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1">
                 <Frame x:Name="ContentFrame"/>
                 <Frame x:Name="SettingsFrame" Visibility="Collapsed"/>
             </Grid>
-        </NavigationView>
+        </Grid>
 
         <!-- First-time installation data folder setup overlay -->
         <Grid x:Name="FirstRunOverlay"
               Grid.Row="1"
-              Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+              Background="{ThemeResource AppGroupedBackgroundBrush}"
               Visibility="Collapsed">
-            <Border MaxWidth="560"
+            <Border MaxWidth="540"
                     VerticalAlignment="Center"
                     HorizontalAlignment="Center"
                     Margin="24"
                     Style="{StaticResource CardBorderStyle}"
-                    Padding="32">
-                <StackPanel Spacing="18">
+                    Padding="28">
+                <StackPanel Spacing="16">
                     <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                        <Border Width="44" Height="44" CornerRadius="10" Background="{StaticResource BrandNavyBrush}">
-                            <FontIcon Glyph="&#xE8F4;" Foreground="White" FontSize="20"/>
+                        <Border Width="40" Height="40" CornerRadius="4" Background="{StaticResource BrandNavyBrush}">
+                            <FontIcon Glyph="&#xE8F4;" Foreground="White" FontSize="18"/>
                         </Border>
                         <StackPanel VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="Welcome to Interest Calculator" FontSize="22" FontWeight="SemiBold"/>
+                            <TextBlock Text="Welcome to Interest Calculator" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
                             <TextBlock Text="First-time storage setup" Style="{StaticResource CaptionLabelStyle}"/>
                         </StackPanel>
                     </StackPanel>
 
-                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                    <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource AppSecondaryTextBrush}" FontSize="13">
                         Choose where you want to store your debit notes, company settings, and local data file on this PC. You will only be asked this once, and you can change it later in Settings.
                     </TextBlock>
 
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Data storage folder" FontWeight="SemiBold"/>
-                        <Grid ColumnSpacing="10">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Data storage folder" FontWeight="SemiBold" FontSize="13"/>
+                        <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="FirstRunFolderBox" IsReadOnly="True"/>
-                            <Button Grid.Column="1" Content="Browse..." Click="BrowseFirstRunFolder_Click"/>
+                            <TextBox x:Name="FirstRunFolderBox" IsReadOnly="True" CornerRadius="3"/>
+                            <Button Grid.Column="1" Content="Browse..." Style="{StaticResource ApplePillButtonStyle}" Click="BrowseFirstRunFolder_Click"/>
                         </Grid>
                         <TextBlock x:Name="FirstRunFilePreview" Style="{StaticResource CaptionLabelStyle}" TextWrapping="Wrap"/>
                     </StackPanel>
 
                     <InfoBar x:Name="FirstRunErrorBar" Severity="Error" IsOpen="False" IsClosable="True" Visibility="Collapsed"/>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                        <Button Content="Use Default" Click="UseDefaultFolder_Click"/>
-                        <Button Content="Continue" Style="{StaticResource AccentButtonStyle}" Click="ConfirmFirstRun_Click"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button Content="Use Default" Style="{StaticResource ApplePillButtonStyle}" Click="UseDefaultFolder_Click"/>
+                        <Button Content="Continue" Style="{StaticResource ApplePrimaryPillButtonStyle}" Click="ConfirmFirstRun_Click"/>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" Margin="0,4,0,0">

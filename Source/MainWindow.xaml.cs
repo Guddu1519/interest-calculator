@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Storage.Pickers;
@@ -7,6 +8,34 @@ namespace InterestCalculatorNative;
 
 public sealed partial class MainWindow : Window
 {
+    private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    private const int GWL_WNDPROC = -4;
+    private const uint WM_SYSCOMMAND = 0x0112;
+    private const uint WM_NCLBUTTONDBLCLK = 0x00A3;
+    private const uint WM_DISPLAYCHANGE = 0x007E;
+    private const uint WM_DPICHANGED = 0x02E0;
+    private const int SC_SIZE = 0xF000;
+    private const int SC_MOVE = 0xF010;
+    private const int SC_RESTORE = 0xF120;
+    private const int HTCAPTION = 2;
+    private const int SW_MAXIMIZE = 3;
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, WndProcDelegate newProc);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtrRaw64(IntPtr hWnd, int nIndex, IntPtr newProc);
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallWindowProc(IntPtr lpPrevWndFunc, IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    private IntPtr _hwnd;
+    private IntPtr _oldWndProc;
+    private WndProcDelegate? _wndProcDelegate;
+    private bool _enforcingMaximize;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -15,12 +44,25 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon("Assets/AppIcon.ico");
+        RootGrid.ActualThemeChanged += (_, _) => ApplyTitleBarTheme();
+        ApplyTitleBarTheme();
 
+        // Permanent maximized-only mode on the main application window only
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        {
             presenter.Maximize();
+            presenter.IsMaximizable = false;
+            presenter.IsResizable = false;
+            presenter.IsMinimizable = true;
+        }
+        InstallMaximizedOnlyHook();
 
         App.PrintService.Register(this);
-        Closed += (_, _) => App.PrintService.Unregister();
+        Closed += (_, _) =>
+        {
+            RemoveMaximizedOnlyHook();
+            App.PrintService.Unregister();
+        };
 
         var envOverride = Environment.GetEnvironmentVariable("INTEREST_CALCULATOR_DATA_DIR");
         if (!string.IsNullOrWhiteSpace(envOverride) || App.Config.SetupCompleted)
@@ -33,9 +75,79 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void InstallMaximizedOnlyHook()
+    {
+        try
+        {
+            _hwnd = WindowNative.GetWindowHandle(this);
+            if (_hwnd == IntPtr.Zero) return;
+            _wndProcDelegate = MainWindowProc;
+            _oldWndProc = SetWindowLongPtr64(_hwnd, GWL_WNDPROC, _wndProcDelegate);
+        }
+        catch { }
+    }
+
+    private void RemoveMaximizedOnlyHook()
+    {
+        try
+        {
+            if (_hwnd != IntPtr.Zero && _oldWndProc != IntPtr.Zero)
+            {
+                SetWindowLongPtrRaw64(_hwnd, GWL_WNDPROC, _oldWndProc);
+                _oldWndProc = IntPtr.Zero;
+            }
+        }
+        catch { }
+    }
+
+    private IntPtr MainWindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        if (msg == WM_NCLBUTTONDBLCLK && wParam.ToInt32() == HTCAPTION)
+        {
+            // Prevent title-bar double-click from restoring to a smaller window
+            return IntPtr.Zero;
+        }
+        if (msg == WM_SYSCOMMAND)
+        {
+            var cmd = wParam.ToInt32() & 0xFFF0;
+            if (cmd == SC_SIZE || cmd == SC_MOVE)
+            {
+                // Block manual resize / drag-restore / snap dragging on main window
+                return IntPtr.Zero;
+            }
+            if (cmd == SC_RESTORE)
+            {
+                if (IsIconic(hWnd))
+                {
+                    // Restoring from taskbar: always return directly to maximized state
+                    ShowWindow(hWnd, SW_MAXIMIZE);
+                }
+                return IntPtr.Zero;
+            }
+        }
+        if ((msg == WM_DISPLAYCHANGE || msg == WM_DPICHANGED) && !_enforcingMaximize && !IsIconic(hWnd))
+        {
+            _enforcingMaximize = true;
+            try
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    try
+                    {
+                        if (!IsIconic(hWnd))
+                            ShowWindow(hWnd, SW_MAXIMIZE);
+                    }
+                    finally { _enforcingMaximize = false; }
+                });
+            }
+            catch { _enforcingMaximize = false; }
+        }
+        return CallWindowProc(_oldWndProc, hWnd, msg, wParam, lParam);
+    }
+
     private void ShowFirstRunSetup()
     {
-        NavView.Visibility = Visibility.Collapsed;
+        WorkspaceHost.Visibility = Visibility.Collapsed;
         FirstRunOverlay.Visibility = Visibility.Visible;
         SetFirstRunFolder(App.Config.DataFolder ?? AppConfig.DefaultDataFolder);
     }
@@ -87,7 +199,7 @@ public sealed partial class MainWindow : Window
             App.Config.Save();
 
             FirstRunOverlay.Visibility = Visibility.Collapsed;
-            NavView.Visibility = Visibility.Visible;
+            WorkspaceHost.Visibility = Visibility.Visible;
             StartWorkspace();
         }
         catch (Exception ex)
@@ -100,8 +212,8 @@ public sealed partial class MainWindow : Window
     private void StartWorkspace()
     {
         App.InitializeStore();
-        NavView.SelectedItem = NavView.MenuItems[0];
-        ContentFrame.Navigate(typeof(CalculatorPage));
+        UpdateActiveCompanyDisplay();
+        NavigateToSection("calculator");
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             if (SettingsFrame.Content is null)
@@ -109,12 +221,67 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    public void ClearToasts()
+    {
+        ToastHost.Children.Clear();
+    }
+
+    public void UpdateActiveCompanyDisplay()
     {
         if (App.Store is null) return;
+        NavCompanyNameText.Text = App.Store.ActiveProfile.DisplayName;
+    }
 
-        if (args.IsSettingsSelected)
+    public void ApplyTitleBarTheme()
+    {
+        try
         {
+            var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
+            var tb = AppWindow.TitleBar;
+            tb.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+            tb.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+            tb.ButtonForegroundColor = isDark
+                ? Windows.UI.Color.FromArgb(255, 226, 234, 242)
+                : Windows.UI.Color.FromArgb(255, 24, 44, 69);
+            tb.ButtonInactiveForegroundColor = isDark
+                ? Windows.UI.Color.FromArgb(255, 148, 163, 184)
+                : Windows.UI.Color.FromArgb(255, 101, 113, 127);
+            tb.ButtonHoverBackgroundColor = isDark
+                ? Windows.UI.Color.FromArgb(255, 38, 51, 65)
+                : Windows.UI.Color.FromArgb(255, 231, 237, 244);
+            tb.ButtonHoverForegroundColor = isDark
+                ? Microsoft.UI.Colors.White
+                : Windows.UI.Color.FromArgb(255, 24, 44, 69);
+            tb.ButtonPressedBackgroundColor = isDark
+                ? Windows.UI.Color.FromArgb(255, 48, 78, 109)
+                : Windows.UI.Color.FromArgb(255, 214, 221, 229);
+        }
+        catch { }
+    }
+
+    private void UpdateNavVisuals(string activeTag)
+    {
+        var activeBg = App.ThemeBrush(RootGrid, "AppNavActiveBackgroundBrush");
+        var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+
+        NavCalcButton.Background = activeTag == "calculator" ? activeBg : transparent;
+        NavRegButton.Background = activeTag == "register" ? activeBg : transparent;
+        NavSettingsButton.Background = activeTag == "settings" ? activeBg : transparent;
+
+        NavCalcUnderline.Visibility = activeTag == "calculator" ? Visibility.Visible : Visibility.Collapsed;
+        NavRegUnderline.Visibility = activeTag == "register" ? Visibility.Visible : Visibility.Collapsed;
+        NavSettingsUnderline.Visibility = activeTag == "settings" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void NavigateToSection(string tag)
+    {
+        if (App.Store is null) return;
+        UpdateNavVisuals(tag);
+        UpdateActiveCompanyDisplay();
+
+        if (tag == "settings")
+        {
+            ClearToasts();
             if (SettingsFrame.Content is null)
                 SettingsFrame.Navigate(typeof(SettingsPage), null, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo());
             else if (SettingsFrame.Content is SettingsPage sp)
@@ -126,26 +293,25 @@ public sealed partial class MainWindow : Window
 
         SettingsFrame.Visibility = Visibility.Collapsed;
         ContentFrame.Visibility = Visibility.Visible;
+        ClearToasts();
 
-        if (args.SelectedItem is NavigationViewItem item)
-        {
-            switch (item.Tag?.ToString())
-            {
-                case "calculator":
-                    ContentFrame.Navigate(typeof(CalculatorPage));
-                    break;
-                case "register":
-                    ContentFrame.Navigate(typeof(RegisterPage));
-                    break;
-            }
-        }
+        if (tag == "calculator")
+            ContentFrame.Navigate(typeof(CalculatorPage));
+        else if (tag == "register")
+            ContentFrame.Navigate(typeof(RegisterPage));
     }
+
+    private void NavCalc_Click(object sender, RoutedEventArgs e) => NavigateToSection("calculator");
+    private void NavReg_Click(object sender, RoutedEventArgs e) => NavigateToSection("register");
+    private void NavSettings_Click(object sender, RoutedEventArgs e) => NavigateToSection("settings");
+    private async void SwitchCompanyNav_Click(object sender, RoutedEventArgs e) => await ShowCompanySwitchDialogAsync();
 
     public void OpenCalculatorForNote(int? noteId)
     {
         SettingsFrame.Visibility = Visibility.Collapsed;
         ContentFrame.Visibility = Visibility.Visible;
-        NavView.SelectedItem = NavView.MenuItems[0];
+        UpdateNavVisuals("calculator");
+        UpdateActiveCompanyDisplay();
         ContentFrame.Navigate(typeof(CalculatorPage), noteId);
     }
 
@@ -153,7 +319,8 @@ public sealed partial class MainWindow : Window
     {
         SettingsFrame.Visibility = Visibility.Collapsed;
         ContentFrame.Visibility = Visibility.Visible;
-        NavView.SelectedItem = NavView.MenuItems[1];
+        UpdateNavVisuals("register");
+        UpdateActiveCompanyDisplay();
         ContentFrame.Navigate(typeof(RegisterPage));
     }
 
@@ -238,6 +405,7 @@ public sealed partial class MainWindow : Window
             if (chosen.Id != App.Store.ActiveProfile.Id)
             {
                 App.Store.SwitchCompany(chosen.Id);
+                UpdateActiveCompanyDisplay();
                 if (SettingsFrame.Visibility == Visibility.Visible && SettingsFrame.Content is SettingsPage sp)
                     sp.RefreshIfNeeded();
                 else if (ContentFrame.Content is RegisterPage rp)
@@ -374,14 +542,14 @@ public sealed partial class MainWindow : Window
 
     public async Task<ContentDialogResult> ShowModalDialogAsync(ContentDialog dialog)
     {
-        UiMotion.SetBackgroundStageDimmed(NavView, true);
+        UiMotion.SetBackgroundStageDimmed(WorkspaceHost, true);
         try
         {
             return await dialog.ShowAsync();
         }
         finally
         {
-            UiMotion.SetBackgroundStageDimmed(NavView, false);
+            UiMotion.SetBackgroundStageDimmed(WorkspaceHost, false);
         }
     }
 }

@@ -10,83 +10,235 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Apple Design Skill Tokens (references/tokens.md) -->
+            <!-- Exact Round-2 Centralized Light & Dark Design System -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="AppGroupedBackgroundBrush" Color="#F2F2F7"/>
+                    <SolidColorBrush x:Key="AppNavBarBackgroundBrush" Color="#102B4B"/>
+                    <SolidColorBrush x:Key="AppNavActiveBackgroundBrush" Color="#24496F"/>
+                    <SolidColorBrush x:Key="AppNavAccentUnderlineBrush" Color="#4DA3F5"/>
+                    <SolidColorBrush x:Key="AppCommandBarBrush" Color="#F2F5F8"/>
+                    <SolidColorBrush x:Key="AppInspectorBrush" Color="#F3F6F9"/>
+                    <SolidColorBrush x:Key="AppTableHeaderBrush" Color="#E7EDF4"/>
+                    <SolidColorBrush x:Key="AppTableAltRowBrush" Color="#F8FAFC"/>
+                    <SolidColorBrush x:Key="AppTableSelectedRowBrush" Color="#E6F0FA"/>
+                    <SolidColorBrush x:Key="AppPrimaryTextBrush" Color="#182C45"/>
+                    <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#65717F"/>
+                    <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#CBD5E1"/>
+
+                    <!-- Segmented Control Tokens -->
+                    <SolidColorBrush x:Key="AppSegTrackBrush" Color="#E6ECF2"/>
+                    <SolidColorBrush x:Key="AppSegSelectedBgBrush" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="AppSegSelectedFgBrush" Color="#182C45"/>
+                    <SolidColorBrush x:Key="AppSegUnselectedFgBrush" Color="#65717F"/>
+
+                    <!-- PDN Lifecycle Badge Tokens -->
+                    <SolidColorBrush x:Key="PdnBadgeNewBgBrush" Color="#E7EDF4"/>
+                    <SolidColorBrush x:Key="PdnBadgeNewFgBrush" Color="#182C45"/>
+                    <SolidColorBrush x:Key="PdnBadgeIssuedBgBrush" Color="#E7F6EC"/>
+                    <SolidColorBrush x:Key="PdnBadgeIssuedFgBrush" Color="#166534"/>
+                    <SolidColorBrush x:Key="PdnBadgeEditingBgBrush" Color="#FEF3C7"/>
+                    <SolidColorBrush x:Key="PdnBadgeEditingFgBrush" Color="#92400E"/>
+
+                    <!-- Uniform 4-edge TextBox & ComboBox Overrides (eliminates WinUI bottom-accent elevation border!) -->
+                    <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1.5</Thickness>
+                    <Thickness x:Key="ComboBoxBorderThemeThickness">1</Thickness>
+                    <CornerRadius x:Key="ControlCornerRadius">3</CornerRadius>
+                    <CornerRadius x:Key="OverlayCornerRadius">6</CornerRadius>
+                    <SolidColorBrush x:Key="ControlElevationBorderBrush" Color="#D6DDE5"/>
+                    <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="#D6DDE5"/>
+                    <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="#C2CDD9"/>
+                    <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="#D6DDE5"/>
+                    <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="#0967B5"/>
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#F5F7FA"/>
+                    <SolidColorBrush x:Key="TextControlForeground" Color="#182C45"/>
+                    <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#334155"/>
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#D6DDE5"/>
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#9FB0C3"/>
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#0967B5"/>
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#F8FAFC"/>
+                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#F5F7FA"/>
+                    <SolidColorBrush x:Key="ComboBoxForeground" Color="#182C45"/>
+                    <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#334155"/>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#D6DDE5"/>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#9FB0C3"/>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#0967B5"/>
+                    <SolidColorBrush x:Key="ComboBoxElevationBorderBrush" Color="#D6DDE5"/>
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedDisabled" Color="#64748B"/>
+                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#FFFFFF"/>
+
+                    <!-- Compatibility resource keys -->
+                    <SolidColorBrush x:Key="AppGroupedBackgroundBrush" Color="#FFFFFF"/>
                     <SolidColorBrush x:Key="AppCellBackgroundBrush" Color="#FFFFFF"/>
-                    <SolidColorBrush x:Key="AppSubtleCellBrush" Color="#F8F8FA"/>
-                    <SolidColorBrush x:Key="AppSeparatorBrush" Color="#E5E5EA"/>
-                    <SolidColorBrush x:Key="AppTintedFillBrush" Color="#1F787880"/>
-                    <SolidColorBrush x:Key="AppleAccentFillBrush" Color="#0071EC"/>
-                    <SolidColorBrush x:Key="AppleAccentTextBrush" Color="#0062CE"/>
-                    <AcrylicBrush x:Key="AppToolbarAcrylicBrush" TintColor="#FFFFFF" TintOpacity="0.82" FallbackColor="#F9F9FB"/>
+                    <SolidColorBrush x:Key="AppSubtleCellBrush" Color="#F3F6F9"/>
+                    <SolidColorBrush x:Key="AppSeparatorBrush" Color="#D6DDE5"/>
+                    <SolidColorBrush x:Key="AppTintedFillBrush" Color="#E6ECF2"/>
+                    <SolidColorBrush x:Key="AppleAccentFillBrush" Color="#0967B5"/>
+                    <SolidColorBrush x:Key="AppleAccentTextBrush" Color="#0967B5"/>
+                    <SolidColorBrush x:Key="AppToolbarAcrylicBrush" Color="#F2F5F8"/>
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="AppGroupedBackgroundBrush" Color="#000000"/>
-                    <SolidColorBrush x:Key="AppCellBackgroundBrush" Color="#1C1C1E"/>
-                    <SolidColorBrush x:Key="AppSubtleCellBrush" Color="#2C2C2E"/>
-                    <SolidColorBrush x:Key="AppSeparatorBrush" Color="#38383A"/>
-                    <SolidColorBrush x:Key="AppTintedFillBrush" Color="#3D787880"/>
-                    <SolidColorBrush x:Key="AppleAccentFillBrush" Color="#0974DF"/>
-                    <SolidColorBrush x:Key="AppleAccentTextBrush" Color="#3F9EFF"/>
-                    <AcrylicBrush x:Key="AppToolbarAcrylicBrush" TintColor="#1C1C1E" TintOpacity="0.85" FallbackColor="#1C1C1E"/>
+                    <SolidColorBrush x:Key="AppNavBarBackgroundBrush" Color="#101D2C"/>
+                    <SolidColorBrush x:Key="AppNavActiveBackgroundBrush" Color="#304E6D"/>
+                    <SolidColorBrush x:Key="AppNavAccentUnderlineBrush" Color="#5FB0FF"/>
+                    <SolidColorBrush x:Key="AppCommandBarBrush" Color="#263341"/>
+                    <SolidColorBrush x:Key="AppInspectorBrush" Color="#222E3B"/>
+                    <SolidColorBrush x:Key="AppTableHeaderBrush" Color="#2D3D4E"/>
+                    <SolidColorBrush x:Key="AppTableAltRowBrush" Color="#202B38"/>
+                    <SolidColorBrush x:Key="AppTableSelectedRowBrush" Color="#233A52"/>
+                    <SolidColorBrush x:Key="AppPrimaryTextBrush" Color="#E2EAF2"/>
+                    <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#A9B8C8"/>
+                    <SolidColorBrush x:Key="AppBorderStrongBrush" Color="#39495B"/>
+
+                    <!-- Segmented Control Tokens (High-Contrast Dark Mode) -->
+                    <SolidColorBrush x:Key="AppSegTrackBrush" Color="#16202B"/>
+                    <SolidColorBrush x:Key="AppSegSelectedBgBrush" Color="#304E6D"/>
+                    <SolidColorBrush x:Key="AppSegSelectedFgBrush" Color="#FFFFFF"/>
+                    <SolidColorBrush x:Key="AppSegUnselectedFgBrush" Color="#A9B8C8"/>
+
+                    <!-- PDN Lifecycle Badge Tokens -->
+                    <SolidColorBrush x:Key="PdnBadgeNewBgBrush" Color="#2D3D4E"/>
+                    <SolidColorBrush x:Key="PdnBadgeNewFgBrush" Color="#E2EAF2"/>
+                    <SolidColorBrush x:Key="PdnBadgeIssuedBgBrush" Color="#183826"/>
+                    <SolidColorBrush x:Key="PdnBadgeIssuedFgBrush" Color="#4ADE80"/>
+                    <SolidColorBrush x:Key="PdnBadgeEditingBgBrush" Color="#3B2F14"/>
+                    <SolidColorBrush x:Key="PdnBadgeEditingFgBrush" Color="#FCD34D"/>
+
+                    <!-- Uniform 4-edge TextBox & ComboBox Overrides (Dark Mode) -->
+                    <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1.5</Thickness>
+                    <Thickness x:Key="ComboBoxBorderThemeThickness">1</Thickness>
+                    <CornerRadius x:Key="ControlCornerRadius">3</CornerRadius>
+                    <CornerRadius x:Key="OverlayCornerRadius">6</CornerRadius>
+                    <SolidColorBrush x:Key="ControlElevationBorderBrush" Color="#39495B"/>
+                    <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="#39495B"/>
+                    <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="#485B70"/>
+                    <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="#39495B"/>
+                    <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="#4DA3F5"/>
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#1B2430"/>
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#222E3B"/>
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1B2430"/>
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#1D2733"/>
+                    <SolidColorBrush x:Key="TextControlForeground" Color="#E2EAF2"/>
+                    <SolidColorBrush x:Key="TextControlForegroundDisabled" Color="#C2CFD9"/>
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#39495B"/>
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#566C84"/>
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#4DA3F5"/>
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#1B2430"/>
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#222E3B"/>
+                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#1D2733"/>
+                    <SolidColorBrush x:Key="ComboBoxForeground" Color="#E2EAF2"/>
+                    <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="#C2CFD9"/>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#39495B"/>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#566C84"/>
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#4DA3F5"/>
+                    <SolidColorBrush x:Key="ComboBoxElevationBorderBrush" Color="#39495B"/>
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedDisabled" Color="#64748B"/>
+                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedDisabled" Color="#FFFFFF"/>
+
+                    <!-- Compatibility resource keys -->
+                    <SolidColorBrush x:Key="AppGroupedBackgroundBrush" Color="#1B2430"/>
+                    <SolidColorBrush x:Key="AppCellBackgroundBrush" Color="#1B2430"/>
+                    <SolidColorBrush x:Key="AppSubtleCellBrush" Color="#222E3B"/>
+                    <SolidColorBrush x:Key="AppSeparatorBrush" Color="#39495B"/>
+                    <SolidColorBrush x:Key="AppTintedFillBrush" Color="#2D3D4E"/>
+                    <SolidColorBrush x:Key="AppleAccentFillBrush" Color="#0967B5"/>
+                    <SolidColorBrush x:Key="AppleAccentTextBrush" Color="#63B3F5"/>
+                    <SolidColorBrush x:Key="AppToolbarAcrylicBrush" Color="#263341"/>
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <Color x:Key="BrandNavyColor">#0A2E5C</Color>
-            <Color x:Key="BrandNavyDarkColor">#071D3B</Color>
+            <Color x:Key="BrandNavyColor">#102B4B</Color>
+            <Color x:Key="BrandNavyDarkColor">#0B2038</Color>
             <SolidColorBrush x:Key="BrandNavyBrush" Color="{StaticResource BrandNavyColor}"/>
             <SolidColorBrush x:Key="BrandNavyDarkBrush" Color="{StaticResource BrandNavyDarkColor}"/>
 
-            <!-- Apple Grouped Card: Radius 14, Padding 20 -> Inner SubtleCard: max(14/2, 14-0-20) = 7 -->
+            <!-- Accessible Focus Visuals -->
+            <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="#0967B5"/>
+            <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="Transparent"/>
+
+            <!-- Flat Desktop Section Container -->
             <Style x:Key="CardBorderStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource AppCellBackgroundBrush}"/>
-                <Setter Property="CornerRadius" Value="14"/>
-                <Setter Property="Padding" Value="20"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource AppSeparatorBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="4"/>
+                <Setter Property="Padding" Value="16"/>
             </Style>
 
             <Style x:Key="SubtleCardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource AppSubtleCellBrush}"/>
-                <Setter Property="CornerRadius" Value="7"/>
-                <Setter Property="Padding" Value="12"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource AppSeparatorBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="3"/>
+                <Setter Property="Padding" Value="10,6"/>
             </Style>
 
+            <!-- Desktop Buttons (4 DIP corner radius, 32-34 DIP height) -->
             <Style x:Key="ApplePrimaryPillButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
-                <Setter Property="MinHeight" Value="42"/>
-                <Setter Property="CornerRadius" Value="7"/>
-                <Setter Property="Padding" Value="18,10"/>
+                <Setter Property="MinHeight" Value="32"/>
+                <Setter Property="CornerRadius" Value="4"/>
+                <Setter Property="Padding" Value="14,5"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="FontSize" Value="13"/>
                 <Setter Property="Background" Value="{ThemeResource AppleAccentFillBrush}"/>
+                <Setter Property="Foreground" Value="White"/>
                 <Setter Property="BorderThickness" Value="0"/>
             </Style>
 
             <Style x:Key="ApplePillButtonStyle" TargetType="Button">
-                <Setter Property="MinHeight" Value="36"/>
-                <Setter Property="CornerRadius" Value="7"/>
-                <Setter Property="Padding" Value="14,7"/>
-                <Setter Property="Background" Value="{ThemeResource AppTintedFillBrush}"/>
-                <Setter Property="BorderThickness" Value="0"/>
-                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="MinHeight" Value="32"/>
+                <Setter Property="CornerRadius" Value="4"/>
+                <Setter Property="Padding" Value="12,5"/>
+                <Setter Property="Background" Value="{ThemeResource AppCellBackgroundBrush}"/>
+                <Setter Property="BorderBrush" Value="{ThemeResource AppBorderStrongBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Foreground" Value="{ThemeResource AppPrimaryTextBrush}"/>
+                <Setter Property="FontWeight" Value="Medium"/>
+                <Setter Property="FontSize" Value="12.5"/>
             </Style>
 
             <Style x:Key="SectionHeadingStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="17"/>
+                <Setter Property="FontSize" Value="15"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}"/>
+                <Setter Property="Foreground" Value="{ThemeResource AppPrimaryTextBrush}"/>
             </Style>
 
             <Style x:Key="GroupHeaderStyle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontSize" Value="11"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
-                <Setter Property="CharacterSpacing" Value="60"/>
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
-                <Setter Property="Margin" Value="8,4,0,6"/>
+                <Setter Property="CharacterSpacing" Value="50"/>
+                <Setter Property="Foreground" Value="{ThemeResource AppSecondaryTextBrush}"/>
+                <Setter Property="Margin" Value="0,2,0,4"/>
             </Style>
 
             <Style x:Key="CaptionLabelStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="12"/>
-                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <Setter Property="Foreground" Value="{ThemeResource AppSecondaryTextBrush}"/>
+            </Style>
+
+            <!-- Global Flat Desktop 4-Edge Borders (overrides WinUI 3 elevation LinearGradientBrush!) -->
+            <Style TargetType="TextBox">
+                <Setter Property="BorderBrush" Value="{ThemeResource AppBorderStrongBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="3"/>
+                <Setter Property="MinHeight" Value="32"/>
+                <Setter Property="Background" Value="{ThemeResource TextControlBackground}"/>
+                <Setter Property="Foreground" Value="{ThemeResource TextControlForeground}"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+            </Style>
+
+            <Style TargetType="ComboBox">
+                <Setter Property="BorderBrush" Value="{ThemeResource AppBorderStrongBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="3"/>
+                <Setter Property="MinHeight" Value="32"/>
+                <Setter Property="Background" Value="{ThemeResource ComboBoxBackground}"/>
+                <Setter Property="Foreground" Value="{ThemeResource ComboBoxForeground}"/>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

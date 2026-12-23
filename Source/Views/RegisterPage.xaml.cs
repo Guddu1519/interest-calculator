@@ -19,7 +19,11 @@ public sealed partial class RegisterPage : Page
     {
         InitializeComponent();
         UiMotion.BindInfoBars(RegisterStatusBar);
-        ActualThemeChanged += (_, _) => { if (App.Store is not null) Refresh(); };
+        ActualThemeChanged += (_, _) =>
+        {
+            UpdateFilterVisuals();
+            if (App.Store is not null) Refresh();
+        };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -31,10 +35,10 @@ public sealed partial class RegisterPage : Page
 
     private void UpdateFilterVisuals()
     {
-        var activeBg = (Brush)Application.Current.Resources["AppCellBackgroundBrush"];
+        var activeBg = App.ThemeBrush(this, "AppSegSelectedBgBrush");
         var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        var activeFg = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
-        var inactiveFg = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        var activeFg = App.ThemeBrush(this, "AppSegSelectedFgBrush");
+        var inactiveFg = App.ThemeBrush(this, "AppSegUnselectedFgBrush");
 
         foreach (var btn in new[] { FilterAllBtn, FilterPendingBtn, FilterSettledBtn })
         {
@@ -54,7 +58,7 @@ public sealed partial class RegisterPage : Page
         var pendingTotal = allNotes.Where(n => !n.IsCancelled && !n.IsSettled).Sum(n => Math.Max(0m, DisplayAmount(n) - n.AmountReceived));
         TotalCountText.Text = allNotes.Count.ToString();
         TotalValueText.Text = Format.Money(pendingTotal);
-        TotalBilledCaption.Text = $"Total billed: {Format.Money(totalBilled)}";
+        TotalBilledCaption.Text = Format.Money(totalBilled);
         RegisterSubtitle.Text = $"Active company: {Store.ActiveProfile.DisplayName} — View, settle, batch print, or export party statements";
 
         var validIds = allNotes.Select(n => n.Id).ToHashSet();
@@ -65,7 +69,7 @@ public sealed partial class RegisterPage : Page
             .OrderByDescending(n => n.Id)
             .Where(n => _statusFilter switch
             {
-                "Pending" => !n.IsSettled,
+                "Pending" => !n.IsCancelled && !n.IsSettled,
                 "Settled" => n.IsSettled,
                 _ => true
             })
@@ -73,87 +77,137 @@ public sealed partial class RegisterPage : Page
             .ToList();
 
         RegisterRows.Children.Clear();
+        EmptyStateText.Text = allNotes.Count == 0
+            ? "No debit notes saved yet. Click + New Debit Note to get started."
+            : "No saved debit notes match your filter.";
         EmptyStateText.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var isDark = ActualTheme == ElementTheme.Dark;
-        var rowSeparatorBrush = new SolidColorBrush(isDark
-            ? Windows.UI.Color.FromArgb(255, 56, 56, 58)
-            : Windows.UI.Color.FromArgb(255, 229, 229, 234));
+        var rowSeparatorBrush = App.ThemeBrush(this, "AppSeparatorBrush");
+        var altRowBrush = App.ThemeBrush(this, "AppTableAltRowBrush");
+        var selectedRowBrush = App.ThemeBrush(this, "AppTableSelectedRowBrush");
+        var normalRowBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
         for (var i = 0; i < filtered.Count; i++)
         {
             var note = filtered[i];
-            var isLast = i == filtered.Count - 1;
+            var isSelected = _selectedIds.Contains(note.Id);
+            var rowIndex = i;
             var rowBorder = new Border
             {
+                Background = isSelected ? selectedRowBrush : (i % 2 == 1 ? altRowBrush : normalRowBrush),
                 BorderBrush = rowSeparatorBrush,
-                BorderThickness = new Thickness(0, 0, 0, isLast ? 0 : 1),
-                Padding = new Thickness(18, 12, 18, 12)
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(18, 6, 18, 6)
             };
 
             var grid = new Grid { ColumnSpacing = 12 };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(85) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(95) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 180 });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(124) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(114) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(346) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(336) });
 
             var rowCheck = new CheckBox
             {
-                IsChecked = _selectedIds.Contains(note.Id),
+                IsChecked = isSelected,
                 MinWidth = 0,
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            rowCheck.Checked += (_, _) => { _selectedIds.Add(note.Id); UpdateBatchBar(filtered); };
-            rowCheck.Unchecked += (_, _) => { _selectedIds.Remove(note.Id); UpdateBatchBar(filtered); };
+            rowCheck.Checked += (_, _) =>
+            {
+                _selectedIds.Add(note.Id);
+                rowBorder.Background = selectedRowBrush;
+                UpdateBatchBar(filtered);
+            };
+            rowCheck.Unchecked += (_, _) =>
+            {
+                _selectedIds.Remove(note.Id);
+                rowBorder.Background = rowIndex % 2 == 1 ? altRowBrush : normalRowBrush;
+                UpdateBatchBar(filtered);
+            };
 
-            var numText = new TextBlock { Text = note.Number, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-            var dateText = new TextBlock { Text = note.Date, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            var numText = new TextBlock { Text = note.Number, FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            var dateText = new TextBlock { Text = note.Date, FontSize = 12.5, Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
             Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(dateText, FontNumeralAlignment.Tabular);
-            var buyerText = new TextBlock { Text = note.Buyer, FontWeight = Microsoft.UI.Text.FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var buyerText = new TextBlock { Text = note.Buyer, FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             var displayAmount = DisplayAmount(note);
-            var totalText = new TextBlock { Text = Format.Money(displayAmount), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
+            var totalText = new TextBlock { Text = Format.Money(displayAmount), FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, TextAlignment = TextAlignment.Right };
             Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(totalText, FontNumeralAlignment.Tabular);
             if (note.PrincipalOutstanding > 0m)
                 ToolTipService.SetToolTip(totalText, $"Principal: {Format.Money(note.PrincipalOutstanding)} + Interest DN: {Format.Money(note.EffectiveDebitNoteValue)}");
 
             var statusText = note.EffectiveStatus;
-            var (pillBg, pillFg, pillBorder) = statusText switch
+            var (pillBg, pillFg, pillBorder, dotColor) = statusText switch
             {
                 "Cancelled" => isDark
-                    ? (Windows.UI.Color.FromArgb(40, 148, 163, 184), Windows.UI.Color.FromArgb(255, 203, 213, 225), Windows.UI.Color.FromArgb(70, 148, 163, 184))
-                    : (Windows.UI.Color.FromArgb(28, 100, 116, 139), Windows.UI.Color.FromArgb(255, 71, 85, 105), Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+                    ? (Windows.UI.Color.FromArgb(45, 148, 163, 184), Windows.UI.Color.FromArgb(255, 203, 213, 225), Windows.UI.Color.FromArgb(100, 148, 163, 184), Windows.UI.Color.FromArgb(255, 148, 163, 184))
+                    : (Windows.UI.Color.FromArgb(255, 244, 246, 249), Windows.UI.Color.FromArgb(255, 78, 93, 108), Windows.UI.Color.FromArgb(255, 208, 215, 222), Windows.UI.Color.FromArgb(255, 91, 107, 122)),
                 "Paid" => isDark
-                    ? (Windows.UI.Color.FromArgb(48, 52, 211, 153), Windows.UI.Color.FromArgb(255, 74, 222, 128), Windows.UI.Color.FromArgb(90, 52, 211, 153))
-                    : (Windows.UI.Color.FromArgb(32, 22, 163, 74), Windows.UI.Color.FromArgb(255, 21, 128, 61), Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+                    ? (Windows.UI.Color.FromArgb(45, 34, 197, 94), Windows.UI.Color.FromArgb(255, 134, 239, 172), Windows.UI.Color.FromArgb(110, 74, 222, 128), Windows.UI.Color.FromArgb(255, 74, 222, 128))
+                    : (Windows.UI.Color.FromArgb(255, 243, 250, 245), Windows.UI.Color.FromArgb(255, 27, 122, 67), Windows.UI.Color.FromArgb(255, 189, 220, 199), Windows.UI.Color.FromArgb(255, 30, 135, 75)),
                 "Partially Paid" => isDark
-                    ? (Windows.UI.Color.FromArgb(48, 251, 191, 36), Windows.UI.Color.FromArgb(255, 251, 191, 36), Windows.UI.Color.FromArgb(90, 251, 191, 36))
-                    : (Windows.UI.Color.FromArgb(32, 217, 119, 6), Windows.UI.Color.FromArgb(255, 180, 83, 9), Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+                    ? (Windows.UI.Color.FromArgb(45, 245, 158, 11), Windows.UI.Color.FromArgb(255, 252, 211, 77), Windows.UI.Color.FromArgb(110, 251, 191, 36), Windows.UI.Color.FromArgb(255, 251, 191, 36))
+                    : (Windows.UI.Color.FromArgb(255, 255, 249, 236), Windows.UI.Color.FromArgb(255, 154, 103, 0), Windows.UI.Color.FromArgb(255, 238, 217, 168), Windows.UI.Color.FromArgb(255, 180, 116, 0)),
                 _ => isDark // Unpaid — Red
-                    ? (Windows.UI.Color.FromArgb(50, 239, 68, 68), Windows.UI.Color.FromArgb(255, 252, 165, 165), Windows.UI.Color.FromArgb(95, 248, 113, 113))
-                    : (Windows.UI.Color.FromArgb(32, 220, 38, 38), Windows.UI.Color.FromArgb(255, 185, 28, 28), Windows.UI.Color.FromArgb(0, 0, 0, 0))
+                    ? (Windows.UI.Color.FromArgb(45, 239, 68, 68), Windows.UI.Color.FromArgb(255, 252, 165, 165), Windows.UI.Color.FromArgb(110, 248, 113, 113), Windows.UI.Color.FromArgb(255, 248, 113, 113))
+                    : (Windows.UI.Color.FromArgb(255, 255, 245, 245), Windows.UI.Color.FromArgb(255, 185, 28, 28), Windows.UI.Color.FromArgb(255, 241, 198, 198), Windows.UI.Color.FromArgb(255, 200, 40, 40))
             };
+
+            var statusContent = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 5,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            statusContent.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+            {
+                Width = 6,
+                Height = 6,
+                Fill = new SolidColorBrush(dotColor),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            statusContent.Children.Add(new TextBlock
+            {
+                Text = statusText,
+                FontSize = 12,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(pillFg),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var transparentBg = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            var hoverBg = new SolidColorBrush(isDark
+                ? Windows.UI.Color.FromArgb(28, 255, 255, 255)
+                : Windows.UI.Color.FromArgb(14, 15, 23, 42));
 
             var statusBtn = new Button
             {
-                Content = statusText,
+                Content = statusContent,
                 IsEnabled = !note.IsCancelled,
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(10, 4, 10, 4),
-                MinHeight = 26,
-                FontSize = 12,
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                BorderBrush = new SolidColorBrush(pillBorder),
-                BorderThickness = new Thickness(isDark ? 1 : 0),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(6, 3, 6, 3),
+                MinWidth = 0,
+                MinHeight = 0,
+                BorderThickness = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush(pillBg),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Background = transparentBg,
                 Foreground = new SolidColorBrush(pillFg)
             };
+            if (!note.IsCancelled)
+            {
+                statusBtn.PointerEntered += (_, _) => statusBtn.Background = hoverBg;
+                statusBtn.PointerExited += (_, _) => { if (statusBtn.FocusState == FocusState.Unfocused) statusBtn.Background = transparentBg; };
+                statusBtn.GotFocus += (_, _) => statusBtn.Background = hoverBg;
+                statusBtn.LostFocus += (_, _) => statusBtn.Background = transparentBg;
+            }
             ToolTipService.SetToolTip(statusBtn, note.IsSettled ? "Click to restore status from recorded payments" : "Click to mark Paid");
             statusBtn.Click += (_, _) =>
             {
@@ -162,11 +216,11 @@ public sealed partial class RegisterPage : Page
             };
 
             var pillStyle = (Style)Application.Current.Resources["ApplePillButtonStyle"];
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["ApplePrimaryPillButtonStyle"], MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
-            var printBtn = new Button { Content = "Print", Style = pillStyle, MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
-            var pdfBtn = new Button { Content = "Party PDF", Style = pillStyle, MinHeight = 32, Padding = new Thickness(12, 5, 12, 5) };
-            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Style = pillStyle, MinHeight = 32, Padding = new Thickness(9, 5, 9, 5) };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var openBtn = new Button { Content = "Open", Style = (Style)Application.Current.Resources["ApplePrimaryPillButtonStyle"], MinHeight = 28, FontSize = 12, Padding = new Thickness(11, 3, 11, 3) };
+            var printBtn = new Button { Content = "Print", Style = pillStyle, MinHeight = 28, FontSize = 12, Padding = new Thickness(10, 3, 10, 3) };
+            var pdfBtn = new Button { Content = "Party PDF", Style = pillStyle, MinHeight = 28, FontSize = 12, Padding = new Thickness(10, 3, 10, 3) };
+            var delBtn = new Button { Content = new SymbolIcon(Symbol.Delete), Style = pillStyle, MinHeight = 28, Padding = new Thickness(8, 3, 8, 3) };
             ToolTipService.SetToolTip(delBtn, "Move to Trash");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(delBtn, $"Delete {note.Number}");
 
@@ -254,7 +308,7 @@ public sealed partial class RegisterPage : Page
         var select = SelectAllCheckBox.IsChecked == true;
         var query = SearchBox.Text?.Trim() ?? "";
         var visible = Store.Data.Register.Notes
-            .Where(n => _statusFilter switch { "Pending" => !n.IsSettled, "Settled" => n.IsSettled, _ => true })
+            .Where(n => _statusFilter switch { "Pending" => !n.IsCancelled && !n.IsSettled, "Settled" => n.IsSettled, _ => true })
             .Where(n => $"{n.Number} {n.Buyer} {n.Date}".Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
@@ -277,7 +331,7 @@ public sealed partial class RegisterPage : Page
     {
         var query = SearchBox.Text?.Trim() ?? "";
         var filtered = Store.Data.Register.Notes
-            .Where(n => _statusFilter switch { "Pending" => !n.IsSettled, "Settled" => n.IsSettled, _ => true })
+            .Where(n => _statusFilter switch { "Pending" => !n.IsCancelled && !n.IsSettled, "Settled" => n.IsSettled, _ => true })
             .Where(n => $"{n.Number} {n.Buyer} {n.Date}".Contains(query, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (filtered.Count == 0)
@@ -321,14 +375,54 @@ public sealed partial class RegisterPage : Page
         modeBox.SelectedIndex = 0;
         var refBox = new TextBox { Header = "Reference / UTR / Cheque No.", PlaceholderText = "Optional reference" };
 
+        var errBar = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = true, IsOpen = false, Visibility = Visibility.Collapsed };
         var dialog = new ContentDialog
         {
             Title = $"Record Interest Payment — {note.Number}",
-            Content = new StackPanel { Spacing = 8, Width = 380, Children = { dateBox, amtBox, modeBox, refBox } },
+            Content = new StackPanel { Spacing = 8, Width = 380, Children = { errBar, dateBox, amtBox, modeBox, refBox } },
             PrimaryButtonText = "Record Receipt",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
+            RequestedTheme = ActualTheme,
             XamlRoot = XamlRoot
+        };
+        dialog.PrimaryButtonClick += (s, args) =>
+        {
+            FieldValidation.ClearAll(dateBox, amtBox);
+            var missing = new List<string>();
+            var invalid = new List<string>();
+            Control? firstBad = null;
+
+            if (string.IsNullOrWhiteSpace(dateBox.Text))
+            {
+                FieldValidation.MarkInvalid(dateBox, () => Format.TryParseDate(dateBox.Text, out _)); missing.Add("Payment Date"); firstBad ??= dateBox;
+            }
+            else if (!Format.TryParseDate(dateBox.Text, out _))
+            {
+                FieldValidation.MarkInvalid(dateBox, () => Format.TryParseDate(dateBox.Text, out _)); invalid.Add("Payment Date (use dd-mm-yyyy)"); firstBad ??= dateBox;
+            }
+
+            if (string.IsNullOrWhiteSpace(amtBox.Text))
+            {
+                FieldValidation.MarkInvalid(amtBox, () => Format.TryParseMoney(amtBox.Text, out var v) && v > 0m && v <= note.OutstandingInterestBalance); missing.Add("Interest Payment Amount"); firstBad ??= amtBox;
+            }
+            else if (!Format.TryParseMoney(amtBox.Text, out var parsedAmt) || parsedAmt <= 0m)
+            {
+                FieldValidation.MarkInvalid(amtBox, () => Format.TryParseMoney(amtBox.Text, out var v) && v > 0m && v <= note.OutstandingInterestBalance); invalid.Add("Interest Payment Amount (must be > 0)"); firstBad ??= amtBox;
+            }
+            else if (parsedAmt > note.OutstandingInterestBalance)
+            {
+                FieldValidation.MarkInvalid(amtBox, () => Format.TryParseMoney(amtBox.Text, out var v) && v > 0m && v <= note.OutstandingInterestBalance); invalid.Add($"Interest Payment Amount (max {Format.Money(note.OutstandingInterestBalance)})"); firstBad ??= amtBox;
+            }
+
+            if (missing.Count > 0 || invalid.Count > 0)
+            {
+                args.Cancel = true;
+                errBar.Message = FieldValidation.BuildMessage(missing, invalid);
+                errBar.Visibility = Visibility.Visible;
+                errBar.IsOpen = true;
+                FieldValidation.FocusFirst(firstBad);
+            }
         };
         if (await App.MainAppWindow.ShowModalDialogAsync(dialog) != ContentDialogResult.Primary) return;
 
@@ -364,7 +458,7 @@ public sealed partial class RegisterPage : Page
             contentPanel.Children.Add(new TextBlock
             {
                 Text = $"Current Status: {currentNote.EffectiveStatus}",
-                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush")
             });
 
             InterestPaymentReceipt? toDelete = null;
@@ -376,11 +470,11 @@ public sealed partial class RegisterPage : Page
                 {
                     Padding = new Thickness(12),
                     CornerRadius = new CornerRadius(8),
-                    Background = (Brush)Application.Current.Resources["AppTintedFillBrush"],
+                    Background = App.ThemeBrush(this, "AppTintedFillBrush"),
                     Child = new TextBlock
                     {
                         Text = "No interest payment transactions recorded for this debit note.",
-                        Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                        Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush")
                     }
                 });
             }
@@ -406,7 +500,7 @@ public sealed partial class RegisterPage : Page
                         {
                             Text = remarks,
                             FontSize = 12,
-                            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                            Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush")
                         });
                     }
 
@@ -853,7 +947,7 @@ public sealed partial class RegisterPage : Page
             {
                 Text = $"{gstin}Will be assigned: {nextNo}",
                 FontSize = 12,
-                Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"]
+                Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush")
             });
             list.Items.Add(new ListViewItem { Content = rowPanel, Tag = comp });
         }

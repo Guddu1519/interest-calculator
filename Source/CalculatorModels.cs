@@ -355,9 +355,13 @@ public static class Format
         if (TryParseDate(value, out var date)) return date;
         throw new ArgumentException("Enter a real date as dd-mm-yyyy.");
     }
+    public static bool TryParseMoney(string? value, out decimal number)
+    {
+        return decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out number) && number >= 0;
+    }
     public static decimal ParseMoney(string? value, string label)
     {
-        if (decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) && number >= 0) return number;
+        if (TryParseMoney(value, out var number)) return number;
         throw new ArgumentException($"Enter a valid {label}.");
     }
 }

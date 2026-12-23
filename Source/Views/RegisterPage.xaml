@@ -14,151 +14,187 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Translucent Apple-style Header -->
-        <Border Grid.Row="0"
-                Background="{ThemeResource AppToolbarAcrylicBrush}"
-                BorderBrush="{ThemeResource AppSeparatorBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="24,14">
-            <Grid ColumnSpacing="16">
+        <!-- Clean Page Header (matches 03-Register.png) -->
+        <Border Grid.Row="0" Background="{ThemeResource AppCellBackgroundBrush}" Padding="20,12,20,10">
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="Debit Note Register" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="RegisterSubtitle" Style="{StaticResource CaptionLabelStyle}"/>
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="Debit Note Register" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                    <TextBlock x:Name="RegisterSubtitle" Style="{StaticResource CaptionLabelStyle}" Visibility="Collapsed"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <Button Content="Register PDF" Style="{StaticResource ApplePillButtonStyle}" MinHeight="38" Click="ExportRegisterPdf_Click"/>
-                    <Button Content="Customer Statement" Style="{StaticResource ApplePillButtonStyle}" MinHeight="38" Click="PartyStatement_Click"/>
-                    <Button Content="+ New Debit Note" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="38" Click="NewNote_Click"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ApplePillButtonStyle}" MinHeight="32" Click="ExportRegisterPdf_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <Viewbox Width="15" Height="15">
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M 15 2 H 6 A 2 2 0 0 0 4 4 V 20 A 2 2 0 0 0 6 22 H 18 A 2 2 0 0 0 20 20 V 7 Z M 14 2 V 6 A 2 2 0 0 0 16 8 H 20 M 12 18 V 12 M 9 15 L 12 18 L 15 15" Stroke="{ThemeResource AppPrimaryTextBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="Register PDF" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ApplePillButtonStyle}" MinHeight="32" Click="PartyStatement_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE8F1;" FontSize="13" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                            <TextBlock Text="Customer Statement" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Content="+ New Debit Note" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="32" Click="NewNote_Click"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel HorizontalAlignment="Stretch" Padding="24,20" Spacing="16">
+        <!-- Compact Bordered Horizontal Summary Strip (matches 03-Register.png) -->
+        <Border Grid.Row="1" Margin="20,4,20,10" Background="{ThemeResource AppCommandBarBrush}" BorderBrush="{ThemeResource AppSeparatorBrush}" BorderThickness="1" CornerRadius="4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.7*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
 
-                <!-- Summary & Search -->
-                <Grid ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Padding="18,10" Spacing="2">
+                    <TextBlock Text="SAVED NOTES" FontSize="10.5" FontWeight="SemiBold" CharacterSpacing="50" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                    <TextBlock x:Name="TotalCountText" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppPrimaryTextBrush}" Text="0"/>
+                </StackPanel>
+
+                <Border Grid.Column="1" Width="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,8"/>
+
+                <StackPanel Grid.Column="2" Padding="18,10" Spacing="2">
+                    <TextBlock Text="PENDING RECEIVABLE" FontSize="10.5" FontWeight="SemiBold" CharacterSpacing="50" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                    <TextBlock x:Name="TotalValueText" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppPrimaryTextBrush}" Text="₹0.00"/>
+                </StackPanel>
+
+                <Border Grid.Column="3" Width="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,8"/>
+
+                <StackPanel Grid.Column="4" Padding="18,10" Spacing="2">
+                    <TextBlock Text="TOTAL BILLED" FontSize="10.5" FontWeight="SemiBold" CharacterSpacing="50" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                    <TextBlock x:Name="TotalBilledCaption" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AppPrimaryTextBrush}" Text="₹0.00"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Search & Filter Row -->
+        <Grid Grid.Row="2" Padding="20,0,20,10" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="SearchBox"
+                     Grid.Column="0"
+                     PlaceholderText="Search voucher, party or date (Ctrl+F)"
+                     CornerRadius="3"
+                     MinHeight="32"
+                     FontSize="12.5"
+                     TextChanged="SearchBox_TextChanged"
+                     VerticalAlignment="Center"/>
+
+            <Border Grid.Column="1"
+                    Background="{ThemeResource AppSegTrackBrush}"
+                    BorderBrush="{ThemeResource AppBorderStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="2"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button x:Name="FilterAllBtn" Content="All" Tag="All" Click="StatusFilter_Click" CornerRadius="3" Padding="12,4" MinHeight="26" FontSize="12" BorderThickness="0" FontWeight="SemiBold"/>
+                    <Button x:Name="FilterPendingBtn" Content="Pending" Tag="Pending" Click="StatusFilter_Click" CornerRadius="3" Padding="12,4" MinHeight="26" FontSize="12" BorderThickness="0" FontWeight="SemiBold"/>
+                    <Button x:Name="FilterSettledBtn" Content="Settled" Tag="Settled" Click="StatusFilter_Click" CornerRadius="3" Padding="12,4" MinHeight="26" FontSize="12" BorderThickness="0" FontWeight="SemiBold"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Contextual Batch Action Bar -->
+        <StackPanel Grid.Row="3">
+            <Border x:Name="BatchActionBar"
+                    Background="{ThemeResource AppTableSelectedRowBrush}"
+                    BorderBrush="{ThemeResource AppSeparatorBrush}"
+                    BorderThickness="0,1,0,1"
+                    Padding="20,6"
+                    Visibility="Collapsed">
+                <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="170"/>
-                        <ColumnDefinition Width="Auto" MinWidth="250"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-
-                    <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="18">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="SAVED NOTES" Style="{StaticResource GroupHeaderStyle}" Margin="0"/>
-                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                                <TextBlock x:Name="TotalCountText" FontSize="28" FontWeight="Bold" Text="0"/>
-                            </Viewbox>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="18">
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="PENDING RECEIVABLE" Style="{StaticResource GroupHeaderStyle}" Margin="0"/>
-                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                                <TextBlock x:Name="TotalValueText" FontSize="26" FontWeight="Bold" Text="₹0.00"/>
-                            </Viewbox>
-                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
-                                <TextBlock x:Name="TotalBilledCaption" Style="{StaticResource CaptionLabelStyle}" Text="Total billed: ₹0.00"/>
-                            </Viewbox>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="18">
-                        <Grid ColumnSpacing="14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBox x:Name="SearchBox"
-                                     Grid.Column="0"
-                                     Header="Search saved notes (Ctrl+F)"
-                                     PlaceholderText="Filter by voucher number, party name, or date..."
-                                     CornerRadius="7"
-                                     TextChanged="SearchBox_TextChanged"
-                                     VerticalAlignment="Center"/>
-                            <Border Grid.Column="1"
-                                    VerticalAlignment="Bottom"
-                                    Background="{ThemeResource AppTintedFillBrush}"
-                                    CornerRadius="10"
-                                    Padding="3">
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <Button x:Name="FilterAllBtn" Content="All" Tag="All" Click="StatusFilter_Click" CornerRadius="7" Padding="12,5" MinHeight="30" BorderThickness="0" FontWeight="SemiBold"/>
-                                    <Button x:Name="FilterPendingBtn" Content="Pending" Tag="Pending" Click="StatusFilter_Click" CornerRadius="7" Padding="12,5" MinHeight="30" BorderThickness="0" FontWeight="SemiBold"/>
-                                    <Button x:Name="FilterSettledBtn" Content="Settled" Tag="Settled" Click="StatusFilter_Click" CornerRadius="7" Padding="12,5" MinHeight="30" BorderThickness="0" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Border>
+                    <TextBlock x:Name="BatchCountText" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button x:Name="BatchPrintBtn" Content="Print Selected" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="28" Padding="12,3" FontSize="12" Click="BatchPrint_Click"/>
+                        <Button x:Name="BatchPdfBtn" Content="Export Selected PDFs..." Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3" FontSize="12" Click="BatchPdf_Click"/>
+                        <Button Content="Mark Settled" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3" FontSize="12" Click="BatchSettle_Click"/>
+                        <Button Content="Clear" Style="{StaticResource ApplePillButtonStyle}" MinHeight="28" Padding="10,3" FontSize="12" Click="BatchClear_Click"/>
+                    </StackPanel>
                 </Grid>
+            </Border>
 
-                <!-- Batch Action Bar -->
-                <Border x:Name="BatchActionBar" Style="{StaticResource CardBorderStyle}" Padding="18,12" Visibility="Collapsed">
+            <InfoBar x:Name="RegisterStatusBar" IsOpen="False" IsClosable="True" CornerRadius="0" Visibility="Collapsed"/>
+        </StackPanel>
+
+        <!-- Flat Accounting Register Table with Synchronized Horizontal Scroll -->
+        <ScrollViewer Grid.Row="4"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Disabled"
+                      Background="{ThemeResource AppCellBackgroundBrush}">
+            <Grid MinWidth="980">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Fixed Table Header (#E7EDF4) -->
+                <Border Grid.Row="0"
+                        Background="{ThemeResource AppTableHeaderBrush}"
+                        BorderBrush="{ThemeResource AppSeparatorBrush}"
+                        BorderThickness="0,1,0,1"
+                        Padding="18,8">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="36"/>
+                            <ColumnDefinition Width="88"/>
+                            <ColumnDefinition Width="96"/>
+                            <ColumnDefinition Width="*" MinWidth="180"/>
+                            <ColumnDefinition Width="124"/>
+                            <ColumnDefinition Width="114"/>
+                            <ColumnDefinition Width="336"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="BatchCountText" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button x:Name="BatchPrintBtn" Content="Print Selected" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="34" Padding="14,6" Click="BatchPrint_Click"/>
-                            <Button x:Name="BatchPdfBtn" Content="Export Selected PDFs..." Style="{StaticResource ApplePillButtonStyle}" MinHeight="34" Click="BatchPdf_Click"/>
-                            <Button Content="Mark Settled" Style="{StaticResource ApplePillButtonStyle}" MinHeight="34" Click="BatchSettle_Click"/>
-                            <Button Content="Clear" Style="{StaticResource ApplePillButtonStyle}" MinHeight="34" Click="BatchClear_Click"/>
-                        </StackPanel>
+                        <CheckBox x:Name="SelectAllCheckBox" Grid.Column="0" MinWidth="0" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center" Checked="SelectAll_Changed" Unchecked="SelectAll_Changed"/>
+                        <TextBlock Grid.Column="1" Text="VOUCHER #" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="DATE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="CUSTOMER" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="DN VALUE" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="5" Text="STATUS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="6" Text="ACTIONS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="40" Foreground="{ThemeResource AppPrimaryTextBrush}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
                 </Border>
 
-                <InfoBar x:Name="RegisterStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
-
-                <!-- Apple Inset Grouped Notes List -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="SAVED DEBIT NOTES" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}" Padding="0">
-                        <StackPanel Spacing="0">
-                            <Grid Padding="18,12" ColumnSpacing="12"
-                                  BorderBrush="{ThemeResource AppSeparatorBrush}"
-                                  BorderThickness="0,0,0,1">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="36"/>
-                                    <ColumnDefinition Width="85"/>
-                                    <ColumnDefinition Width="95"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="120"/>
-                                    <ColumnDefinition Width="114"/>
-                                    <ColumnDefinition Width="346"/>
-                                </Grid.ColumnDefinitions>
-                                <CheckBox x:Name="SelectAllCheckBox" Grid.Column="0" MinWidth="0" Padding="0" HorizontalAlignment="Center" VerticalAlignment="Center" Checked="SelectAll_Changed" Unchecked="SelectAll_Changed"/>
-                                <TextBlock Grid.Column="1" Text="VOUCHER #" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="DATE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="3" Text="CUSTOMER" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="4" Text="DN VALUE" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="5" Text="STATUS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Center" TextAlignment="Center" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="6" Text="ACTIONS" FontWeight="SemiBold" Style="{StaticResource CaptionLabelStyle}" HorizontalAlignment="Right" TextAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-
-                            <StackPanel x:Name="RegisterRows" Spacing="0"/>
-
-                            <TextBlock x:Name="EmptyStateText"
-                                       Text="No saved debit notes match your filter."
-                                       HorizontalAlignment="Center"
-                                       Margin="0,28"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </StackPanel>
+                <!-- Scrollable Data Rows -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="0">
+                        <StackPanel x:Name="RegisterRows" Spacing="0"/>
+                        <TextBlock x:Name="EmptyStateText"
+                                   Text="No debit notes saved yet. Click + New Debit Note to get started."
+                                   HorizontalAlignment="Center"
+                                   Margin="0,32"
+                                   Foreground="{ThemeResource AppSecondaryTextBrush}"
+                                   Visibility="Collapsed"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </Page>

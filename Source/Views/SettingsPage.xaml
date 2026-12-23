@@ -12,264 +12,325 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0"
-                Background="{ThemeResource AppToolbarAcrylicBrush}"
-                BorderBrush="{ThemeResource AppSeparatorBrush}"
-                BorderThickness="0,0,0,1"
-                Padding="24,14">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-                <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold"/>
-                <TextBlock Text="Storage location, company profiles, bank accounts, backups, and appearance" Style="{StaticResource CaptionLabelStyle}"/>
-            </StackPanel>
+        <!-- Clean Header (matches 04-Settings.png) -->
+        <Border Grid.Row="0" Background="{ThemeResource AppCellBackgroundBrush}" BorderBrush="{ThemeResource AppSeparatorBrush}" BorderThickness="0,0,0,1" Padding="20,12,20,10">
+            <TextBlock Text="Settings" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
         </Border>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel HorizontalAlignment="Stretch" Padding="24,20" Spacing="18">
+        <!-- 2-Column Category-Based Desktop Workspace -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="224"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-                <!-- Storage -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="LOCAL DATA FOLDER" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="SettingsDataPath" Grid.Column="0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Button Content="Open Data Folder" Style="{StaticResource ApplePillButtonStyle}" Click="OpenDataFolderClicked"/>
-                                    <Button Content="Change Data Folder..." Style="{StaticResource ApplePillButtonStyle}" Click="ChangeDataFolderClicked"/>
-                                </StackPanel>
-                            </Grid>
-                            <InfoBar x:Name="DataFolderStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
+            <!-- Left Category Rail (#F3F6F9) -->
+            <Border Grid.Column="0" Background="{ThemeResource AppInspectorBrush}" BorderBrush="{ThemeResource AppSeparatorBrush}" BorderThickness="0,0,1,0" Padding="0,10">
+                <StackPanel Spacing="2">
+                    <Button x:Name="CatCompanyBtn" Tag="company" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="{ThemeResource AppTableHeaderBrush}" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE731;" FontSize="14" Foreground="{ThemeResource AppleAccentTextBrush}"/>
+                            <TextBlock Text="Company Profiles" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource AppleAccentTextBrush}"/>
                         </StackPanel>
-                    </Border>
+                    </Button>
+                    <Button x:Name="CatBanksBtn" Tag="banks" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE8C7;" FontSize="14" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                            <TextBlock Text="Bank Accounts" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CatCustomersBtn" Tag="customers" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE716;" FontSize="14" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                            <TextBlock Text="Customer Master" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CatPrintBtn" Tag="print" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE749;" FontSize="14" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                            <TextBlock Text="Print Settings" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CatAppearanceBtn" Tag="appearance" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE790;" FontSize="14" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                            <TextBlock Text="Appearance" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CatStorageBtn" Tag="storage" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="14" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                            <TextBlock Text="Storage &amp; Backup" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CatTrashBtn" Tag="trash" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE74D;" FontSize="14" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                            <TextBlock Text="Trash (Deleted PDNs)" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CatAboutBtn" Tag="about" Click="SettingsCat_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="16,9">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE946;" FontSize="14" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                            <TextBlock Text="About &amp; Updates" FontSize="13" FontWeight="Medium" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
+            </Border>
 
-                <!-- Appearance (Apple Segmented Pill Switcher) -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="APPEARANCE" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}">
+            <!-- Right Category Content Surface -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Background="{ThemeResource AppCellBackgroundBrush}">
+                <StackPanel HorizontalAlignment="Stretch" Padding="24,18,24,28" Spacing="14">
+
+                    <!-- Company Profiles Category -->
+                    <StackPanel x:Name="PanelCompany" Spacing="14">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Company Profiles" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="EditCompanyButton" Content="Edit Company Settings" Click="EditCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}"/>
+                                <Button x:Name="SaveCompanyButton" Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" Visibility="Collapsed"/>
+                                <Button x:Name="CancelCompanyEditButton" Content="Cancel" Click="CancelCompanyEditClicked" Style="{StaticResource ApplePillButtonStyle}" Visibility="Collapsed"/>
+                                <Button Content="Customize Print Layout" Click="OpenLayoutDesignerClicked" Style="{StaticResource ApplePillButtonStyle}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="ActiveCompanyBox" Grid.Column="0" Header="Active company" CornerRadius="3" HorizontalAlignment="Stretch" SelectionChanged="ActiveCompanyBox_SelectionChanged"/>
+                            <Button Grid.Column="1" Content="+ Add Company" VerticalAlignment="Bottom" Style="{StaticResource ApplePillButtonStyle}" Click="AddCompanyClicked"/>
+                            <Button x:Name="DeleteCompanyButton" Grid.Column="2" Content="Delete Company" VerticalAlignment="Bottom" Style="{StaticResource ApplePillButtonStyle}" Click="DeleteCompanyClicked"/>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+
+                        <TextBlock Text="Company Details" Style="{StaticResource SectionHeadingStyle}"/>
+                        <Grid ColumnSpacing="12" RowSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBox x:Name="CompanyNameBox" Grid.Row="0" Grid.Column="0" Header="Company name" CornerRadius="3"/>
+                            <TextBox x:Name="CompanyAddressBox" Grid.Row="0" Grid.Column="1" Header="Company address" CornerRadius="3"/>
+                            <TextBox x:Name="CompanyGstBox" Grid.Row="0" Grid.Column="2" Header="GSTIN" CornerRadius="3"/>
+
+                            <ComboBox x:Name="CompanyStateBox" Grid.Row="1" Grid.Column="0" Header="State" HorizontalAlignment="Stretch" CornerRadius="3"/>
+                            <TextBox x:Name="CompanyStateCodeBox" Grid.Row="1" Grid.Column="1" Header="State code" PlaceholderText="08" CornerRadius="3"/>
+                            <TextBox x:Name="CompanyMobileBox" Grid.Row="1" Grid.Column="2" Header="Telephone number(s)" CornerRadius="3"/>
+
+                            <TextBox x:Name="CompanyEmailBox" Grid.Row="2" Grid.Column="0" Header="Email address(es)" CornerRadius="3"/>
+                            <TextBox x:Name="VoucherPrefixBox" Grid.Row="2" Grid.Column="1" Header="Voucher prefix" PlaceholderText="PDN/" CornerRadius="3"/>
+                            <TextBox x:Name="CompanyHsnBox" Grid.Row="2" Grid.Column="2" Header="HSN / SAC Code" PlaceholderText="55132100" CornerRadius="3"/>
+
+                            <TextBox x:Name="SignatoryNameBox" Grid.Row="3" Grid.Column="0" Header="Authorised signatory name (optional)" CornerRadius="3"/>
+                            <TextBox x:Name="SignatoryDesignationBox" Grid.Row="3" Grid.Column="1" Header="Signatory designation" PlaceholderText="Authorised Signatory" CornerRadius="3"/>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+
+                        <TextBlock Text="Document Assets" Style="{StaticResource SectionHeadingStyle}"/>
+                        <Grid ColumnSpacing="24">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="Company Logo" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Button x:Name="ChooseLogoButton" Content="Choose Logo" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseLogoClicked"/>
+                                    <Button x:Name="RemoveLogoButton" Content="Remove Logo" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveLogoClicked"/>
+                                </StackPanel>
+                                <Image x:Name="CompanyLogoPreview" Width="130" Height="56" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="Signature / Stamp" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                    <Button x:Name="ChooseSignatureButton" Content="Choose Signature / Stamp" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseSignatureClicked"/>
+                                    <Button x:Name="RemoveSignatureButton" Content="Remove" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveSignatureClicked"/>
+                                </StackPanel>
+                                <Image x:Name="CompanySignaturePreview" Width="130" Height="48" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True" CornerRadius="3" Visibility="Collapsed"/>
+                    </StackPanel>
+
+                    <!-- Bank Accounts Category -->
+                    <StackPanel x:Name="PanelBanks" Spacing="12" Visibility="Collapsed">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="2">
+                                <TextBlock Text="Bank Accounts (up to 3)" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                                <TextBlock Text="Select any Indian bank (or Other Bank) and enter Account Number &amp; IFSC Code." Style="{StaticResource CaptionLabelStyle}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button Content="Edit Company Settings" Style="{StaticResource ApplePillButtonStyle}" Click="EditCompanyClicked"/>
+                                <Button x:Name="AddBankButton" Content="+ Add Bank Account" Style="{StaticResource ApplePrimaryPillButtonStyle}" Click="AddBankAccountClicked"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+                        <StackPanel x:Name="BankAccountRows" Spacing="8" Visibility="Collapsed"/>
+                        <TextBlock x:Name="EmptyBanksText" Text="No bank accounts configured yet. Click Edit Company Settings, then + Add Bank Account." Style="{StaticResource CaptionLabelStyle}"/>
+                    </StackPanel>
+
+                    <!-- Customer Master Category -->
+                    <StackPanel x:Name="PanelCustomers" Spacing="12" Visibility="Collapsed">
+                        <Grid>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Customer Master" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                                <TextBlock Text="Auto-populates billing address, GSTIN, state code, credit period, and interest rate on debit notes." Style="{StaticResource CaptionLabelStyle}"/>
+                            </StackPanel>
+                            <Button Content="+ Add Customer" Style="{StaticResource ApplePrimaryPillButtonStyle}" Click="AddCustomerClicked" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+                        <StackPanel x:Name="CustomerRows" Spacing="6" Visibility="Collapsed"/>
+                        <TextBlock x:Name="EmptyCustomersText" Text="No saved customers yet." Style="{StaticResource CaptionLabelStyle}" Visibility="Collapsed"/>
+                    </StackPanel>
+
+                    <!-- Print Settings Category -->
+                    <StackPanel x:Name="PanelPrint" Spacing="14" Visibility="Collapsed">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Print Settings" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="Edit Company Settings" Style="{StaticResource ApplePillButtonStyle}" Click="EditCompanyClicked"/>
+                        </Grid>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+
+                        <TextBlock Text="Document Preferences" Style="{StaticResource SectionHeadingStyle}"/>
+                        <Grid ColumnSpacing="20" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <CheckBox x:Name="PrintBankDetailsCheckBox" Grid.Row="0" Grid.Column="0" Content="Print bank details on documents" IsChecked="True"/>
+                            <CheckBox x:Name="PrintSignatureCheckBox" Grid.Row="0" Grid.Column="1" Content="Print signature image on documents" IsChecked="True"/>
+                            <CheckBox x:Name="IncludeAckCheckBox" Grid.Row="1" Grid.Column="0" Content="Include customer acknowledgement" IsChecked="True"/>
+                            <CheckBox x:Name="UseFyResetCheckBox" Grid.Row="1" Grid.Column="1" Content="FY-wise numbering reset (1 Apr – 31 Mar)"/>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+
+                        <TextBlock Text="Preprinted Letterhead" Style="{StaticResource SectionHeadingStyle}"/>
+                        <CheckBox x:Name="LetterheadModeCheckBox" Content="Preprinted letterhead mode (hide company header &amp; apply custom margins in mm)"/>
+                        <Grid x:Name="LetterheadMarginsGrid" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="LetterheadTopBox" Grid.Column="0" Header="Top margin (mm)" InputScope="Number" CornerRadius="3"/>
+                            <TextBox x:Name="LetterheadBottomBox" Grid.Column="1" Header="Bottom margin (mm)" InputScope="Number" CornerRadius="3"/>
+                            <TextBox x:Name="LetterheadLeftBox" Grid.Column="2" Header="Left margin (mm)" InputScope="Number" CornerRadius="3"/>
+                            <TextBox x:Name="LetterheadRightBox" Grid.Column="3" Header="Right margin (mm)" InputScope="Number" CornerRadius="3"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Appearance Category -->
+                    <StackPanel x:Name="PanelAppearance" Spacing="14" Visibility="Collapsed">
+                        <TextBlock Text="Appearance" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
                         <Grid>
                             <StackPanel VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="Application Theme" FontWeight="SemiBold"/>
                                 <TextBlock Text="Follows Windows or stays Light / Dark" Style="{StaticResource CaptionLabelStyle}"/>
                             </StackPanel>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{ThemeResource AppTintedFillBrush}" CornerRadius="10" Padding="3">
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="{ThemeResource AppSegTrackBrush}" BorderBrush="{ThemeResource AppBorderStrongBrush}" BorderThickness="1" CornerRadius="4" Padding="2">
                                 <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <Button x:Name="ThemeSystemBtn" Content="System" Click="ThemeBtn_Click" Tag="System" CornerRadius="7" Padding="14,6" MinHeight="32" BorderThickness="0" FontWeight="SemiBold"/>
-                                    <Button x:Name="ThemeLightBtn" Content="Light" Click="ThemeBtn_Click" Tag="Light" CornerRadius="7" Padding="14,6" MinHeight="32" BorderThickness="0" FontWeight="SemiBold"/>
-                                    <Button x:Name="ThemeDarkBtn" Content="Dark" Click="ThemeBtn_Click" Tag="Dark" CornerRadius="7" Padding="14,6" MinHeight="32" BorderThickness="0" FontWeight="SemiBold"/>
+                                    <Button x:Name="ThemeSystemBtn" Content="System" Click="ThemeBtn_Click" Tag="System" CornerRadius="3" Padding="14,5" MinHeight="30" BorderThickness="0" FontWeight="SemiBold"/>
+                                    <Button x:Name="ThemeLightBtn" Content="Light" Click="ThemeBtn_Click" Tag="Light" CornerRadius="3" Padding="14,5" MinHeight="30" BorderThickness="0" FontWeight="SemiBold"/>
+                                    <Button x:Name="ThemeDarkBtn" Content="Dark" Click="ThemeBtn_Click" Tag="Dark" CornerRadius="3" Padding="14,5" MinHeight="30" BorderThickness="0" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
-                    </Border>
-                </StackPanel>
+                    </StackPanel>
 
-                <!-- Company Profiles & Bank Accounts -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="COMPANY SETTINGS &amp; PROFILES" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel Spacing="14">
-                            <TextBlock Text="Each company has its own separate debit note register, trash, logo, and bank accounts." Style="{StaticResource CaptionLabelStyle}"/>
+                    <!-- Storage & Backup Category -->
+                    <StackPanel x:Name="PanelStorage" Spacing="14" Visibility="Collapsed">
+                        <TextBlock Text="Storage &amp; Backup" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
 
-                            <Grid ColumnSpacing="10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="ActiveCompanyBox"
-                                          Grid.Column="0"
-                                          Header="Active company"
-                                          CornerRadius="8"
-                                          HorizontalAlignment="Stretch"
-                                          SelectionChanged="ActiveCompanyBox_SelectionChanged"/>
-                                <Button Grid.Column="1" Content="+ Add Company" VerticalAlignment="Bottom" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Click="AddCompanyClicked"/>
-                                <Button x:Name="DeleteCompanyButton" Grid.Column="2" Content="Delete Company" VerticalAlignment="Bottom" Style="{StaticResource ApplePillButtonStyle}" Click="DeleteCompanyClicked"/>
-                            </Grid>
-
-                            <Border Height="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,2"/>
-
-                            <TextBox x:Name="CompanyNameBox" Header="Company name" CornerRadius="8"/>
-                            <TextBox x:Name="CompanyAddressBox" Header="Company address" AcceptsReturn="True" MinHeight="70" CornerRadius="8"/>
-                            <Grid ColumnSpacing="14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.2*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="0.8*"/>
-                                    <ColumnDefinition Width="110"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="CompanyGstBox" Grid.Column="0" Header="GSTIN" CornerRadius="8"/>
-                                <TextBox x:Name="CompanyMobileBox" Grid.Column="1" Header="Telephone number(s)" CornerRadius="8"/>
-                                <ComboBox x:Name="CompanyStateBox" Grid.Column="2" Header="STATE" HorizontalAlignment="Stretch" CornerRadius="8"/>
-                                <TextBox x:Name="CompanyStateCodeBox" Grid.Column="3" Header="State code" PlaceholderText="08" CornerRadius="8"/>
-                            </Grid>
-                            <Grid ColumnSpacing="14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="140"/>
-                                    <ColumnDefinition Width="140"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="CompanyEmailBox" Grid.Column="0" Header="Email address(es)" CornerRadius="8"/>
-                                <TextBox x:Name="VoucherPrefixBox" Grid.Column="1" Header="Voucher prefix" PlaceholderText="PDN/" CornerRadius="8"/>
-                                <TextBox x:Name="CompanyHsnBox" Grid.Column="2" Header="HSN / SAC Code" PlaceholderText="55132100" CornerRadius="8"/>
-                            </Grid>
-                            <Grid ColumnSpacing="14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="SignatoryNameBox" Grid.Column="0" Header="Authorised signatory name (optional)" CornerRadius="8"/>
-                                <TextBox x:Name="SignatoryDesignationBox" Grid.Column="1" Header="Signatory designation" PlaceholderText="Authorised Signatory" CornerRadius="8"/>
-                            </Grid>
-                            <Grid ColumnSpacing="20">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Spacing="10">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Button x:Name="ChooseLogoButton" Content="Choose Logo" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseLogoClicked"/>
-                                        <Button x:Name="RemoveLogoButton" Content="Remove Logo" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveLogoClicked"/>
-                                    </StackPanel>
-                                    <Image x:Name="CompanyLogoPreview" Width="130" Height="56" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Spacing="10">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Button x:Name="ChooseSignatureButton" Content="Choose Signature / Stamp" Style="{StaticResource ApplePillButtonStyle}" Click="ChooseSignatureClicked"/>
-                                        <Button x:Name="RemoveSignatureButton" Content="Remove" Style="{StaticResource ApplePillButtonStyle}" Click="RemoveSignatureClicked"/>
-                                    </StackPanel>
-                                    <Image x:Name="CompanySignaturePreview" Width="130" Height="48" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed"/>
-                                </StackPanel>
-                            </Grid>
-
-                            <Border Height="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,2"/>
-
-                            <Grid>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Bank Accounts (up to 3)" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Select any Indian bank (or Other Bank) and enter Account Number &amp; IFSC Code." Style="{StaticResource CaptionLabelStyle}"/>
-                                </StackPanel>
-                                <Button x:Name="AddBankButton" Content="+ Add Bank Account" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Click="AddBankAccountClicked" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <StackPanel x:Name="BankAccountRows" Spacing="8" Visibility="Collapsed"/>
-                            <StackPanel Orientation="Horizontal" Spacing="20">
-                                <CheckBox x:Name="PrintBankDetailsCheckBox" Content="Print bank details on documents" IsChecked="True"/>
-                                <CheckBox x:Name="PrintSignatureCheckBox" Content="Print signature image on documents" IsChecked="True"/>
-                                <CheckBox x:Name="IncludeAckCheckBox" Content="Include customer acknowledgement" IsChecked="True"/>
-                                <CheckBox x:Name="UseFyResetCheckBox" Content="FY-wise numbering reset (1 Apr – 31 Mar)"/>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Local Data Folder" Style="{StaticResource SectionHeadingStyle}"/>
+                            <Border Background="{ThemeResource AppInspectorBrush}" BorderBrush="{ThemeResource AppSeparatorBrush}" BorderThickness="1" CornerRadius="3" Padding="10,7">
+                                <TextBlock x:Name="SettingsDataPath" TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource AppPrimaryTextBrush}" IsTextSelectionEnabled="True"/>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Open Data Folder" Style="{StaticResource ApplePillButtonStyle}" Click="OpenDataFolderClicked"/>
+                                <Button Content="Change Data Folder..." Style="{StaticResource ApplePillButtonStyle}" Click="ChangeDataFolderClicked"/>
                             </StackPanel>
+                        </StackPanel>
+                        <InfoBar x:Name="DataFolderStatusBar" IsOpen="False" IsClosable="True" CornerRadius="3" Visibility="Collapsed"/>
 
-                            <Border Height="1" Background="{ThemeResource AppSeparatorBrush}" Margin="0,2"/>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
 
-                            <CheckBox x:Name="LetterheadModeCheckBox" Content="Preprinted letterhead mode (hide company header &amp; apply custom margins in mm)"/>
-                            <Grid x:Name="LetterheadMarginsGrid" ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="LetterheadTopBox" Grid.Column="0" Header="Top margin (mm)" InputScope="Number" CornerRadius="8"/>
-                                <TextBox x:Name="LetterheadBottomBox" Grid.Column="1" Header="Bottom margin (mm)" InputScope="Number" CornerRadius="8"/>
-                                <TextBox x:Name="LetterheadLeftBox" Grid.Column="2" Header="Left margin (mm)" InputScope="Number" CornerRadius="8"/>
-                                <TextBox x:Name="LetterheadRightBox" Grid.Column="3" Header="Right margin (mm)" InputScope="Number" CornerRadius="8"/>
-                            </Grid>
-
-                            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
-                                <Button x:Name="EditCompanyButton" Content="Edit Company Settings" Click="EditCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="240"/>
-                                <Button x:Name="SaveCompanyButton" Content="Save Company Settings" Click="SaveCompanyClicked" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinWidth="220" Visibility="Collapsed"/>
-                                <Button x:Name="CancelCompanyEditButton" Content="Cancel" Click="CancelCompanyEditClicked" Style="{StaticResource ApplePillButtonStyle}" MinHeight="42" Padding="20,10" Visibility="Collapsed"/>
-                                <Button Content="Customize Print Layout" Click="OpenLayoutDesignerClicked" Style="{StaticResource ApplePillButtonStyle}" MinHeight="42" Padding="20,10"/>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Data Backup" Style="{StaticResource SectionHeadingStyle}"/>
+                            <TextBlock Text="Export or restore all companies, debit notes, and settings as a .json file." Style="{StaticResource CaptionLabelStyle}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Export Backup (.json)" Style="{StaticResource ApplePillButtonStyle}" Click="ExportBackupClicked"/>
+                                <Button Content="Restore Backup (.json)" Style="{StaticResource ApplePillButtonStyle}" Click="RestoreBackupClicked"/>
                             </StackPanel>
-                            <InfoBar x:Name="CompanyStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
                         </StackPanel>
-                    </Border>
-                </StackPanel>
+                        <InfoBar x:Name="BackupStatusBar" IsOpen="False" IsClosable="True" CornerRadius="3" Visibility="Collapsed"/>
+                    </StackPanel>
 
-                <!-- Customer Master -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="CUSTOMER MASTER" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel Spacing="10">
-                            <Grid>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Saved Customers" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Auto-populates billing address, GSTIN, state code, credit period, and interest rate on debit notes." Style="{StaticResource CaptionLabelStyle}"/>
-                                </StackPanel>
-                                <Button Content="+ Add Customer" Style="{StaticResource ApplePillButtonStyle}" Foreground="{ThemeResource AppleAccentTextBrush}" Click="AddCustomerClicked" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <StackPanel x:Name="CustomerRows" Spacing="6" Visibility="Collapsed"/>
-                            <TextBlock x:Name="EmptyCustomersText" Text="No saved customers yet." Style="{StaticResource CaptionLabelStyle}" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                    <!-- Trash Category -->
+                    <StackPanel x:Name="PanelTrash" Spacing="12" Visibility="Collapsed">
+                        <TextBlock Text="Trash (Deleted PDNs)" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+                        <StackPanel x:Name="DeletedRows" Spacing="6" Visibility="Collapsed"/>
+                        <TextBlock x:Name="EmptyTrashText" Text="Trash is empty." Style="{StaticResource CaptionLabelStyle}" Visibility="Collapsed"/>
+                        <InfoBar x:Name="DeletedStatusBar" IsOpen="False" IsClosable="True" CornerRadius="3" Visibility="Collapsed"/>
+                    </StackPanel>
 
-                <!-- Backup & Restore -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="BACKUP &amp; RESTORE" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock Text="Data Backup" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Export or restore all companies, debit notes, and settings as a .json file" Style="{StaticResource CaptionLabelStyle}"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Button Content="Export Backup (.json)" Style="{StaticResource ApplePillButtonStyle}" Click="ExportBackupClicked"/>
-                                    <Button Content="Restore Backup (.json)" Style="{StaticResource ApplePillButtonStyle}" Click="RestoreBackupClicked"/>
-                                </StackPanel>
-                            </Grid>
-                            <InfoBar x:Name="BackupStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
+                    <!-- About & Updates Category -->
+                    <StackPanel x:Name="PanelAbout" Spacing="14" Visibility="Collapsed">
+                        <TextBlock Text="About &amp; Updates" FontSize="17" FontWeight="SemiBold" Foreground="{ThemeResource AppPrimaryTextBrush}"/>
+                        <Border Height="1" Background="{ThemeResource AppSeparatorBrush}"/>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                                <TextBlock x:Name="AboutVersionText" Text="MTM Interest Calculator" FontWeight="SemiBold" FontSize="15"/>
+                                <TextBlock Text="Created &amp; managed by Garvit Jain" Foreground="{ThemeResource AppSecondaryTextBrush}"/>
+                                <HyperlinkButton Content="More projects &amp; links: links.garvitjain.in" NavigateUri="https://links.garvitjain.in" Padding="0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button x:Name="CheckUpdatesButton" Content="Check for Updates" Style="{StaticResource ApplePillButtonStyle}" Click="CheckUpdatesClicked"/>
+                                <Button x:Name="InstallUpdateButton" Content="Download &amp; Install" Style="{StaticResource ApplePrimaryPillButtonStyle}" Click="InstallUpdateClicked" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Grid>
+                        <InfoBar x:Name="UpdateStatusBar" IsOpen="False" IsClosable="True" CornerRadius="3" Visibility="Collapsed"/>
+                    </StackPanel>
                 </StackPanel>
-
-                <!-- Deleted PDNs -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="TRASH (DELETED PDNS)" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel Spacing="10">
-                            <StackPanel x:Name="DeletedRows" Spacing="6" Visibility="Collapsed"/>
-                            <TextBlock x:Name="EmptyTrashText" Text="Trash is empty." Style="{StaticResource CaptionLabelStyle}" Visibility="Collapsed"/>
-                            <InfoBar x:Name="DeletedStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- About & Updates -->
-                <StackPanel Spacing="4">
-                    <TextBlock Text="ABOUT &amp; UPDATES" Style="{StaticResource GroupHeaderStyle}"/>
-                    <Border Style="{StaticResource CardBorderStyle}">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                                    <TextBlock x:Name="AboutVersionText" Text="Interest Calculator" FontWeight="SemiBold" FontSize="15"/>
-                                    <TextBlock Text="Created &amp; managed by Garvit Jain" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                    <HyperlinkButton Content="More projects &amp; links: links.garvitjain.in"
-                                                     NavigateUri="https://links.garvitjain.in"
-                                                     Padding="0"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <Button x:Name="CheckUpdatesButton" Content="Check for Updates" Style="{StaticResource ApplePillButtonStyle}" Click="CheckUpdatesClicked"/>
-                                    <Button x:Name="InstallUpdateButton" Content="Download &amp; Install" Style="{StaticResource ApplePrimaryPillButtonStyle}" MinHeight="36" Click="InstallUpdateClicked" Visibility="Collapsed"/>
-                                </StackPanel>
-                            </Grid>
-                            <InfoBar x:Name="UpdateStatusBar" IsOpen="False" IsClosable="True" CornerRadius="12" Visibility="Collapsed"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </StackPanel>
-        </ScrollViewer>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Page>

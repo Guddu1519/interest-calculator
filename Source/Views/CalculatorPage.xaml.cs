@@ -64,7 +64,9 @@ public sealed partial class CalculatorPage : Page
     public CalculatorPage()
     {
         InitializeComponent();
-        UiMotion.BindInfoBars(StatusInfoBar);
+        // Display Calculator validation & status inline (never overlaying Add Payment, Copy Summary, or Settings!)
+        StatusInfoBar.Closed += (_, _) => StatusInfoBar.Visibility = Visibility.Collapsed;
+        ActualThemeChanged += (_, _) => { UpdateSegmentedVisuals(); UpdateNoteNumber(); };
         InvoiceRepeater.ItemsSource = _bills;
         PaymentRepeater.ItemsSource = _payments;
         BreakdownRepeater.ItemsSource = _breakdowns;
@@ -122,10 +124,10 @@ public sealed partial class CalculatorPage : Page
 
     private void UpdateSegmentedVisuals()
     {
-        var activeBg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AppCellBackgroundBrush"];
+        var activeBg = App.ThemeBrush(this, "AppSegSelectedBgBrush");
         var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        var activeFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
-        var inactiveFg = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        var activeFg = App.ThemeBrush(this, "AppSegSelectedFgBrush");
+        var inactiveFg = App.ThemeBrush(this, "AppSegUnselectedFgBrush");
 
         SingleModeButton.Background = _isMultiMode ? transparent : activeBg;
         SingleModeButton.Foreground = _isMultiMode ? inactiveFg : activeFg;
@@ -172,9 +174,15 @@ public sealed partial class CalculatorPage : Page
         {
             ActivePdnBadgeBorder.Background = _mode switch
             {
-                NoteMode.Issued => new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 22, 163, 74)),
-                NoteMode.Editing => new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 217, 119, 6)),
-                _ => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["BrandNavyBrush"]
+                NoteMode.Issued => App.ThemeBrush(this, "PdnBadgeIssuedBgBrush"),
+                NoteMode.Editing => App.ThemeBrush(this, "PdnBadgeEditingBgBrush"),
+                _ => App.ThemeBrush(this, "PdnBadgeNewBgBrush")
+            };
+            ActivePdnBadge.Foreground = _mode switch
+            {
+                NoteMode.Issued => App.ThemeBrush(this, "PdnBadgeIssuedFgBrush"),
+                NoteMode.Editing => App.ThemeBrush(this, "PdnBadgeEditingFgBrush"),
+                _ => App.ThemeBrush(this, "PdnBadgeNewFgBrush")
             };
         }
         var companyName = Store.Data.Company.Name?.Trim() ?? "";
@@ -742,6 +750,7 @@ public sealed partial class CalculatorPage : Page
         var wasOpen = StatusInfoBar.IsOpen;
         StatusInfoBar.Message = message;
         StatusInfoBar.Severity = severity;
+        StatusInfoBar.Visibility = Visibility.Visible;
         StatusInfoBar.IsOpen = true;
         if (!wasOpen)
             UiMotion.RevealWithMask(StatusInfoBar);
@@ -872,13 +881,14 @@ public sealed partial class CalculatorPage : Page
 
         if (isMulti)
         {
-            // Compact 3x2 grid for 01 Bill & Interest Parameters without empty gaps
+            // Compact 3x2 + full-width TaxTreatment row for Bill & Interest Parameters without empty gaps
             Grid.SetRow(GstBox, 0); Grid.SetColumn(GstBox, 0);
             Grid.SetRow(GraceBox, 0); Grid.SetColumn(GraceBox, 1);
             Grid.SetRow(RateBox, 0); Grid.SetColumn(RateBox, 2);
             Grid.SetRow(BasisBox, 1); Grid.SetColumn(BasisBox, 0);
             Grid.SetRow(TaxBox, 1); Grid.SetColumn(TaxBox, 1);
             Grid.SetRow(AsOfBox, 1); Grid.SetColumn(AsOfBox, 2);
+            Grid.SetRow(TaxTreatmentBox, 2); Grid.SetColumn(TaxTreatmentBox, 0); Grid.SetColumnSpan(TaxTreatmentBox, 3);
 
             // Compact grid for Debit Note & Party Details without InvoiceNumberBox gap
             Grid.SetRow(NoteNumberField, 1); Grid.SetColumn(NoteNumberField, 1);
@@ -895,6 +905,7 @@ public sealed partial class CalculatorPage : Page
             Grid.SetRow(AsOfBox, 1); Grid.SetColumn(AsOfBox, 2);
             Grid.SetRow(BasisBox, 2); Grid.SetColumn(BasisBox, 0);
             Grid.SetRow(TaxBox, 2); Grid.SetColumn(TaxBox, 1);
+            Grid.SetRow(TaxTreatmentBox, 2); Grid.SetColumn(TaxTreatmentBox, 2); Grid.SetColumnSpan(TaxTreatmentBox, 1);
 
             Grid.SetRow(NoteNumberField, 1); Grid.SetColumn(NoteNumberField, 2);
             Grid.SetRow(NoteDateBox, 2); Grid.SetColumn(NoteDateBox, 0);
@@ -955,7 +966,7 @@ public sealed partial class CalculatorPage : Page
         SetInputsReadOnly(false);
         UpdateNoteNumber(preserveCustom: true);
         _loadedSnapshotJson = SnapshotSignature();
-        SaveButton.Content = "Save Changes";
+        SaveButtonText.Text = "Save Changes";
         SaveButton.IsEnabled = true;
         SaveButton.Visibility = Visibility.Visible;
         PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
@@ -980,11 +991,11 @@ public sealed partial class CalculatorPage : Page
         });
         SetInputsReadOnly(false);
         UpdateNoteNumber();
-        SaveButton.Content = "Issue Debit Note";
+        SaveButtonText.Text = "Issue Debit Note";
         SaveButton.IsEnabled = true;
         SaveButton.Visibility = Visibility.Visible;
-        PrintButton.Content = "Print Both Copies";
-        PostSaveSecondaryActionButton.Content = "New Debit Note";
+        PrintButtonText.Text = "Print Both Copies";
+        PostSaveSecondaryActionText.Text = "New Debit Note";
         PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Collapsed;
         StatusInfoBar.IsOpen = false;
         InputScroll.ChangeView(null, 0, null);
@@ -997,28 +1008,79 @@ public sealed partial class CalculatorPage : Page
         _isSaving = true;
         var isUpdate = _mode == NoteMode.Editing && _activeId is not null;
         SaveButton.IsEnabled = false;
-        SaveButton.Content = isUpdate ? "Saving Changes..." : "Issuing Debit Note...";
+        SaveButtonText.Text = isUpdate ? "Saving Changes..." : "Issuing Debit Note...";
         try
         {
-            Recalculate();
-            if (_calculation is null)
-                throw new InvalidOperationException("Complete valid bill and payment details first.");
-            if (string.IsNullOrWhiteSpace(BuyerBox.Text) || string.IsNullOrWhiteSpace(NoteDateBox.Text) ||
-                (!_isMultiMode && string.IsNullOrWhiteSpace(InvoiceNumberBox.Text)))
-                throw new InvalidOperationException("Complete buyer name, debit note date, and invoice reference.");
+            FieldValidation.ClearAll(AmountBox, BillDateBox, RateBox, GraceBox, AsOfBox, BuyerBox, BuyerCityBox, InvoiceNumberBox, NoteDateBox, NoteNumberBox);
 
-            var issueDate = Format.ParseDate(NoteDateBox.Text);
+            var missing = new List<string>();
+            var invalid = new List<string>();
+            Control? firstBad = null;
+            void Flag(Control ctrl, string label, bool isInvalid, Func<bool> validator)
+            {
+                FieldValidation.MarkInvalid(ctrl, validator);
+                if (isInvalid) invalid.Add(label); else missing.Add(label);
+                firstBad ??= ctrl;
+            }
+
+            if (!_isMultiMode)
+            {
+                if (string.IsNullOrWhiteSpace(AmountBox.Text))
+                    Flag(AmountBox, "Original Invoice Amount (₹)", false, () => Format.TryParseMoney(AmountBox.Text, out var v) && v > 0m);
+                else if (!Format.TryParseMoney(AmountBox.Text, out var amtVal) || amtVal <= 0m)
+                    Flag(AmountBox, "Original Invoice Amount (₹) (must be > 0)", true, () => Format.TryParseMoney(AmountBox.Text, out var v) && v > 0m);
+
+                if (string.IsNullOrWhiteSpace(BillDateBox.Text))
+                    Flag(BillDateBox, "Invoice Date", false, () => Format.TryParseDate(BillDateBox.Text, out _));
+                else if (!Format.TryParseDate(BillDateBox.Text, out _))
+                    Flag(BillDateBox, "Invoice Date (use dd-mm-yyyy)", true, () => Format.TryParseDate(BillDateBox.Text, out _));
+            }
+
+            if (string.IsNullOrWhiteSpace(RateBox.Text))
+                Flag(RateBox, "Annual Interest Rate (%)", false, () => Format.TryParseMoney(RateBox.Text, out var v) && v >= 0m);
+            else if (!Format.TryParseMoney(RateBox.Text, out var rateVal) || rateVal < 0m)
+                Flag(RateBox, "Annual Interest Rate (%)", true, () => Format.TryParseMoney(RateBox.Text, out var v) && v >= 0m);
+
+            if (!string.IsNullOrWhiteSpace(GraceBox.Text) && (!int.TryParse(GraceBox.Text.Trim(), out var graceVal) || graceVal < 0))
+                Flag(GraceBox, "Credit Period (days) (whole number)", true, () => string.IsNullOrWhiteSpace(GraceBox.Text) || (int.TryParse(GraceBox.Text.Trim(), out var g) && g >= 0));
+
+            if (!string.IsNullOrWhiteSpace(AsOfBox.Text) && !Format.TryParseDate(AsOfBox.Text, out _))
+                Flag(AsOfBox, "Interest Calculated Through (use dd-mm-yyyy)", true, () => string.IsNullOrWhiteSpace(AsOfBox.Text) || Format.TryParseDate(AsOfBox.Text, out _));
+
+            if (string.IsNullOrWhiteSpace(BuyerBox.Text))
+                Flag(BuyerBox, "Customer Name", false, () => !string.IsNullOrWhiteSpace(BuyerBox.Text));
+            if (string.IsNullOrWhiteSpace(BuyerCityBox.Text))
+                Flag(BuyerCityBox, "City", false, () => !string.IsNullOrWhiteSpace(BuyerCityBox.Text));
+            if (!_isMultiMode && string.IsNullOrWhiteSpace(InvoiceNumberBox.Text))
+                Flag(InvoiceNumberBox, "Invoice Number", false, () => !string.IsNullOrWhiteSpace(InvoiceNumberBox.Text));
+
+            if (string.IsNullOrWhiteSpace(NoteDateBox.Text))
+                Flag(NoteDateBox, "Date of Issue", false, () => Format.TryParseDate(NoteDateBox.Text, out _));
+            else if (!Format.TryParseDate(NoteDateBox.Text, out _))
+                Flag(NoteDateBox, "Date of Issue (use dd-mm-yyyy)", true, () => Format.TryParseDate(NoteDateBox.Text, out _));
+
+            if (!string.IsNullOrWhiteSpace(NoteNumberBox.Text) && (!int.TryParse(NoteNumberBox.Text.Trim(), out var checkNo) || checkNo <= 0))
+                Flag(NoteNumberBox, "Debit Note Number (must be 1, 2, 3...)", true, () => string.IsNullOrWhiteSpace(NoteNumberBox.Text) || (int.TryParse(NoteNumberBox.Text.Trim(), out var n) && n > 0));
+
+            if (missing.Count > 0 || invalid.Count > 0)
+            {
+                FieldValidation.FocusFirst(firstBad);
+                throw new InvalidOperationException(FieldValidation.BuildMessage(missing, invalid));
+            }
+
             var company = Store.Data.Company;
             if (string.IsNullOrWhiteSpace(company.Name))
-                throw new InvalidOperationException("Complete registered Company Name in Settings before issuing a formal Debit Note.");
-            if (string.IsNullOrWhiteSpace(BuyerCityBox.Text))
-                throw new InvalidOperationException("Enter Customer City before issuing a formal Debit Note (or export a Calculation Statement instead).");
+                throw new InvalidOperationException("Missing: Company Name in Settings → Company Profiles.");
 
+            Recalculate();
+            if (_calculation is null)
+                throw new InvalidOperationException("Check your bill and payment entries before issuing.");
+
+            var issueDate = Format.ParseDate(NoteDateBox.Text);
             var fy = Format.FinancialYear(issueDate);
             if (string.IsNullOrWhiteSpace(NoteNumberBox.Text))
                 NoteNumberBox.Text = (_activeId ?? Store.NextAvailableNumber(fy)).ToString();
-            if (!int.TryParse(NoteNumberBox.Text.Trim(), out var desiredId) || desiredId <= 0)
-                throw new InvalidOperationException("Enter a valid numeric debit note number (1, 2, 3...).");
+            var desiredId = int.Parse(NoteNumberBox.Text.Trim());
 
             var note = Store.SaveNote(isUpdate ? _activeId : null, Snapshot(), _calculation.InterestIncludingGst, desiredId, _calculation);
             _activeId = note.Id;
@@ -1029,17 +1091,17 @@ public sealed partial class CalculatorPage : Page
             SetInputsReadOnly(true);
             ShowStatus(isUpdate ? $"{note.Number} updated successfully." : $"{note.Number} issued successfully.", InfoBarSeverity.Success);
             await UiMotion.PulseConfirmAsync(SaveButton, isUpdate ? $"{note.Number} Saved" : $"{note.Number} Issued");
-            SaveButton.Content = "Issue Debit Note";
+            SaveButtonText.Text = "Issue Debit Note";
             SaveButton.IsEnabled = true;
             SaveButton.Visibility = Visibility.Collapsed;
-            PrintButton.Content = isUpdate ? "Print Updated PDN" : "Print Both Copies";
-            PostSaveSecondaryActionButton.Content = isUpdate ? "Back to Register" : "New Debit Note";
+            PrintButtonText.Text = isUpdate ? "Print Updated PDN" : "Print Both Copies";
+            PostSaveSecondaryActionText.Text = isUpdate ? "Back to Register" : "New Debit Note";
             PrintButton.Visibility = PostSaveSecondaryRow.Visibility = Visibility.Visible;
             PrintButton.Focus(FocusState.Programmatic);
         }
         catch (Exception error)
         {
-            SaveButton.Content = isUpdate ? "Save Changes" : "Issue Debit Note";
+            SaveButtonText.Text = isUpdate ? "Save Changes" : "Issue Debit Note";
             SaveButton.IsEnabled = true;
             ShowStatus("Not saved: " + error.Message, InfoBarSeverity.Error);
         }
@@ -1128,7 +1190,7 @@ public sealed partial class CalculatorPage : Page
         var resetToNew = _mode == NoteMode.Issued && !_issuedFromEdit;
         var originalLabel = _issuedFromEdit ? "Print Updated PDN" : "Print Both Copies";
         PrintButton.IsEnabled = false;
-        PrintButton.Content = "Preparing Print...";
+        PrintButtonText.Text = "Preparing Print...";
         var printCompleted = false;
         try
         {
@@ -1155,7 +1217,7 @@ public sealed partial class CalculatorPage : Page
         finally
         {
             HidePdfProgress();
-            PrintButton.Content = originalLabel;
+            PrintButtonText.Text = originalLabel;
             PrintButton.IsEnabled = true;
             _isPdfOrPrintBusy = false;
         }
@@ -1289,7 +1351,7 @@ public sealed partial class CalculatorPage : Page
             TextWrapping = TextWrapping.NoWrap,
             MinHeight = 180,
             MaxHeight = 240,
-            PlaceholderText = "Paste tab-separated rows from Excel: Date, SL/BB, Description, Debit, Credit, Balance"
+            PlaceholderText = "Paste ledger rows here (Ctrl+V)..."
         };
         ScrollViewer.SetVerticalScrollBarVisibility(inputBox, ScrollBarVisibility.Auto);
         ScrollViewer.SetHorizontalScrollBarVisibility(inputBox, ScrollBarVisibility.Auto);
@@ -1298,7 +1360,7 @@ public sealed partial class CalculatorPage : Page
         {
             Text = "Pasting ledger...",
             FontSize = 12,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush"),
             VerticalAlignment = VerticalAlignment.Center
         };
         var progressPct = new TextBlock
@@ -1662,6 +1724,12 @@ public sealed partial class CalculatorPage : Page
         if (_isMultiMode == multi) return;
         _isMultiMode = multi;
         UpdateSegmentedVisuals();
+        // Clear obsolete validation when switching calculation modes or leaving the page
+        FieldValidation.ClearAll(AmountBox, BillDateBox, RateBox, GraceBox, AsOfBox, BuyerBox, BuyerCityBox, InvoiceNumberBox, NoteDateBox, NoteNumberBox);
+        StatusInfoBar.IsOpen = false;
+        StatusInfoBar.Visibility = Visibility.Collapsed;
+        _lastStatusMsg = "";
+        App.MainAppWindow?.ClearToasts();
         ApplyModeVisibility();
         if (_isMultiMode && _bills.Count == 0)
             AddBill();

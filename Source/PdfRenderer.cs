@@ -1033,11 +1033,14 @@ public static partial class PdfRenderer
             var lastPayDate = paymentRows.Max(r => r.To);
             rowsA.Add(($"Through last payment ({Format.PdfDate(lastPayDate)})", Format.Money(result.InterestUpToLastPayment), false, false, false));
             hasPeriodSplit = true;
-            if (result.PrincipalDue > 0m && result.AdditionalInterestOnPrincipal > 0m)
+            if (result.AdditionalInterestOnPrincipal > 0m)
             {
                 var addRow = result.Rows.LastOrDefault(r => r.Payment == 0m && r.Interest > 0m);
                 var addFrom = addRow is not null ? addRow.From : lastPayDate.AddDays(1);
-                rowsA.Add(($"{Format.PdfDate(addFrom)} to {Format.PdfDate(result.CalculatedUpTo)}", Format.Money(result.AdditionalInterestOnPrincipal), false, false, false));
+                var addLabel = result.PrincipalDue > 0m
+                    ? $"{Format.PdfDate(addFrom)} to {Format.PdfDate(result.CalculatedUpTo)}"
+                    : $"Additional interest (to {Format.PdfDate(result.CalculatedUpTo)})";
+                rowsA.Add((addLabel, Format.Money(result.AdditionalInterestOnPrincipal), false, false, false));
             }
         }
         else if (result.PrincipalDue > 0m && result.TotalPayments <= 0m && result.InterestBeforeGst > 0m)

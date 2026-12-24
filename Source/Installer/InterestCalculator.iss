@@ -1,6 +1,6 @@
 #define MyAppName "Interest Calculator"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.28"
+  #define MyAppVersion "2.0.29"
 #endif
 #define MyAppExeName "InterestCalculator.exe"
 #ifndef PublishDir

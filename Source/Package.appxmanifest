@@ -12,7 +12,7 @@
   <Identity
     Name="GARVITJAIN.MTMInterestCalculator"
     Publisher="CN=44D6F9BC-3BFD-4D25-8423-ACA796F8009A"
-    Version="2.0.28.0" />
+    Version="2.0.29.0" />
 
   <Properties>
     <DisplayName>MTM Interest Calculator</DisplayName>

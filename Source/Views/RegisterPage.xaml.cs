@@ -679,7 +679,47 @@ public sealed partial class RegisterPage : Page
             Payments = payments
         };
 
-        return InterestEngine.Calculate(input);
+        var calc = InterestEngine.Calculate(input);
+
+        // Reconcile with saved revised totals when "Update Interest to Today" has added
+        // interest on previously charged unpaid interest (which principal-only engine omits).
+        var savedDn = note.EffectiveDebitNoteValue;
+        var hasRevision = (note.Revisions?.Count ?? 0) > 0;
+        if (savedDn > 0m && (hasRevision || Math.Abs(savedDn - calc.InterestIncludingGst) >= 0.01m) && note.AccruedInterest > 0m)
+        {
+            var extraInterest = note.AccruedInterest - calc.InterestBeforeGst;
+            if (extraInterest > 0.004m)
+                calc.AdditionalInterestOnPrincipal += extraInterest;
+
+            calc.InterestBeforeGst = note.AccruedInterest;
+            calc.GstOnInterest = note.TaxAmount;
+            if (calc.TaxTreatment == TaxTreatments.Igst)
+            {
+                calc.IgstAmount = note.TaxAmount;
+                calc.CgstAmount = 0m;
+                calc.SgstAmount = 0m;
+            }
+            else
+            {
+                var halfTax = Math.Round(note.TaxAmount / 2m, 2);
+                calc.CgstAmount = halfTax;
+                calc.SgstAmount = note.TaxAmount - halfTax;
+                calc.IgstAmount = 0m;
+            }
+            if (calc.TaxBreakdowns.Count > 1)
+                calc.TaxBreakdowns.Clear();
+
+            calc.InterestRoundOff = note.RoundOffAdjustment;
+            calc.InterestIncludingGst = savedDn;
+            calc.InterestReceived = Math.Max(calc.InterestReceived, note.AmountReceived);
+            calc.InterestDue = Math.Max(0m, savedDn - calc.InterestReceived);
+            calc.NetPayable = calc.PrincipalDue + calc.InterestDue;
+
+            if (!string.IsNullOrWhiteSpace(note.EffectiveCalculatedThrough) && Format.TryParseDate(note.EffectiveCalculatedThrough, out var effAsOf))
+                calc.CalculatedUpTo = effAsOf;
+        }
+
+        return calc;
     }
 
     private static NoteSnapshot EnsureNoteNo(NoteRecord note)

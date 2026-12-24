@@ -230,7 +230,7 @@ public static class UiMotion
     }
 
     /// <summary>
-    /// Collapses inline InfoBars and forwards every notification to the global top-right toast host
+    /// Collapses inline InfoBars and forwards every notification to the centralized bottom-right notification area
     /// with a 3-second slide-in/slide-out animation.
     /// </summary>
     public static void BindInfoBars(params InfoBar[] bars)

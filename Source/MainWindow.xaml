@@ -188,7 +188,7 @@
                     Grid.Row="1"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
-                    Margin="20,0,22,22"
+                    Margin="20,0,20,20"
                     Spacing="8"
                     MaxWidth="440"
                     IsHitTestVisible="False"

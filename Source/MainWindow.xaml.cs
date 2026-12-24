@@ -26,15 +26,43 @@ public sealed partial class MainWindow : Window
     private static extern IntPtr SetWindowLongPtrRaw64(IntPtr hWnd, int nIndex, IntPtr newProc);
     [DllImport("user32.dll")]
     private static extern IntPtr CallWindowProc(IntPtr lpPrevWndFunc, IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+
     [DllImport("user32.dll")]
     private static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")]
+    private static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll")]
+    private static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint dwFlags);
+    [DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
     private IntPtr _hwnd;
     private IntPtr _oldWndProc;
     private WndProcDelegate? _wndProcDelegate;
     private bool _enforcingMaximize;
+    private const int MaxVisibleToasts = 3;
+    private readonly Queue<(string Message, InfoBarSeverity Severity)> _toastQueue = new();
+    private int _toastEpoch;
 
     public MainWindow()
     {
@@ -45,6 +73,7 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon("Assets/AppIcon.ico");
         RootGrid.ActualThemeChanged += (_, _) => ApplyTitleBarTheme();
+        RootGrid.SizeChanged += (_, _) => UpdateToastMargins();
         ApplyTitleBarTheme();
 
         // Permanent maximized-only mode on the main application window only
@@ -223,6 +252,8 @@ public sealed partial class MainWindow : Window
 
     public void ClearToasts()
     {
+        _toastEpoch++;
+        _toastQueue.Clear();
         ToastHost.Children.Clear();
     }
 
@@ -420,12 +451,54 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void UpdateToastMargins()
+    {
+        try
+        {
+            const double baseMarginDip = 20.0;
+            if (_hwnd == IntPtr.Zero)
+            {
+                ToastHost.Margin = new Thickness(baseMarginDip, 0, baseMarginDip, baseMarginDip);
+                return;
+            }
+            var scale = RootGrid.XamlRoot?.RasterizationScale ?? 1.0;
+            if (scale <= 0) scale = 1.0;
+
+            if (!GetClientRect(_hwnd, out var clientRect)) return;
+            var origin = new POINT { X = 0, Y = 0 };
+            if (!ClientToScreen(_hwnd, ref origin)) return;
+            var mon = MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST);
+            var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetMonitorInfo(mon, ref mi)) return;
+
+            // Keep a fixed 20 DIP margin from the client area edges, and compensate only if the
+            // client area itself ever extends past the monitor work area (taskbar boundary).
+            var clientBottom = origin.Y + clientRect.Bottom;
+            var clientRight = origin.X + clientRect.Right;
+            var extraBottomDip = Math.Max(0.0, (clientBottom - mi.rcWork.Bottom) / scale);
+            var extraRightDip = Math.Max(0.0, (clientRight - mi.rcWork.Right) / scale);
+            ToastHost.Margin = new Thickness(baseMarginDip, 0, baseMarginDip + extraRightDip, baseMarginDip + extraBottomDip);
+        }
+        catch { }
+    }
+
     public void ShowToast(string message, InfoBarSeverity severity = InfoBarSeverity.Informational)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
+        UpdateToastMargins();
 
-        while (ToastHost.Children.Count >= 3)
-            ToastHost.Children.RemoveAt(0);
+        if (ToastHost.Children.Count >= MaxVisibleToasts)
+        {
+            _toastQueue.Enqueue((message, severity));
+            return;
+        }
+
+        PresentToast(message, severity);
+    }
+
+    private void PresentToast(string message, InfoBarSeverity severity)
+    {
+        var epoch = _toastEpoch;
 
         var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
         var (bgColor, borderColor) = severity switch
@@ -524,11 +597,23 @@ public sealed partial class MainWindow : Window
             var outSb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
             outSb.Children.Add(slideOut);
             outSb.Children.Add(fadeOut);
-            outSb.Completed += (_, _) => ToastHost.Children.Remove(toast);
+            outSb.Completed += (_, _) =>
+            {
+                ToastHost.Children.Remove(toast);
+                if (epoch == _toastEpoch && _toastQueue.Count > 0 && ToastHost.Children.Count < MaxVisibleToasts)
+                {
+                    var next = _toastQueue.Dequeue();
+                    PresentToast(next.Message, next.Severity);
+                }
+            };
             outSb.Begin();
         }
 
-        timer.Tick += (_, _) => DismissToast();
+        timer.Tick += (_, _) =>
+        {
+            if (epoch != _toastEpoch) { timer.Stop(); return; }
+            DismissToast();
+        };
         toast.Closing += (_, args) =>
         {
             if (!isDismissing)

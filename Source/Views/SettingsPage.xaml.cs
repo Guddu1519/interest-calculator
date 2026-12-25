@@ -392,6 +392,8 @@ public sealed partial class SettingsPage : Page
         EditCompanyButton.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
         SaveCompanyButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         CancelCompanyEditButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        EditBanksButton.Visibility = editing ? Visibility.Collapsed : Visibility.Visible;
+        SaveBanksButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void EditCompanyClicked(object sender, RoutedEventArgs e)
@@ -455,10 +457,134 @@ public sealed partial class SettingsPage : Page
         var bankBox = new ComboBox
         {
             Header = "Select Bank",
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsTextSearchEnabled = true
         };
+        var bankItems = new List<ComboBoxItem>(IndianBanks.All.Count);
+
+        // Enable reliable keyboard type-to-search both when closed AND when popup is open
+        var searchBuf = "";
+        var searchLastKey = DateTime.MinValue;
+        void SelectBankByQuery(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query)) return;
+            var q = query.Trim();
+            var matchIdx = -1;
+            for (var i = 0; i < IndianBanks.All.Count; i++)
+            {
+                if (IndianBanks.All[i].Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchIdx = i;
+                    break;
+                }
+            }
+            if (matchIdx < 0)
+            {
+                for (var i = 0; i < IndianBanks.All.Count; i++)
+                {
+                    if (IndianBanks.All[i].Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                        IndianBanks.All[i].Code.Equals(q, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matchIdx = i;
+                        break;
+                    }
+                }
+            }
+            if (matchIdx >= 0)
+            {
+                bankBox.SelectedIndex = matchIdx;
+                var target = bankItems[matchIdx];
+                target.StartBringIntoView();
+                if (bankBox.IsDropDownOpen)
+                    target.Focus(FocusState.Keyboard);
+            }
+        }
+
+        void HandleBankTypeKey(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs args)
+        {
+            var k = args.Key;
+            if (k == Windows.System.VirtualKey.Back && searchBuf.Length > 0)
+            {
+                searchBuf = searchBuf[..^1];
+                searchLastKey = DateTime.UtcNow;
+                if (searchBuf.Length > 0) SelectBankByQuery(searchBuf);
+                args.Handled = true;
+                return;
+            }
+            if (k is Windows.System.VirtualKey.Up or Windows.System.VirtualKey.Down
+                or Windows.System.VirtualKey.Home or Windows.System.VirtualKey.End
+                or Windows.System.VirtualKey.PageUp or Windows.System.VirtualKey.PageDown)
+            {
+                searchBuf = "";
+                return;
+            }
+            if (k == Windows.System.VirtualKey.Escape)
+            {
+                searchBuf = "";
+                return;
+            }
+            if (k == Windows.System.VirtualKey.Enter)
+            {
+                searchBuf = "";
+                return;
+            }
+            char? ch = k switch
+            {
+                >= Windows.System.VirtualKey.A and <= Windows.System.VirtualKey.Z => (char)('A' + (k - Windows.System.VirtualKey.A)),
+                >= Windows.System.VirtualKey.Number0 and <= Windows.System.VirtualKey.Number9 => (char)('0' + (k - Windows.System.VirtualKey.Number0)),
+                Windows.System.VirtualKey.Space when searchBuf.Length > 0 => ' ',
+                _ => null
+            };
+            if (ch is null) return;
+            if ((DateTime.UtcNow - searchLastKey).TotalMilliseconds > 700)
+                searchBuf = "";
+            searchLastKey = DateTime.UtcNow;
+
+            var typed = ch.Value;
+            // Standard Windows ComboBox cycling: pressing the same letter repeatedly (e.g. A, A, A)
+            // cycles through every bank starting with that letter instead of searching "AAA".
+            if (searchBuf.Length == 1 && char.ToUpperInvariant(searchBuf[0]) == char.ToUpperInvariant(typed))
+            {
+                var letter = typed.ToString();
+                var start = bankBox.SelectedIndex;
+                var nextIdx = -1;
+                for (var offset = 1; offset <= IndianBanks.All.Count; offset++)
+                {
+                    var idx = (start + offset) % IndianBanks.All.Count;
+                    if (IndianBanks.All[idx].Name.StartsWith(letter, StringComparison.OrdinalIgnoreCase))
+                    {
+                        nextIdx = idx;
+                        break;
+                    }
+                }
+                if (nextIdx >= 0)
+                {
+                    bankBox.SelectedIndex = nextIdx;
+                    var target = bankItems[nextIdx];
+                    target.StartBringIntoView();
+                    if (bankBox.IsDropDownOpen)
+                        target.Focus(FocusState.Keyboard);
+                }
+                args.Handled = true;
+                return;
+            }
+
+            searchBuf += typed;
+            SelectBankByQuery(searchBuf);
+            args.Handled = true;
+        }
+
+        bankBox.PreviewKeyDown += HandleBankTypeKey;
+        bankBox.DropDownOpened += (_, _) => searchBuf = "";
+
         foreach (var b in IndianBanks.All)
-            bankBox.Items.Add(new ComboBoxItem { Content = b.Name, Tag = b.Name });
+        {
+            var item = new ComboBoxItem { Content = b.Name, Tag = b.Name };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, b.Name);
+            item.PreviewKeyDown += HandleBankTypeKey;
+            bankItems.Add(item);
+            bankBox.Items.Add(item);
+        }
 
         var iconsPopulated = false;
         bankBox.DropDownOpened += (_, _) =>

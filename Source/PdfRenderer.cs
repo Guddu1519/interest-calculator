@@ -144,6 +144,7 @@ public static partial class PdfRenderer
         public PdfPage CurrentPage { get; set; } = null!;
         public XGraphics G { get; set; } = null!;
         public double Y { get; set; }
+        public Action<PageContext>? DrawContinuationHeader { get; set; }
 
         public void NewPage(bool drawHeader = true)
         {
@@ -156,7 +157,10 @@ public static partial class PdfRenderer
             G = XGraphics.FromPdfPage(page);
             Y = Top;
             if (drawHeader)
+            {
                 DrawCompanyHeader(this);
+                DrawContinuationHeader?.Invoke(this);
+            }
         }
 
         public bool EnsureSpace(double needed, Action? repeatHeader = null)
@@ -675,33 +679,8 @@ public static partial class PdfRenderer
         };
     }
 
-    private static void RenderDocumentIntoPdf(
-        PdfDocument pdf,
-        NoteSnapshot note,
-        CalculationResult result,
-        CompanyData company,
-        string copyLabel,
-        DocumentKind kind,
-        PrintLayoutMode layout,
-        decimal unpaidPreviousNotes)
+    private static void DrawDebitNotePartyHeader(PageContext ctx, Dictionary<string, string> f, CompanyData company)
     {
-        if (TryRenderCustomDebitNote(pdf, note, result, company, copyLabel, kind, layout, unpaidPreviousNotes))
-            return;
-
-        var title = kind == DocumentKind.CalculationStatement ? "INTEREST CALCULATION STATEMENT" : "INTEREST DEBIT NOTE";
-        var ctx = CreateContext(pdf, company, title, copyLabel, layout);
-        ctx.NewPage(drawHeader: true);
-
-        var f = note.Fields;
-        var isMulti = F(f, "mode") == "multi";
-
-        if (kind == DocumentKind.CalculationStatement)
-        {
-            RenderCalculationStatementBody(ctx, result, company, f, isMulti, unpaidPreviousNotes);
-            return;
-        }
-
-        // --- CUSTOMER-FIRST INTEREST DEBIT NOTE ---
         var t = ctx.T;
         var col1X = ctx.Left + ctx.Width * 0.54;
         var col2X = ctx.Left + ctx.Width * 0.78;
@@ -750,6 +729,40 @@ public static partial class PdfRenderer
         var blockBottom = Math.Max(leftY, rightY) + 6;
         ctx.G.DrawLine(LightRule, ctx.Left, blockBottom, ctx.Right, blockBottom);
         ctx.Y = blockBottom + t.SectionGap;
+    }
+
+    private static void RenderDocumentIntoPdf(
+        PdfDocument pdf,
+        NoteSnapshot note,
+        CalculationResult result,
+        CompanyData company,
+        string copyLabel,
+        DocumentKind kind,
+        PrintLayoutMode layout,
+        decimal unpaidPreviousNotes)
+    {
+        if (TryRenderCustomDebitNote(pdf, note, result, company, copyLabel, kind, layout, unpaidPreviousNotes))
+            return;
+
+        var title = kind == DocumentKind.CalculationStatement ? "INTEREST CALCULATION STATEMENT" : "INTEREST DEBIT NOTE";
+        var ctx = CreateContext(pdf, company, title, copyLabel, layout);
+        var f = note.Fields;
+        var isMulti = F(f, "mode") == "multi";
+
+        if (kind == DocumentKind.CalculationStatement)
+        {
+            ctx.NewPage(drawHeader: true);
+            RenderCalculationStatementBody(ctx, result, company, f, isMulti, unpaidPreviousNotes);
+            return;
+        }
+
+        // Repeat BILLED TO, DEBIT NOTE NO., and DEBIT NOTE DATE on every A4 page (1, 2, 3, 4, ...)
+        var t = ctx.T;
+        if (!t.IsCompact)
+            ctx.DrawContinuationHeader = c => DrawDebitNotePartyHeader(c, f, company);
+        ctx.NewPage(drawHeader: true);
+        if (t.IsCompact)
+            DrawDebitNotePartyHeader(ctx, f, company);
 
         if (!isMulti)
             DrawSimpleSingleInvoiceSection(ctx, result, f);
@@ -1338,17 +1351,7 @@ public static partial class PdfRenderer
             var b = accounts[ai];
             if (!string.IsNullOrWhiteSpace(b.BankName))
             {
-                try
-                {
-                    var logoBytes = IndianBanks.CreateLogoPngBytes(b.BankName, 64);
-                    using var ms = new MemoryStream(logoBytes);
-                    using var logoImg = XImage.FromStream(ms);
-                    var sc = Math.Min(logoSz / logoImg.PixelWidth, logoSz / logoImg.PixelHeight);
-                    var lw = logoImg.PixelWidth * sc;
-                    var lh = logoImg.PixelHeight * sc;
-                    g.DrawImage(logoImg, ctx.Left + 8 + (logoSz - lw) / 2.0, ry + (rowH - lh) / 2.0, lw, lh);
-                }
-                catch { }
+                DrawBankLogo(g, b.BankName, ctx.Left + 8, ry + (rowH - logoSz) / 2.0, logoSz);
             }
 
             g.DrawString(Truncate(b.BankName, 22), t.BankBody, Ink, ctx.Left + 8 + logoSz + 6, ry + textOffsetY);
@@ -1367,6 +1370,125 @@ public static partial class PdfRenderer
 
         g.DrawLine(LightRule, ctx.Left, ctx.Y + boxH, ctx.Right, ctx.Y + boxH);
         ctx.Y += boxH + Math.Min(t.SectionGap, gapAboveSig);
+    }
+
+    private static void DrawBankLogo(XGraphics g, string bankName, double x, double y, double size)
+    {
+        if (TryDrawVectorBankLogo(g, bankName, x, y, size))
+            return;
+
+        try
+        {
+            var logoBytes = IndianBanks.CreateLogoPngBytes(bankName, 256);
+            using var ms = new MemoryStream(logoBytes);
+            using var logoImg = XImage.FromStream(ms);
+            var sc = Math.Min(size / logoImg.PixelWidth, size / logoImg.PixelHeight);
+            var lw = logoImg.PixelWidth * sc;
+            var lh = logoImg.PixelHeight * sc;
+            g.DrawImage(logoImg, x + (size - lw) / 2.0, y + (size - lh) / 2.0, lw, lh);
+        }
+        catch { }
+    }
+
+    private static bool TryDrawVectorBankLogo(XGraphics g, string bankName, double x, double y, double size)
+    {
+        var n = (bankName ?? "").Trim();
+        var code = n.Contains("HDFC", StringComparison.OrdinalIgnoreCase) ? "HDFC"
+            : (n.Contains("State Bank of India", StringComparison.OrdinalIgnoreCase) || string.Equals(n, "SBI", StringComparison.OrdinalIgnoreCase)) ? "SBI"
+            : n.Contains("Axis Bank", StringComparison.OrdinalIgnoreCase) ? "AXIS"
+            : n.Contains("Deutsche Bank", StringComparison.OrdinalIgnoreCase) ? "DB"
+            : n.Contains("IDBI", StringComparison.OrdinalIgnoreCase) ? "IDBI"
+            : "";
+        var white = XBrushes.White;
+
+        switch (code)
+        {
+            case "HDFC":
+            {
+                var red = new XSolidBrush(XColor.FromArgb(237, 35, 42));
+                var blue = new XSolidBrush(XColor.FromArgb(0, 76, 143));
+                g.DrawRectangle(red, x, y, size, size);
+                var gap = size * 0.145;
+                g.DrawRectangle(white, x + (size - gap) / 2.0, y, gap, size);
+                g.DrawRectangle(white, x, y + (size - gap) / 2.0, size, gap);
+                var inner = size * 0.56;
+                g.DrawRectangle(white, x + (size - inner) / 2.0, y + (size - inner) / 2.0, inner, inner);
+                var core = size * 0.285;
+                g.DrawRectangle(blue, x + (size - core) / 2.0, y + (size - core) / 2.0, core, core);
+                return true;
+            }
+            case "SBI":
+            {
+                var sbiBlue = new XSolidBrush(XColor.FromArgb(0, 181, 239));
+                g.DrawEllipse(sbiBlue, x, y, size, size);
+                var hole = size * 0.28;
+                g.DrawEllipse(white, x + (size - hole) / 2.0, y + (size - hole) / 2.0, hole, hole);
+                var slotW = size * 0.10;
+                g.DrawRectangle(white, x + (size - slotW) / 2.0, y + size * 0.50, slotW, size * 0.50);
+                return true;
+            }
+            case "AXIS":
+            {
+                var maroon = new XSolidBrush(XColor.FromArgb(151, 20, 77));
+                var s = size;
+                // Left diagonal leg
+                g.DrawPolygon(maroon,
+                [
+                    new XPoint(x + s * 0.04, y + s * 0.90),
+                    new XPoint(x + s * 0.29, y + s * 0.90),
+                    new XPoint(x + s * 0.62, y + s * 0.30),
+                    new XPoint(x + s * 0.49, y + s * 0.08)
+                ], XFillMode.Winding);
+                // Right bottom foot
+                g.DrawPolygon(maroon,
+                [
+                    new XPoint(x + s * 0.62, y + s * 0.90),
+                    new XPoint(x + s * 0.96, y + s * 0.90),
+                    new XPoint(x + s * 0.78, y + s * 0.58),
+                    new XPoint(x + s * 0.50, y + s * 0.58)
+                ], XFillMode.Winding);
+                return true;
+            }
+            case "DB":
+            {
+                var dbBlue = new XSolidBrush(XColor.FromArgb(0, 24, 168));
+                var pen = new XPen(XColor.FromArgb(0, 24, 168), size * 0.14);
+                var pad = size * 0.09;
+                g.DrawRectangle(pen, x + pad, y + pad, size - pad * 2, size - pad * 2);
+                g.DrawPolygon(dbBlue,
+                [
+                    new XPoint(x + size * 0.24, y + size * 0.78),
+                    new XPoint(x + size * 0.40, y + size * 0.78),
+                    new XPoint(x + size * 0.76, y + size * 0.22),
+                    new XPoint(x + size * 0.60, y + size * 0.22)
+                ], XFillMode.Winding);
+                return true;
+            }
+            case "IDBI":
+            {
+                var green = new XSolidBrush(XColor.FromArgb(0, 139, 93));
+                var orange = new XSolidBrush(XColor.FromArgb(244, 121, 32));
+                var r = size * 0.16;
+                g.DrawRoundedRectangle(green, x, y, size, size, r, r);
+                g.DrawPolygon(orange,
+                [
+                    new XPoint(x + size * 0.18, y + size * 0.72),
+                    new XPoint(x + size * 0.46, y + size * 0.24),
+                    new XPoint(x + size * 0.60, y + size * 0.24),
+                    new XPoint(x + size * 0.32, y + size * 0.72)
+                ], XFillMode.Winding);
+                g.DrawPolygon(white,
+                [
+                    new XPoint(x + size * 0.46, y + size * 0.72),
+                    new XPoint(x + size * 0.66, y + size * 0.38),
+                    new XPoint(x + size * 0.80, y + size * 0.38),
+                    new XPoint(x + size * 0.60, y + size * 0.72)
+                ], XFillMode.Winding);
+                return true;
+            }
+            default:
+                return false;
+        }
     }
 
     private static void DrawSignatoryBlock(PageContext ctx, bool showAck)
@@ -1555,10 +1677,28 @@ public static partial class PdfRenderer
         }
     }
 
+    private static void DrawPunchHoleArrow(XGraphics g, double pageH)
+    {
+        // Subtle left-margin center alignment mark (lucide move-left geometry) for 2-hole filing punch
+        var pen = new XPen(XColor.FromArgb(148, 163, 184), 0.9)
+        {
+            LineCap = XLineCap.Round,
+            LineJoin = XLineJoin.Round
+        };
+        const double tipX = 5.0;
+        const double tailX = 18.0;
+        const double headDx = 3.2;
+        const double headDy = 3.2;
+        var midY = pageH / 2.0;
+
+        g.DrawLine(pen, tipX, midY, tailX, midY);
+        g.DrawLine(pen, tipX + headDx, midY - headDy, tipX, midY);
+        g.DrawLine(pen, tipX, midY, tipX + headDx, midY + headDy);
+    }
+
     private static void StampFooters(PageContext ctx, DocumentKind kind)
     {
         var total = ctx.Pages.Count;
-        if (total <= 1) return;
         var s = ctx.T.IsCompact ? 0.82 : 1.0;
         var pageF = SafeFont("IBM Plex Sans", 9.3 * s, XFontStyleEx.Regular);
         var textY = ctx.Bottom - 11.0 * s;
@@ -1567,7 +1707,10 @@ public static partial class PdfRenderer
         {
             var isLast = i == total - 1;
             using var g = isLast ? ctx.G : XGraphics.FromPdfPage(ctx.Pages[i]);
-            g.DrawString($"Page {i + 1} of {total}", pageF, Ink, new XRect(ctx.Left, textY, ctx.Width, 12.0 * s), XStringFormats.TopCenter);
+            if (total > 1)
+                g.DrawString($"Page {i + 1} of {total}", pageF, Ink, new XRect(ctx.Left, textY, ctx.Width, 12.0 * s), XStringFormats.TopCenter);
+            if (!ctx.T.IsCompact)
+                DrawPunchHoleArrow(g, ctx.PageH);
         }
     }
 

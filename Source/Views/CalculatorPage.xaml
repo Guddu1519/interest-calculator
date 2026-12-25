@@ -195,7 +195,27 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <TextBox x:Name="BuyerBox" Grid.Row="0" Grid.Column="0" Header="Customer Name" CornerRadius="3"/>
+                            <Grid Grid.Row="0" Grid.Column="0">
+                                <TextBox x:Name="BuyerBox" Header="Customer Name" CornerRadius="3"/>
+                                <Popup x:Name="CustomerSuggestPopup" IsLightDismissEnabled="False" ShouldConstrainToRootBounds="True">
+                                    <Border x:Name="CustomerSuggestBorder"
+                                            Background="{ThemeResource AppCellBackgroundBrush}"
+                                            BorderBrush="{ThemeResource AppBorderStrongBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="0,3"
+                                            Translation="0,0,16">
+                                        <Border.Shadow>
+                                            <ThemeShadow/>
+                                        </Border.Shadow>
+                                        <ListBox x:Name="CustomerSuggestList"
+                                                 MaxHeight="220"
+                                                 Background="Transparent"
+                                                 Padding="0"
+                                                 IsTabStop="False"/>
+                                    </Border>
+                                </Popup>
+                            </Grid>
                             <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Billing Address" CornerRadius="3"/>
                             <Grid Grid.Row="0" Grid.Column="2" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>

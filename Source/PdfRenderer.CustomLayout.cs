@@ -1272,17 +1272,7 @@ public static partial class PdfRenderer
                 {
                     if (!string.IsNullOrWhiteSpace(b.BankName))
                     {
-                        try
-                        {
-                            var logoBytes = IndianBanks.CreateLogoPngBytes(b.BankName, 64);
-                            using var ms = new MemoryStream(logoBytes);
-                            using var logoImg = XImage.FromStream(ms);
-                            var sc = Math.Min(logoSz / logoImg.PixelWidth, logoSz / logoImg.PixelHeight);
-                            var lw = logoImg.PixelWidth * sc;
-                            var lh = logoImg.PixelHeight * sc;
-                            g.DrawImage(logoImg, dx + 8 + (logoSz - lw) / 2.0, ry + (rowH - lh) / 2.0, lw, lh);
-                        }
-                        catch { }
+                        DrawBankLogo(g, b.BankName, dx + 8, ry + (rowH - logoSz) / 2.0, logoSz);
                     }
                     var nf = MakeElementFont(subName);
                     g.DrawString(Truncate(b.BankName, 22), nf, new XSolidBrush(ParseXColor(subName.TextColorHex, XColor.FromArgb(20, 28, 38))), dx + subName.X, ry + rowH * 0.72);

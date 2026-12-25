@@ -115,7 +115,21 @@ public sealed partial class CalculatorPage : Page
                 TaxTreatmentBox.SelectedIndex = 0;
             Recalculate();
         };
-        BuyerBox.LostFocus += (_, _) => AutoPopulateCustomer();
+        CustomerSuggestBorder.PointerEntered += (_, _) => _isPointerOverSuggest = true;
+        CustomerSuggestBorder.PointerExited += (_, _) => _isPointerOverSuggest = false;
+        BuyerBox.TextChanged += BuyerBox_TextChanged;
+        BuyerBox.PreviewKeyDown += BuyerBox_PreviewKeyDown;
+        BuyerBox.LostFocus += (_, _) =>
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!BuyerBox.FocusState.Equals(FocusState.Unfocused)) return;
+                if (CustomerSuggestPopup.IsOpen && _isPointerOverSuggest) return;
+                RestoreBuyerBoxForeground();
+                CloseCustomerSuggest();
+                AutoPopulateCustomer();
+            });
+        };
 
         AddPayment();
         UpdateNoteNumber();
@@ -491,6 +505,198 @@ public sealed partial class CalculatorPage : Page
     }
 
     private string _lastAutoCustomer = "";
+    private string _customerTypedQuery = "";
+    private bool _suppressCustomerSuggest;
+    private bool _isPreviewingCustomer;
+    private bool _isPointerOverSuggest;
+    private List<CustomerData> _customerMatches = [];
+
+    private void RestoreBuyerBoxForeground()
+    {
+        if (_isPreviewingCustomer)
+        {
+            _isPreviewingCustomer = false;
+            BuyerBox.ClearValue(Control.ForegroundProperty);
+        }
+    }
+
+    private void CloseCustomerSuggest()
+    {
+        CustomerSuggestPopup.IsOpen = false;
+        CustomerSuggestList.SelectedIndex = -1;
+    }
+
+    private void OpenCustomerSuggest(List<CustomerData> matches)
+    {
+        _customerMatches = matches;
+        CustomerSuggestList.Items.Clear();
+        var primaryFg = App.ThemeBrush(this, "AppPrimaryTextBrush");
+        var secondaryFg = App.ThemeBrush(this, "AppSecondaryTextBrush");
+
+        foreach (var c in matches)
+        {
+            var stack = new StackPanel { Spacing = 1, Padding = new Thickness(4, 3, 4, 3) };
+            stack.Children.Add(new TextBlock
+            {
+                Text = c.Name,
+                FontSize = 13,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = primaryFg
+            });
+
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(c.City)) parts.Add(c.City.Trim());
+            if (!string.IsNullOrWhiteSpace(c.State))
+                parts.Add(!string.IsNullOrWhiteSpace(c.StateCode) ? $"{c.State.Trim()} ({c.StateCode.Trim()})" : c.State.Trim());
+            if (!string.IsNullOrWhiteSpace(c.Gst)) parts.Add($"GSTIN: {c.Gst.Trim()}");
+            if (parts.Count > 0)
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = string.Join(" · ", parts),
+                    FontSize = 11,
+                    Foreground = secondaryFg,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+            }
+
+            var item = new ListBoxItem { Content = stack, Padding = new Thickness(6, 2, 6, 2), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var captured = c;
+            item.Tapped += (_, args) =>
+            {
+                args.Handled = true;
+                CommitCustomerSelection(captured);
+            };
+            CustomerSuggestList.Items.Add(item);
+        }
+
+        CustomerSuggestBorder.Width = Math.Max(220, BuyerBox.ActualWidth);
+        CustomerSuggestPopup.HorizontalOffset = 0;
+        CustomerSuggestPopup.VerticalOffset = BuyerBox.ActualHeight + 2;
+        CustomerSuggestList.SelectedIndex = -1;
+        CustomerSuggestPopup.IsOpen = true;
+    }
+
+    private void PreviewCustomerAt(int index)
+    {
+        if (index < 0 || index >= _customerMatches.Count) return;
+        CustomerSuggestList.SelectedIndex = index;
+        if (CustomerSuggestList.Items[index] is ListBoxItem li)
+            li.StartBringIntoView();
+
+        var match = _customerMatches[index];
+        _suppressCustomerSuggest = true;
+        BuyerBox.Text = match.Name;
+        BuyerBox.SelectionStart = match.Name.Length;
+        BuyerBox.SelectionLength = 0;
+        _suppressCustomerSuggest = false;
+
+        // Slightly softer / less bright text while previewing with arrow keys
+        _isPreviewingCustomer = true;
+        BuyerBox.Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush");
+    }
+
+    private void CommitCustomerSelection(CustomerData customer)
+    {
+        _suppressCustomerSuggest = true;
+        _isPreviewingCustomer = false;
+        BuyerBox.ClearValue(Control.ForegroundProperty);
+        BuyerBox.Text = customer.Name;
+        BuyerBox.SelectionStart = customer.Name.Length;
+        BuyerBox.SelectionLength = 0;
+        _customerTypedQuery = customer.Name;
+        _suppressCustomerSuggest = false;
+
+        CloseCustomerSuggest();
+        AutoPopulateCustomer();
+        BuyerAddressBox.Focus(FocusState.Keyboard);
+    }
+
+    private void BuyerBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading || _suppressCustomerSuggest || BuyerBox.IsReadOnly)
+        {
+            if (BuyerBox.IsReadOnly) CloseCustomerSuggest();
+            return;
+        }
+
+        RestoreBuyerBoxForeground();
+        _customerTypedQuery = BuyerBox.Text;
+        var q = _customerTypedQuery.Trim();
+        if (q.Length == 0)
+        {
+            CloseCustomerSuggest();
+            return;
+        }
+
+        var allCustomers = Store.ActiveProfile.Customers;
+        if (allCustomers.Count == 0)
+        {
+            CloseCustomerSuggest();
+            return;
+        }
+
+        var startsWith = allCustomers
+            .Where(c => c.Name.Trim().StartsWith(q, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
+        var contains = allCustomers
+            .Where(c => !c.Name.Trim().StartsWith(q, StringComparison.OrdinalIgnoreCase)
+                        && c.Name.Trim().Contains(q, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
+        var matches = startsWith.Concat(contains).Take(20).ToList();
+
+        if (matches.Count == 0)
+            CloseCustomerSuggest();
+        else
+            OpenCustomerSuggest(matches);
+    }
+
+    private void BuyerBox_PreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (!CustomerSuggestPopup.IsOpen || _customerMatches.Count == 0) return;
+
+        if (e.Key == Windows.System.VirtualKey.Down)
+        {
+            var next = CustomerSuggestList.SelectedIndex < 0
+                ? 0
+                : (CustomerSuggestList.SelectedIndex + 1) % _customerMatches.Count;
+            PreviewCustomerAt(next);
+            e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Up)
+        {
+            var prev = CustomerSuggestList.SelectedIndex <= 0
+                ? _customerMatches.Count - 1
+                : CustomerSuggestList.SelectedIndex - 1;
+            PreviewCustomerAt(prev);
+            e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            var idx = CustomerSuggestList.SelectedIndex;
+            if (idx >= 0 && idx < _customerMatches.Count)
+            {
+                CommitCustomerSelection(_customerMatches[idx]);
+                e.Handled = true;
+            }
+            else if (_customerMatches.Count == 1)
+            {
+                CommitCustomerSelection(_customerMatches[0]);
+                e.Handled = true;
+            }
+        }
+        else if (e.Key == Windows.System.VirtualKey.Escape)
+        {
+            _suppressCustomerSuggest = true;
+            _isPreviewingCustomer = false;
+            BuyerBox.ClearValue(Control.ForegroundProperty);
+            BuyerBox.Text = _customerTypedQuery;
+            BuyerBox.SelectionStart = _customerTypedQuery.Length;
+            _suppressCustomerSuggest = false;
+            CloseCustomerSuggest();
+            e.Handled = true;
+        }
+    }
 
     private void AutoPopulateCustomer()
     {

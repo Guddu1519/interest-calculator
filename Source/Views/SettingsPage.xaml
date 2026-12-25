@@ -181,7 +181,8 @@
                                 <TextBlock Text="Select any Indian bank (or Other Bank) and enter Account Number &amp; IFSC Code." Style="{StaticResource CaptionLabelStyle}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Button Content="Edit Company Settings" Style="{StaticResource ApplePillButtonStyle}" Click="EditCompanyClicked"/>
+                                <Button x:Name="EditBanksButton" Content="Edit Company Settings" Style="{StaticResource ApplePillButtonStyle}" Click="EditCompanyClicked"/>
+                                <Button x:Name="SaveBanksButton" Content="Save Company Settings" Style="{StaticResource ApplePrimaryPillButtonStyle}" Click="SaveCompanyClicked" Visibility="Collapsed"/>
                                 <Button x:Name="AddBankButton" Content="+ Add Bank Account" Style="{StaticResource ApplePrimaryPillButtonStyle}" Click="AddBankAccountClicked"/>
                             </StackPanel>
                         </Grid>

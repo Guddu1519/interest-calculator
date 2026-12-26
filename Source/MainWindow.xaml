@@ -125,8 +125,18 @@
             </Border>
 
             <Grid Grid.Row="1">
-                <Frame x:Name="ContentFrame"/>
-                <Frame x:Name="SettingsFrame" Visibility="Collapsed"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <InfoBar x:Name="OtaBannerBar"
+                         Grid.Row="0"
+                         IsOpen="False"
+                         IsClosable="True"
+                         CornerRadius="0"
+                         Visibility="Collapsed"/>
+                <Frame x:Name="ContentFrame" Grid.Row="1"/>
+                <Frame x:Name="SettingsFrame" Grid.Row="1" Visibility="Collapsed"/>
             </Grid>
         </Grid>
 

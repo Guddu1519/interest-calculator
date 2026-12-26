@@ -76,6 +76,11 @@ public sealed partial class MainWindow : Window
         RootGrid.SizeChanged += (_, _) => UpdateToastMargins();
         ApplyTitleBarTheme();
 
+        OtaBannerBar.Closed += (_, _) => OtaBannerBar.Visibility = Visibility.Collapsed;
+        var cachedOta = RemoteConfigService.LoadCached();
+        ApplyRemoteConfig(cachedOta.Config, cachedOta.IconPath);
+        _ = RefreshRemoteConfigAsync();
+
         // Permanent maximized-only mode on the main application window only
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
         {
@@ -248,6 +253,74 @@ public sealed partial class MainWindow : Window
             if (SettingsFrame.Content is null)
                 SettingsFrame.Navigate(typeof(SettingsPage), null, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo());
         });
+    }
+
+    public async Task RefreshRemoteConfigAsync()
+    {
+        var updated = await RemoteConfigService.FetchAndCacheAsync();
+        if (updated is null) return;
+        DispatcherQueue.TryEnqueue(() => ApplyRemoteConfig(updated.Config, updated.IconPath));
+    }
+
+    private void ApplyRemoteConfig(RemoteAppConfig cfg, string? iconPath)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(cfg.AppTitle))
+            {
+                AppTitleBar.Title = cfg.AppTitle.Trim();
+                Title = cfg.AppTitle.Trim();
+            }
+            if (!string.IsNullOrWhiteSpace(cfg.AppSubtitle))
+                AppTitleBar.Subtitle = cfg.AppSubtitle.Trim();
+
+            if (RemoteConfigService.TryParseHexColor(cfg.NavBarColorHex, out var navColor))
+                TopNavBar.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(navColor);
+
+            if (!string.IsNullOrWhiteSpace(iconPath) && File.Exists(iconPath))
+            {
+                AppWindow.SetIcon(iconPath);
+                AppTitleBar.IconSource = new ImageIconSource
+                {
+                    ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(iconPath))
+                };
+            }
+
+            if (cfg.BannerEnabled && !string.IsNullOrWhiteSpace(cfg.BannerText))
+            {
+                OtaBannerBar.Message = cfg.BannerText.Trim();
+                OtaBannerBar.Severity = (cfg.BannerSeverity ?? "info").Trim().ToLowerInvariant() switch
+                {
+                    "success" => InfoBarSeverity.Success,
+                    "warning" => InfoBarSeverity.Warning,
+                    "error" => InfoBarSeverity.Error,
+                    _ => InfoBarSeverity.Informational
+                };
+                if (!string.IsNullOrWhiteSpace(cfg.BannerLinkUrl)
+                    && Uri.TryCreate(cfg.BannerLinkUrl.Trim(), UriKind.Absolute, out var linkUri)
+                    && linkUri.Scheme == Uri.UriSchemeHttps)
+                {
+                    OtaBannerBar.ActionButton = new HyperlinkButton
+                    {
+                        Content = "Open Link",
+                        NavigateUri = linkUri,
+                        Padding = new Thickness(6, 2, 6, 2)
+                    };
+                }
+                else
+                {
+                    OtaBannerBar.ActionButton = null;
+                }
+                OtaBannerBar.Visibility = Visibility.Visible;
+                OtaBannerBar.IsOpen = true;
+            }
+            else
+            {
+                OtaBannerBar.IsOpen = false;
+                OtaBannerBar.Visibility = Visibility.Collapsed;
+            }
+        }
+        catch { }
     }
 
     public void ClearToasts()

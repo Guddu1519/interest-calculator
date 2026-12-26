@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "appTitle": "MTM Interest Calculator",
+  "appSubtitle": "Debit Notes & Overdue Interest",
+  "navBarColorHex": "",
+  "iconUrl": "",
+  "bannerEnabled": false,
+  "bannerText": "",
+  "bannerSeverity": "info",
+  "bannerLinkUrl": "",
+  "flags": {}
+}

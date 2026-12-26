@@ -1,0 +1,817 @@
+[
+    {
+        "city":  "ADIVARAPUPETA",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533262"
+    },
+    {
+        "city":  "AHILYANAGAR",
+        "state":  "Maharashtra",
+        "pincode":  "414001"
+    },
+    {
+        "city":  "AHMEDABAD",
+        "state":  "Gujarat",
+        "pincode":  "380015"
+    },
+    {
+        "city":  "ALLEPPEY",
+        "state":  "Kerala",
+        "pincode":  "688011"
+    },
+    {
+        "city":  "ALUVA",
+        "state":  "Kerala",
+        "pincode":  "683101"
+    },
+    {
+        "city":  "AMBALA",
+        "state":  "Haryana",
+        "pincode":  "134002"
+    },
+    {
+        "city":  "AMINJIKARAI",
+        "state":  "Tamil Nadu",
+        "pincode":  "600030"
+    },
+    {
+        "city":  "AMRAVATI",
+        "state":  "Maharashtra",
+        "pincode":  "444601"
+    },
+    {
+        "city":  "BAIRAGADH",
+        "state":  "Madhya Pradesh",
+        "pincode":  "463111"
+    },
+    {
+        "city":  "BAIRAGARH",
+        "state":  "Madhya Pradesh",
+        "pincode":  "463111"
+    },
+    {
+        "city":  "BALARAMAPURAM",
+        "state":  "Kerala",
+        "pincode":  "695501"
+    },
+    {
+        "city":  "BALLIA-I (BALLIA)",
+        "state":  "Uttar Pradesh",
+        "pincode":  "277001"
+    },
+    {
+        "city":  "BALOTRA",
+        "state":  "Rajasthan",
+        "pincode":  "344022"
+    },
+    {
+        "city":  "BANGALORE",
+        "state":  "Karnataka",
+        "pincode":  "560053"
+    },
+    {
+        "city":  "BANGANAPALLI",
+        "state":  "Andhra Pradesh",
+        "pincode":  "518124"
+    },
+    {
+        "city":  "BARGUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "635104"
+    },
+    {
+        "city":  "BEAWAR",
+        "state":  "Rajasthan",
+        "pincode":  "305901"
+    },
+    {
+        "city":  "BEED",
+        "state":  "Maharashtra",
+        "pincode":  "431122"
+    },
+    {
+        "city":  "BHILWARA",
+        "state":  "Rajasthan",
+        "pincode":  "311001"
+    },
+    {
+        "city":  "BHIWANDI",
+        "state":  "Maharashtra",
+        "pincode":  "421302"
+    },
+    {
+        "city":  "BHOSARI",
+        "state":  "Maharashtra",
+        "pincode":  "411039"
+    },
+    {
+        "city":  "CHANDAUSI",
+        "state":  "Uttar Pradesh",
+        "pincode":  "202412"
+    },
+    {
+        "city":  "CHANDIGARH",
+        "state":  "Punjab",
+        "pincode":  "160022"
+    },
+    {
+        "city":  "CHANGANASSERY",
+        "state":  "Kerala",
+        "pincode":  "686101"
+    },
+    {
+        "city":  "CHENNAI",
+        "state":  "Tamil Nadu",
+        "pincode":  "600001"
+    },
+    {
+        "city":  "CHENNAI BROADWAY",
+        "state":  "Tamil Nadu",
+        "pincode":  "600001"
+    },
+    {
+        "city":  "CHENNAI-01",
+        "state":  "Tamil Nadu",
+        "pincode":  "600001"
+    },
+    {
+        "city":  "CHERTHALA",
+        "state":  "Kerala",
+        "pincode":  "688524"
+    },
+    {
+        "city":  "CHIPLUN",
+        "state":  "Maharashtra",
+        "pincode":  "415604"
+    },
+    {
+        "city":  "CHOMU",
+        "state":  "Rajasthan",
+        "pincode":  "303704"
+    },
+    {
+        "city":  "COIMBATORE",
+        "state":  "Tamil Nadu",
+        "pincode":  "641002"
+    },
+    {
+        "city":  "CUDDAPAH",
+        "state":  "Andhra Pradesh",
+        "pincode":  "516001"
+    },
+    {
+        "city":  "DADAR",
+        "state":  "Maharashtra",
+        "pincode":  "400002"
+    },
+    {
+        "city":  "DAVANGERE",
+        "state":  "Karnataka",
+        "pincode":  "577001"
+    },
+    {
+        "city":  "DEHRADUNN",
+        "state":  "Uttarakhand",
+        "pincode":  "248001"
+    },
+    {
+        "city":  "Dehri-on-Sone",
+        "state":  "Bihar",
+        "pincode":  "821307"
+    },
+    {
+        "city":  "DELHI",
+        "state":  "Delhi",
+        "pincode":  "110007"
+    },
+    {
+        "city":  "DHAMNOD",
+        "state":  "Madhya Pradesh",
+        "pincode":  "454552"
+    },
+    {
+        "city":  "DHANSURA",
+        "state":  "Gujarat",
+        "pincode":  "383310"
+    },
+    {
+        "city":  "DHARMAPURI",
+        "state":  "Tamil Nadu",
+        "pincode":  "636701"
+    },
+    {
+        "city":  "DHARMAVARAM",
+        "state":  "Andhra Pradesh",
+        "pincode":  "515671"
+    },
+    {
+        "city":  "DHONE",
+        "state":  "Andhra Pradesh",
+        "pincode":  "518222"
+    },
+    {
+        "city":  "DHULE",
+        "state":  "Maharashtra",
+        "pincode":  "424001"
+    },
+    {
+        "city":  "DINDIGUL",
+        "state":  "Tamil Nadu",
+        "pincode":  "624003"
+    },
+    {
+        "city":  "DOMADA",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533006"
+    },
+    {
+        "city":  "DWARAPUDI",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533341"
+    },
+    {
+        "city":  "ERNAKULAM",
+        "state":  "Kerala",
+        "pincode":  "682035"
+    },
+    {
+        "city":  "ERODE",
+        "state":  "Tamil Nadu",
+        "pincode":  "638001"
+    },
+    {
+        "city":  "GAJUWAKA",
+        "state":  "Andhra Pradesh",
+        "pincode":  "530026"
+    },
+    {
+        "city":  "GAJWEL",
+        "state":  "Telangana",
+        "pincode":  "502278"
+    },
+    {
+        "city":  "GHAZIYABAD",
+        "state":  "Uttar Pradesh",
+        "pincode":  "201001"
+    },
+    {
+        "city":  "HARDA",
+        "state":  "Madhya Pradesh",
+        "pincode":  "461331"
+    },
+    {
+        "city":  "HEBRI",
+        "state":  "Karnataka",
+        "pincode":  "576112"
+    },
+    {
+        "city":  "HINDUPUR",
+        "state":  "Andhra Pradesh",
+        "pincode":  "515201"
+    },
+    {
+        "city":  "HOOGHLY",
+        "state":  "West Bengal",
+        "pincode":  "712101"
+    },
+    {
+        "city":  "HUBLI",
+        "state":  "Karnataka",
+        "pincode":  "580028"
+    },
+    {
+        "city":  "HYDERABAD",
+        "state":  "Telangana",
+        "pincode":  "500002"
+    },
+    {
+        "city":  "ICHALKARANJI (HATKANGALE)",
+        "state":  "Maharashtra",
+        "pincode":  "416115"
+    },
+    {
+        "city":  "IEEJA",
+        "state":  "Telangana",
+        "pincode":  "509127"
+    },
+    {
+        "city":  "JAIPUR",
+        "state":  "Rajasthan",
+        "pincode":  "302001"
+    },
+    {
+        "city":  "JALLIPATTY",
+        "state":  "Tamil Nadu",
+        "pincode":  "641671"
+    },
+    {
+        "city":  "JODHPUR (E)",
+        "state":  "Rajasthan",
+        "pincode":  "342005"
+    },
+    {
+        "city":  "KADAPA",
+        "state":  "Andhra Pradesh",
+        "pincode":  "516001"
+    },
+    {
+        "city":  "KAKINADA",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533001"
+    },
+    {
+        "city":  "KALYAN (W)",
+        "state":  "Maharashtra",
+        "pincode":  "421301"
+    },
+    {
+        "city":  "KANCHEEPURAM",
+        "state":  "Tamil Nadu",
+        "pincode":  "631501"
+    },
+    {
+        "city":  "KANNUR",
+        "state":  "Kerala",
+        "pincode":  "670001"
+    },
+    {
+        "city":  "Kanyakumari",
+        "state":  "Tamil Nadu",
+        "pincode":  "629177"
+    },
+    {
+        "city":  "KARUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "639001"
+    },
+    {
+        "city":  "KOLKATA",
+        "state":  "West Bengal",
+        "pincode":  "700007"
+    },
+    {
+        "city":  "KOLLAM",
+        "state":  "Kerala",
+        "pincode":  "691001"
+    },
+    {
+        "city":  "KOTHACHREEVU",
+        "state":  "Andhra Pradesh",
+        "pincode":  "515001"
+    },
+    {
+        "city":  "KOTTAYAM",
+        "state":  "Kerala",
+        "pincode":  "686001"
+    },
+    {
+        "city":  "KOYAMBEDU",
+        "state":  "Tamil Nadu",
+        "pincode":  "600107"
+    },
+    {
+        "city":  "KUMBAKONAM",
+        "state":  "Tamil Nadu",
+        "pincode":  "612001"
+    },
+    {
+        "city":  "KUMILY",
+        "state":  "Kerala",
+        "pincode":  "685509"
+    },
+    {
+        "city":  "KUTHUPARARAMBA",
+        "state":  "Kerala",
+        "pincode":  "670643"
+    },
+    {
+        "city":  "LASALGAON",
+        "state":  "Maharashtra",
+        "pincode":  "422306"
+    },
+    {
+        "city":  "LATUR",
+        "state":  "Maharashtra",
+        "pincode":  "413512"
+    },
+    {
+        "city":  "MADALMOHI",
+        "state":  "Maharashtra",
+        "pincode":  "431143"
+    },
+    {
+        "city":  "MADURAI",
+        "state":  "Tamil Nadu",
+        "pincode":  "625001"
+    },
+    {
+        "city":  "MAHABUBNAGAR",
+        "state":  "Telangana",
+        "pincode":  "509001"
+    },
+    {
+        "city":  "MAHASWAD",
+        "state":  "Maharashtra",
+        "pincode":  "415501"
+    },
+    {
+        "city":  "MALEGAON",
+        "state":  "Maharashtra",
+        "pincode":  "423203"
+    },
+    {
+        "city":  "MANDYA",
+        "state":  "Karnataka",
+        "pincode":  "571401"
+    },
+    {
+        "city":  "MANGALORE",
+        "state":  "Karnataka",
+        "pincode":  "575001"
+    },
+    {
+        "city":  "MANPUR",
+        "state":  "Bihar",
+        "pincode":  "823003"
+    },
+    {
+        "city":  "MOOLAKADAI-CHENNAI",
+        "state":  "Tamil Nadu",
+        "pincode":  "600082"
+    },
+    {
+        "city":  "MULKY",
+        "state":  "Karnataka",
+        "pincode":  "574154"
+    },
+    {
+        "city":  "MUMBAI",
+        "state":  "Maharashtra",
+        "pincode":  "400009"
+    },
+    {
+        "city":  "MYDUKVR",
+        "state":  "Andhra Pradesh",
+        "pincode":  "516172"
+    },
+    {
+        "city":  "NAGAPATTINAM",
+        "state":  "Tamil Nadu",
+        "pincode":  "611001"
+    },
+    {
+        "city":  "NAGARCOIL",
+        "state":  "Tamil Nadu",
+        "pincode":  "629001"
+    },
+    {
+        "city":  "NAGORE",
+        "state":  "Tamil Nadu",
+        "pincode":  "611002"
+    },
+    {
+        "city":  "NAGPUR",
+        "state":  "Maharashtra",
+        "pincode":  "440002"
+    },
+    {
+        "city":  "NAINPUR",
+        "state":  "Madhya Pradesh",
+        "pincode":  "481776"
+    },
+    {
+        "city":  "NALKHEDA",
+        "state":  "Madhya Pradesh",
+        "pincode":  "465445"
+    },
+    {
+        "city":  "NANDED",
+        "state":  "Maharashtra",
+        "pincode":  "431604"
+    },
+    {
+        "city":  "NANDYAL",
+        "state":  "Andhra Pradesh",
+        "pincode":  "518501"
+    },
+    {
+        "city":  "NASIK CITY",
+        "state":  "Maharashtra",
+        "pincode":  "422001"
+    },
+    {
+        "city":  "NASIK ROAD",
+        "state":  "Maharashtra",
+        "pincode":  "422001"
+    },
+    {
+        "city":  "NEW DELHI",
+        "state":  "Delhi",
+        "pincode":  "110066"
+    },
+    {
+        "city":  "NOIDA",
+        "state":  "Uttar Pradesh",
+        "pincode":  "201301"
+    },
+    {
+        "city":  "OOTY",
+        "state":  "Tamil Nadu",
+        "pincode":  "643001"
+    },
+    {
+        "city":  "Ottappalam",
+        "state":  "Kerala",
+        "pincode":  "679501"
+    },
+    {
+        "city":  "OWK",
+        "state":  "Andhra Pradesh",
+        "pincode":  "518122"
+    },
+    {
+        "city":  "PALI (MARWAR)",
+        "state":  "Rajasthan",
+        "pincode":  "306401"
+    },
+    {
+        "city":  "PALLAVARAM",
+        "state":  "Tamil Nadu",
+        "pincode":  "600043"
+    },
+    {
+        "city":  "PAMIDI",
+        "state":  "Andhra Pradesh",
+        "pincode":  "515775"
+    },
+    {
+        "city":  "PANDALAM",
+        "state":  "Kerala",
+        "pincode":  "689501"
+    },
+    {
+        "city":  "PARTAPUR",
+        "state":  "Rajasthan",
+        "pincode":  "327024"
+    },
+    {
+        "city":  "PASALAPUDI",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533261"
+    },
+    {
+        "city":  "PEDAPUDI",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533006"
+    },
+    {
+        "city":  "PERAMBALUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "621212"
+    },
+    {
+        "city":  "PERUMBAVOOR",
+        "state":  "Kerala",
+        "pincode":  "683542"
+    },
+    {
+        "city":  "PHALTAN",
+        "state":  "Maharashtra",
+        "pincode":  "415523"
+    },
+    {
+        "city":  "PIDUGURALLA",
+        "state":  "Andhra Pradesh",
+        "pincode":  "522413"
+    },
+    {
+        "city":  "PIPARIA",
+        "state":  "Madhya Pradesh",
+        "pincode":  "461775"
+    },
+    {
+        "city":  "PIRAVOM",
+        "state":  "Kerala",
+        "pincode":  "686664"
+    },
+    {
+        "city":  "PONDICHERRY",
+        "state":  "Puducherry",
+        "pincode":  "605001"
+    },
+    {
+        "city":  "PRODDATUR",
+        "state":  "Andhra Pradesh",
+        "pincode":  "516360"
+    },
+    {
+        "city":  "PULIAMPATTI",
+        "state":  "Tamil Nadu",
+        "pincode":  "638459"
+    },
+    {
+        "city":  "PULLETIKURRU",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533239"
+    },
+    {
+        "city":  "PUNE",
+        "state":  "Maharashtra",
+        "pincode":  "411013"
+    },
+    {
+        "city":  "PUTTUR",
+        "state":  "Karnataka",
+        "pincode":  "574201"
+    },
+    {
+        "city":  "RAJAHMUNDRY",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533104"
+    },
+    {
+        "city":  "SAGAR (SHIMOGA)",
+        "state":  "Karnataka",
+        "pincode":  "577401"
+    },
+    {
+        "city":  "SALEM",
+        "state":  "Tamil Nadu",
+        "pincode":  "636001"
+    },
+    {
+        "city":  "SAMBHAJINAGAR",
+        "state":  "Maharashtra",
+        "pincode":  "431001"
+    },
+    {
+        "city":  "SECUNDERABAD",
+        "state":  "Telangana",
+        "pincode":  "500003"
+    },
+    {
+        "city":  "SHAHJAHANPUR",
+        "state":  "Uttar Pradesh",
+        "pincode":  "242001"
+    },
+    {
+        "city":  "SHEGAON",
+        "state":  "Maharashtra",
+        "pincode":  "444203"
+    },
+    {
+        "city":  "SHOLINGUOR",
+        "state":  "Tamil Nadu",
+        "pincode":  "631102"
+    },
+    {
+        "city":  "SIWAN",
+        "state":  "Bihar",
+        "pincode":  "841226"
+    },
+    {
+        "city":  "SOHSARAI",
+        "state":  "Bihar",
+        "pincode":  "803118"
+    },
+    {
+        "city":  "SOMANUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "641668"
+    },
+    {
+        "city":  "SONKATCH",
+        "state":  "Madhya Pradesh",
+        "pincode":  "455118"
+    },
+    {
+        "city":  "SONPETH",
+        "state":  "Maharashtra",
+        "pincode":  "431516"
+    },
+    {
+        "city":  "SUMERPUR",
+        "state":  "Rajasthan",
+        "pincode":  "306902"
+    },
+    {
+        "city":  "SURAT",
+        "state":  "Gujarat",
+        "pincode":  "395009"
+    },
+    {
+        "city":  "TADIPATRI",
+        "state":  "Andhra Pradesh",
+        "pincode":  "515411"
+    },
+    {
+        "city":  "TAORU",
+        "state":  "Haryana",
+        "pincode":  "122105"
+    },
+    {
+        "city":  "TEMBHURNI",
+        "state":  "Maharashtra",
+        "pincode":  "413211"
+    },
+    {
+        "city":  "THANJAVUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "613007"
+    },
+    {
+        "city":  "THENI",
+        "state":  "Tamil Nadu",
+        "pincode":  "625531"
+    },
+    {
+        "city":  "THODUPUZHA",
+        "state":  "Kerala",
+        "pincode":  "685584"
+    },
+    {
+        "city":  "THRISSUR",
+        "state":  "Kerala",
+        "pincode":  "680001"
+    },
+    {
+        "city":  "TIRUPATHUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "635601"
+    },
+    {
+        "city":  "TIRUPATTUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "635601"
+    },
+    {
+        "city":  "TIRUPUR",
+        "state":  "Tamil Nadu",
+        "pincode":  "641601"
+    },
+    {
+        "city":  "TIRUVANNAMALAI",
+        "state":  "Tamil Nadu",
+        "pincode":  "606601"
+    },
+    {
+        "city":  "TRICHY",
+        "state":  "Tamil Nadu",
+        "pincode":  "620008"
+    },
+    {
+        "city":  "TRIVANDRUM",
+        "state":  "Kerala",
+        "pincode":  "695023"
+    },
+    {
+        "city":  "UDAIPUR",
+        "state":  "Rajasthan",
+        "pincode":  "313004"
+    },
+    {
+        "city":  "UJIRE",
+        "state":  "Karnataka",
+        "pincode":  "574240"
+    },
+    {
+        "city":  "VADODARA",
+        "state":  "Gujarat",
+        "pincode":  "391101"
+    },
+    {
+        "city":  "VELLORE",
+        "state":  "Tamil Nadu",
+        "pincode":  "632004"
+    },
+    {
+        "city":  "VIJAYAWADA",
+        "state":  "Andhra Pradesh",
+        "pincode":  "520010"
+    },
+    {
+        "city":  "VILLUPURAM",
+        "state":  "Tamil Nadu",
+        "pincode":  "605602"
+    },
+    {
+        "city":  "VISAKHAPATNAM",
+        "state":  "Andhra Pradesh",
+        "pincode":  "530001"
+    },
+    {
+        "city":  "VIZAYANAGARAM",
+        "state":  "Andhra Pradesh",
+        "pincode":  "535003"
+    },
+    {
+        "city":  "VIZIANAGARAM",
+        "state":  "Andhra Pradesh",
+        "pincode":  "535003"
+    },
+    {
+        "city":  "YANAM",
+        "state":  "Andhra Pradesh",
+        "pincode":  "533464"
+    }
+]

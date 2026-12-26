@@ -219,11 +219,33 @@
                             <TextBox x:Name="BuyerAddressBox" Grid.Row="0" Grid.Column="1" Header="Billing Address" CornerRadius="3"/>
                             <Grid Grid.Row="0" Grid.Column="2" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="0.82*"/>
-                                    <ColumnDefinition Width="1.18*"/>
+                                    <ColumnDefinition Width="0.72*"/>
+                                    <ColumnDefinition Width="82"/>
+                                    <ColumnDefinition Width="1.28*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="BuyerCityBox" Grid.Column="0" Header="City" PlaceholderText="Enter city" CornerRadius="3"/>
-                                <ComboBox x:Name="BuyerStateBox" Grid.Column="1" Header="State" HorizontalAlignment="Stretch" CornerRadius="3"/>
+                                <Grid Grid.Column="0">
+                                    <TextBox x:Name="BuyerCityBox" Header="City" PlaceholderText="Enter city" CornerRadius="3"/>
+                                    <Popup x:Name="CitySuggestPopup" IsLightDismissEnabled="False" ShouldConstrainToRootBounds="True">
+                                        <Border x:Name="CitySuggestBorder"
+                                                Background="{ThemeResource AppCellBackgroundBrush}"
+                                                BorderBrush="{ThemeResource AppBorderStrongBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                Padding="0,3"
+                                                Translation="0,0,16">
+                                            <Border.Shadow>
+                                                <ThemeShadow/>
+                                            </Border.Shadow>
+                                            <ListBox x:Name="CitySuggestList"
+                                                     MaxHeight="220"
+                                                     Background="Transparent"
+                                                     Padding="0"
+                                                     IsTabStop="False"/>
+                                        </Border>
+                                    </Popup>
+                                </Grid>
+                                <TextBox x:Name="BuyerPinBox" Grid.Column="1" Header="PIN Code" PlaceholderText="6 digits" MaxLength="6" CornerRadius="3"/>
+                                <ComboBox x:Name="BuyerStateBox" Grid.Column="2" Header="State" HorizontalAlignment="Stretch" CornerRadius="3"/>
                             </Grid>
 
                             <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2" VerticalAlignment="Bottom">

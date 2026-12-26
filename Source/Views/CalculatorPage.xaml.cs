@@ -117,8 +117,82 @@ public sealed partial class CalculatorPage : Page
         };
         CustomerSuggestBorder.PointerEntered += (_, _) => _isPointerOverSuggest = true;
         CustomerSuggestBorder.PointerExited += (_, _) => _isPointerOverSuggest = false;
+        CitySuggestBorder.PointerEntered += (_, _) => _isPointerOverCitySuggest = true;
+        CitySuggestBorder.PointerExited += (_, _) => _isPointerOverCitySuggest = false;
+        BuyerCityBox.TextChanged += BuyerCityBox_TextChanged;
+        BuyerCityBox.PreviewKeyDown += BuyerCityBox_PreviewKeyDown;
+        BuyerCityBox.LostFocus += (_, _) =>
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!BuyerCityBox.FocusState.Equals(FocusState.Unfocused)) return;
+                if (CitySuggestPopup.IsOpen && _isPointerOverCitySuggest) return;
+                RestoreCityBoxForeground();
+                CloseCitySuggest();
+            });
+        };
+        BuyerPinBox.BeforeTextChanging += (_, args) =>
+        {
+            if (args.NewText.Any(c => !char.IsDigit(c)))
+                args.Cancel = true;
+        };
+        BuyerPinBox.TextChanged += (_, _) =>
+        {
+            if (_loading || _suppressCitySuggest || BuyerPinBox.IsReadOnly) return;
+            if (BuyerPinBox.Text.Trim().Length == 6)
+                LookupPartyPin(BuyerPinBox.Text);
+        };
+        BuyerPinBox.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.Enter && !BuyerPinBox.IsReadOnly)
+            {
+                args.Handled = true;
+                LookupPartyPin(BuyerPinBox.Text);
+                BuyerStateBox.Focus(FocusState.Keyboard);
+            }
+        };
         BuyerBox.TextChanged += BuyerBox_TextChanged;
         BuyerBox.PreviewKeyDown += BuyerBox_PreviewKeyDown;
+        BuyerAddressBox.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.Enter && !BuyerAddressBox.IsReadOnly)
+            {
+                args.Handled = true;
+                BuyerCityBox.Focus(FocusState.Keyboard);
+            }
+        };
+        // Explicit Enter-to-next-field chain (identical reliable pattern to BuyerBox -> BuyerAddressBox)
+        static void WireEnterNext(Control from, Control to)
+        {
+            from.PreviewKeyDown += (_, args) =>
+            {
+                if (args.Handled || args.Key != Windows.System.VirtualKey.Enter) return;
+                if (from is TextBox tb && tb.IsReadOnly) return;
+                if (from is ComboBox cb && cb.IsDropDownOpen) return;
+                args.Handled = true;
+                to.Focus(FocusState.Keyboard);
+            };
+        }
+
+        WireEnterNext(AmountBox, GstBox);
+        WireEnterNext(GstBox, BillDateBox);
+        WireEnterNext(BillDateBox, GraceBox);
+        WireEnterNext(GraceBox, RateBox);
+        WireEnterNext(RateBox, AsOfBox);
+        WireEnterNext(AsOfBox, BasisBox);
+        WireEnterNext(BasisBox, TaxBox);
+        WireEnterNext(TaxBox, TaxTreatmentBox);
+        WireEnterNext(TaxTreatmentBox, BuyerBox);
+        WireEnterNext(BuyerStateBox, BuyerGstBox);
+        BuyerGstBox.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Handled || args.Key != Windows.System.VirtualKey.Enter || BuyerGstBox.IsReadOnly) return;
+            args.Handled = true;
+            (_isMultiMode ? NoteNumberBox : InvoiceNumberBox).Focus(FocusState.Keyboard);
+        };
+        WireEnterNext(InvoiceNumberBox, NoteNumberBox);
+        WireEnterNext(NoteNumberBox, NoteDateBox);
+        WireEnterNext(NoteDateBox, RemarksBox);
         BuyerBox.LostFocus += (_, _) =>
         {
             DispatcherQueue.TryEnqueue(() =>
@@ -511,6 +585,187 @@ public sealed partial class CalculatorPage : Page
     private bool _isPointerOverSuggest;
     private List<CustomerData> _customerMatches = [];
 
+    private string _cityTypedQuery = "";
+    private bool _suppressCitySuggest;
+    private bool _isPreviewingCity;
+    private bool _isPointerOverCitySuggest;
+    private List<PartyCityEntry> _cityMatches = [];
+
+    private void RestoreCityBoxForeground()
+    {
+        if (_isPreviewingCity)
+        {
+            _isPreviewingCity = false;
+            BuyerCityBox.ClearValue(Control.ForegroundProperty);
+        }
+    }
+
+    private void CloseCitySuggest()
+    {
+        CitySuggestPopup.IsOpen = false;
+        CitySuggestList.SelectedIndex = -1;
+    }
+
+    private void OpenCitySuggest(List<PartyCityEntry> matches)
+    {
+        _cityMatches = matches;
+        CitySuggestList.Items.Clear();
+        var primaryFg = App.ThemeBrush(this, "AppPrimaryTextBrush");
+
+        foreach (var loc in matches)
+        {
+            var stack = new StackPanel { Spacing = 1, Padding = new Thickness(4, 2, 4, 2) };
+            stack.Children.Add(new TextBlock
+            {
+                Text = loc.DisplayLabel,
+                FontSize = 12,
+                FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                Foreground = primaryFg,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            var item = new ListBoxItem { Content = stack, Padding = new Thickness(6, 2, 6, 2), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var captured = loc;
+            item.Tapped += (_, args) =>
+            {
+                args.Handled = true;
+                CommitCitySelection(captured);
+            };
+            CitySuggestList.Items.Add(item);
+        }
+
+        CitySuggestBorder.Width = Math.Max(260, BuyerCityBox.ActualWidth + BuyerStateBox.ActualWidth + 8);
+        CitySuggestPopup.HorizontalOffset = 0;
+        CitySuggestPopup.VerticalOffset = BuyerCityBox.ActualHeight + 2;
+        CitySuggestList.SelectedIndex = -1;
+        CitySuggestPopup.IsOpen = true;
+    }
+
+    private void PreviewCityAt(int index)
+    {
+        if (index < 0 || index >= _cityMatches.Count) return;
+        CitySuggestList.SelectedIndex = index;
+        if (CitySuggestList.Items[index] is ListBoxItem li)
+            li.StartBringIntoView();
+
+        var loc = _cityMatches[index];
+        _suppressCitySuggest = true;
+        BuyerCityBox.Text = loc.City;
+        BuyerCityBox.SelectionStart = loc.City.Length;
+        BuyerCityBox.SelectionLength = 0;
+        _suppressCitySuggest = false;
+
+        _isPreviewingCity = true;
+        BuyerCityBox.Foreground = App.ThemeBrush(this, "AppSecondaryTextBrush");
+    }
+
+    private void CommitCitySelection(PartyCityEntry loc)
+    {
+        _suppressCitySuggest = true;
+        _isPreviewingCity = false;
+        BuyerCityBox.ClearValue(Control.ForegroundProperty);
+        BuyerCityBox.Text = loc.City;
+        BuyerCityBox.SelectionStart = loc.City.Length;
+        BuyerCityBox.SelectionLength = 0;
+        _cityTypedQuery = loc.City;
+        BuyerPinBox.Text = loc.Pincode;
+        SelectBuyerState(loc.State);
+        _suppressCitySuggest = false;
+
+        CloseCitySuggest();
+        BuyerGstBox.Focus(FocusState.Keyboard);
+        Recalculate();
+    }
+
+    private void LookupPartyPin(string rawPin)
+    {
+        var match = PartyCityService.LookupByPincode(rawPin);
+        if (match is null) return;
+        _suppressCitySuggest = true;
+        _isPreviewingCity = false;
+        BuyerCityBox.ClearValue(Control.ForegroundProperty);
+        BuyerCityBox.Text = match.City;
+        _cityTypedQuery = match.City;
+        SelectBuyerState(match.State);
+        _suppressCitySuggest = false;
+        CloseCitySuggest();
+        Recalculate();
+    }
+
+    private void BuyerCityBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading || _suppressCitySuggest || BuyerCityBox.IsReadOnly)
+        {
+            if (BuyerCityBox.IsReadOnly) CloseCitySuggest();
+            return;
+        }
+
+        RestoreCityBoxForeground();
+        _cityTypedQuery = BuyerCityBox.Text;
+        var q = _cityTypedQuery.Trim();
+        if (q.Length == 0)
+        {
+            CloseCitySuggest();
+            return;
+        }
+
+        var matches = PartyCityService.Search(q, 15);
+        if (matches.Count == 0)
+            CloseCitySuggest();
+        else
+            OpenCitySuggest(matches);
+    }
+
+    private void BuyerCityBox_PreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter && (!CitySuggestPopup.IsOpen || _cityMatches.Count == 0))
+        {
+            if (!BuyerCityBox.IsReadOnly)
+            {
+                e.Handled = true;
+                BuyerPinBox.Focus(FocusState.Keyboard);
+            }
+            return;
+        }
+        if (!CitySuggestPopup.IsOpen || _cityMatches.Count == 0) return;
+
+        if (e.Key == Windows.System.VirtualKey.Down)
+        {
+            var next = CitySuggestList.SelectedIndex < 0
+                ? 0
+                : (CitySuggestList.SelectedIndex + 1) % _cityMatches.Count;
+            PreviewCityAt(next);
+            e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Up)
+        {
+            var prev = CitySuggestList.SelectedIndex <= 0
+                ? _cityMatches.Count - 1
+                : CitySuggestList.SelectedIndex - 1;
+            PreviewCityAt(prev);
+            e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            var idx = CitySuggestList.SelectedIndex >= 0 ? CitySuggestList.SelectedIndex : 0;
+            if (idx < _cityMatches.Count)
+            {
+                CommitCitySelection(_cityMatches[idx]);
+                e.Handled = true;
+            }
+        }
+        else if (e.Key == Windows.System.VirtualKey.Escape)
+        {
+            _suppressCitySuggest = true;
+            _isPreviewingCity = false;
+            BuyerCityBox.ClearValue(Control.ForegroundProperty);
+            BuyerCityBox.Text = _cityTypedQuery;
+            BuyerCityBox.SelectionStart = _cityTypedQuery.Length;
+            _suppressCitySuggest = false;
+            CloseCitySuggest();
+            e.Handled = true;
+        }
+    }
+
     private void RestoreBuyerBoxForeground()
     {
         if (_isPreviewingCustomer)
@@ -653,6 +908,50 @@ public sealed partial class CalculatorPage : Page
 
     private void BuyerBox_PreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
+        if (e.Key == Windows.System.VirtualKey.Tab)
+        {
+            var isShift = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            if (CustomerSuggestPopup.IsOpen)
+            {
+                RestoreBuyerBoxForeground();
+                CloseCustomerSuggest();
+            }
+            if (!isShift && !BuyerBox.IsReadOnly)
+            {
+                AutoPopulateCustomer();
+                BuyerAddressBox.Focus(FocusState.Keyboard);
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            if (CustomerSuggestPopup.IsOpen && _customerMatches.Count > 0)
+            {
+                var idx = CustomerSuggestList.SelectedIndex;
+                if (idx >= 0 && idx < _customerMatches.Count)
+                {
+                    CommitCustomerSelection(_customerMatches[idx]);
+                    e.Handled = true;
+                    return;
+                }
+                if (_customerMatches.Count == 1)
+                {
+                    CommitCustomerSelection(_customerMatches[0]);
+                    e.Handled = true;
+                    return;
+                }
+            }
+            RestoreBuyerBoxForeground();
+            CloseCustomerSuggest();
+            AutoPopulateCustomer();
+            BuyerAddressBox.Focus(FocusState.Keyboard);
+            e.Handled = true;
+            return;
+        }
+
         if (!CustomerSuggestPopup.IsOpen || _customerMatches.Count == 0) return;
 
         if (e.Key == Windows.System.VirtualKey.Down)
@@ -670,20 +969,6 @@ public sealed partial class CalculatorPage : Page
                 : CustomerSuggestList.SelectedIndex - 1;
             PreviewCustomerAt(prev);
             e.Handled = true;
-        }
-        else if (e.Key == Windows.System.VirtualKey.Enter)
-        {
-            var idx = CustomerSuggestList.SelectedIndex;
-            if (idx >= 0 && idx < _customerMatches.Count)
-            {
-                CommitCustomerSelection(_customerMatches[idx]);
-                e.Handled = true;
-            }
-            else if (_customerMatches.Count == 1)
-            {
-                CommitCustomerSelection(_customerMatches[0]);
-                e.Handled = true;
-            }
         }
         else if (e.Key == Windows.System.VirtualKey.Escape)
         {
@@ -980,6 +1265,7 @@ public sealed partial class CalculatorPage : Page
             ["buyer"] = BuyerBox.Text,
             ["buyerAddress"] = BuyerAddressBox.Text,
             ["buyerCity"] = BuyerCityBox.Text.Trim(),
+            ["buyerPin"] = BuyerPinBox.Text.Trim(),
             ["buyerState"] = (BuyerStateBox.SelectedItem as IndianStateInfo)?.Name ?? "",
             ["buyerStateCode"] = (BuyerStateBox.SelectedItem as IndianStateInfo)?.Code ?? "",
             ["buyerCityState"] = FormatBuyerCityState(BuyerCityBox.Text, BuyerStateBox.SelectedItem as IndianStateInfo),
@@ -1038,11 +1324,13 @@ public sealed partial class CalculatorPage : Page
         {
             var (splitCity, splitState) = IndianStates.SplitCityAndState(f.GetValueOrDefault("buyerCityState", ""));
             BuyerCityBox.Text = splitCity;
+            BuyerPinBox.Text = f.GetValueOrDefault("buyerPin", "");
             SelectBuyerState(splitState?.Name ?? savedStateCode);
         }
         else
         {
             BuyerCityBox.Text = savedCity;
+            BuyerPinBox.Text = f.GetValueOrDefault("buyerPin", "");
             SelectBuyerState(!string.IsNullOrWhiteSpace(savedState) ? savedState : savedStateCode);
         }
         BuyerGstBox.Text = f.GetValueOrDefault("buyerGST", "");
@@ -1129,7 +1417,7 @@ public sealed partial class CalculatorPage : Page
         foreach (var box in new[]
         {
             AmountBox, GstBox, BillDateBox, GraceBox, RateBox, AsOfBox,
-            BuyerBox, BuyerAddressBox, BuyerCityBox, BuyerGstBox, InvoiceNumberBox,
+            BuyerBox, BuyerAddressBox, BuyerCityBox, BuyerPinBox, BuyerGstBox, InvoiceNumberBox,
             NoteNumberBox, NoteDateBox, RemarksBox
         })
         {

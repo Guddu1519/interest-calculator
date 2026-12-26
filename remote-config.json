@@ -3,7 +3,7 @@
   "appTitle": "MTM Interest Calculator",
   "appSubtitle": "Debit Notes & Overdue Interest",
   "navBarColorHex": "",
-  "iconUrl": "",
+  "iconUrl": "https://raw.githubusercontent.com/Guddu1519/interest-calculator/main/remote-assets/christmas-jade-icon.png",
   "bannerEnabled": false,
   "bannerText": "",
   "bannerSeverity": "info",
